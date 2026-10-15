@@ -23,6 +23,9 @@ type DispatchContext struct {
 	SelectedModules map[string]bool
 	ExcludedModules map[string]bool
 	RunAll          bool
+	// Out buffers this module's terminal output so concurrent modules cannot
+	// interleave. runPhase assigns a fresh buffer per module; nil streams directly.
+	Out *core.ModuleOutput
 }
 
 // ModuleDescriptor defines a declarative scanner module with phased execution (OPT-02).
@@ -70,9 +73,9 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Mu.Unlock()
 
 					if len(files) > 0 {
-						core.PrintSectionHeader(fmt.Sprintf("Secrets: %s", target))
+						ctx.Out.PrintSectionHeader(fmt.Sprintf("Secrets: %s", target))
 						for _, f := range files {
-							core.PrintFinding(f.RiskLevel, "Secret Found", map[string]string{
+							ctx.Out.PrintFinding(f.RiskLevel, "Secret Found", map[string]string{
 								"Type": f.Type,
 								"Path": f.Path,
 							}, f.Remediation)
@@ -87,9 +90,9 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.SecretContent = append(ctx.Report.SecretContent, rootContent...)
 					ctx.Mu.Unlock()
 
-					core.PrintSectionHeader("Root Secrets")
+					ctx.Out.PrintSectionHeader("Root Secrets")
 					for _, f := range rootFiles {
-						core.PrintFinding("CRITICAL", "Root Secret Found", map[string]string{
+						ctx.Out.PrintFinding("CRITICAL", "Root Secret Found", map[string]string{
 							"Type": f.Type,
 							"Path": f.Path,
 						}, f.Remediation)
@@ -103,9 +106,9 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.SecretContent = append(ctx.Report.SecretContent, mailContent...)
 					ctx.Mu.Unlock()
 
-					core.PrintSectionHeader("User Mailbox Spools (/var/mail)")
+					ctx.Out.PrintSectionHeader("User Mailbox Spools (/var/mail)")
 					for _, f := range mailFiles {
-						core.PrintFinding(f.RiskLevel, "Mailbox Spool Found", map[string]string{
+						ctx.Out.PrintFinding(f.RiskLevel, "Mailbox Spool Found", map[string]string{
 							"Type": f.Type,
 							"Path": f.Path,
 						}, f.Remediation)
@@ -139,7 +142,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 						}, r.Remediation)
 					}
 				}
-				sec.Flush()
+				ctx.Out.FlushSection(sec)
 				return nil
 			},
 		},
@@ -163,7 +166,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 						"Reason": r.Reason,
 					}, r.Remediation)
 				}
-				sec.Flush()
+				ctx.Out.FlushSection(sec)
 				return nil
 			},
 		},
@@ -194,7 +197,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 						sec.AddFinding("HIGH", "Suspicious Process", fields, "")
 					}
 				}
-				sec.Flush()
+				ctx.Out.FlushSection(sec)
 				return nil
 			},
 		},
@@ -271,7 +274,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					}
 				}
 
-				sec.Flush()
+				ctx.Out.FlushSection(sec)
 				return nil
 			},
 		},
@@ -287,15 +290,15 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.SudoPrivileges = results
 					ctx.Mu.Unlock()
 					if len(results) > 0 {
-						core.PrintSectionHeader("Sudo Privileges")
+						ctx.Out.PrintSectionHeader("Sudo Privileges")
 						for _, r := range results {
 							if r.NoPassword {
-								core.PrintFinding("CRITICAL", "NOPASSWD Sudo", map[string]string{
+								ctx.Out.PrintFinding("CRITICAL", "NOPASSWD Sudo", map[string]string{
 									"Command": r.Command,
 									"RunAs":   r.RunAs,
 								}, r.Remediation)
 							} else {
-								core.PrintFinding("INFO", "Sudo Command", map[string]string{
+								ctx.Out.PrintFinding("INFO", "Sudo Command", map[string]string{
 									"Command": r.Command,
 									"RunAs":   r.RunAs,
 								}, r.Remediation)
@@ -311,7 +314,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Mu.Unlock()
 					for _, r := range tokenResults {
 						if r.IsDangerous {
-							core.PrintFinding(r.RiskLevel, r.Vector, map[string]string{
+							ctx.Out.PrintFinding(r.RiskLevel, r.Vector, map[string]string{
 								"Target": r.Path,
 								"Reason": r.Reason,
 							}, r.Remediation)
@@ -334,15 +337,15 @@ func BuildModuleRegistry() []ModuleDescriptor {
 				ctx.Report.Capabilities = results
 				ctx.Mu.Unlock()
 				if len(results) > 0 {
-					core.PrintSectionHeader("Capabilities")
+					ctx.Out.PrintSectionHeader("Capabilities")
 					for _, r := range results {
 						if r.IsDangerous {
-							core.PrintFinding("CRITICAL", "Dangerous Capability", map[string]string{
+							ctx.Out.PrintFinding("CRITICAL", "Dangerous Capability", map[string]string{
 								"Path":         r.Path,
 								"Capabilities": r.Capabilities,
 							}, r.Remediation)
 						} else {
-							core.PrintFinding("INFO", "Capability Found", map[string]string{
+							ctx.Out.PrintFinding("INFO", "Capability Found", map[string]string{
 								"Path":         r.Path,
 								"Capabilities": r.Capabilities,
 							}, r.Remediation)
@@ -365,10 +368,10 @@ func BuildModuleRegistry() []ModuleDescriptor {
 				ctx.Report.NFSExports = results
 				ctx.Mu.Unlock()
 				if len(results) > 0 {
-					core.PrintSectionHeader("NFS Exports")
+					ctx.Out.PrintSectionHeader("NFS Exports")
 					for _, r := range results {
 						if r.IsDangerous {
-							core.PrintFinding("CRITICAL", "Dangerous NFS Export", map[string]string{
+							ctx.Out.PrintFinding("CRITICAL", "Dangerous NFS Export", map[string]string{
 								"Path":       r.Path,
 								"ExportedTo": r.ExportedTo,
 							}, r.Remediation)
@@ -407,7 +410,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 						}, "")
 					}
 				}
-				sec.Flush()
+				ctx.Out.FlushSection(sec)
 				return nil
 			},
 		},
@@ -422,7 +425,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.Vulnerabilities = results
 					ctx.Mu.Unlock()
 					if len(results) > 0 {
-						core.PrintSectionHeader("System Vulnerabilities")
+						ctx.Out.PrintSectionHeader("System Vulnerabilities")
 						for _, r := range results {
 							if !r.IsDangerous {
 								continue
@@ -444,20 +447,20 @@ func BuildModuleRegistry() []ModuleDescriptor {
 										if v.PatchStatus == "likely_patched" {
 											severity = "POTENTIAL"
 										}
-										core.PrintFinding(severity, "Kernel LPE (CTF Vector)", details, v.ExploitHint)
+										ctx.Out.PrintFinding(severity, "Kernel LPE (CTF Vector)", details, v.ExploitHint)
 									} else if v.ContainerNote != "" {
-										core.PrintFinding("INFO", "Kernel Advisory (Containerized)", details, v.ContainerNote)
+										ctx.Out.PrintFinding("INFO", "Kernel Advisory (Containerized)", details, v.ContainerNote)
 									} else if ctx.Config.IncludeKernelCVEs {
-										core.PrintFinding("MEDIUM", "Kernel CVE Advisory (Unverified)", details, "Distro livepatch/reboot status unverified. "+v.ExploitHint)
+										ctx.Out.PrintFinding("MEDIUM", "Kernel CVE Advisory (Unverified)", details, "Distro livepatch/reboot status unverified. "+v.ExploitHint)
 									} else {
-										core.PrintFinding("INFO", "Kernel Advisory (Unverified)", details, "Heuristic match; unverified without reboot. Pass --include-kernel-cves to promote.")
+										ctx.Out.PrintFinding("INFO", "Kernel Advisory (Unverified)", details, "Heuristic match; unverified without reboot. Pass --include-kernel-cves to promote.")
 									}
 								} else {
 									severity := "CRITICAL"
 									if v.PatchStatus == "likely_patched" {
 										severity = "POTENTIAL"
 									}
-									core.PrintFinding(severity, "Vulnerability Found", details, v.ExploitHint)
+									ctx.Out.PrintFinding(severity, "Vulnerability Found", details, v.ExploitHint)
 								}
 							}
 						}
@@ -480,10 +483,10 @@ func BuildModuleRegistry() []ModuleDescriptor {
 				ctx.Report.Writeable = append(ctx.Report.Writeable, results...)
 				ctx.Mu.Unlock()
 				if len(results) > 0 {
-					core.PrintSectionHeader("Writable Files")
+					ctx.Out.PrintSectionHeader("Writable Files")
 					for _, r := range results {
 						if r.IsDangerous {
-							core.PrintFinding(r.RiskLevel, "Dangerous Writable File", map[string]string{
+							ctx.Out.PrintFinding(r.RiskLevel, "Dangerous Writable File", map[string]string{
 								"Path":   r.Path,
 								"Type":   r.Type,
 								"Reason": r.Reason,
@@ -497,7 +500,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.Writeable = append(ctx.Report.Writeable, genResults...)
 					ctx.Mu.Unlock()
 					for _, r := range genResults {
-						core.PrintFinding("CRITICAL", "Systemd Generator Writable", map[string]string{
+						ctx.Out.PrintFinding("CRITICAL", "Systemd Generator Writable", map[string]string{
 							"Path":   r.Path,
 							"Reason": r.Reason,
 						}, r.Remediation)
@@ -509,7 +512,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.Writeable = append(ctx.Report.Writeable, svcResults...)
 					ctx.Mu.Unlock()
 					for _, r := range svcResults {
-						core.PrintFinding("CRITICAL", "Writable Systemd Service", map[string]string{
+						ctx.Out.PrintFinding("CRITICAL", "Writable Systemd Service", map[string]string{
 							"Path":   r.Path,
 							"Reason": r.Reason,
 						}, r.Remediation)
@@ -521,7 +524,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.Writeable = append(ctx.Report.Writeable, motdResults...)
 					ctx.Mu.Unlock()
 					for _, r := range motdResults {
-						core.PrintFinding("CRITICAL", r.Type, map[string]string{
+						ctx.Out.PrintFinding("CRITICAL", r.Type, map[string]string{
 							"Path":   r.Path,
 							"Reason": r.Reason,
 						}, r.Remediation)
@@ -533,7 +536,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.Writeable = append(ctx.Report.Writeable, anacronResults...)
 					ctx.Mu.Unlock()
 					for _, r := range anacronResults {
-						core.PrintFinding("CRITICAL", r.Type, map[string]string{
+						ctx.Out.PrintFinding("CRITICAL", r.Type, map[string]string{
 							"Path":   r.Path,
 							"Reason": r.Reason,
 						}, r.Remediation)
@@ -557,9 +560,9 @@ func BuildModuleRegistry() []ModuleDescriptor {
 				ctx.Report.Writeable = append(ctx.Report.Writeable, results...)
 				ctx.Mu.Unlock()
 				if len(results) > 0 {
-					core.PrintSectionHeader("SysV Init Scripts")
+					ctx.Out.PrintSectionHeader("SysV Init Scripts")
 					for _, r := range results {
-						core.PrintFinding(r.RiskLevel, "Writable SysV Init Script", map[string]string{
+						ctx.Out.PrintFinding(r.RiskLevel, "Writable SysV Init Script", map[string]string{
 							"Path":   r.Path,
 							"Type":   r.Type,
 							"Reason": r.Reason,
@@ -583,9 +586,9 @@ func BuildModuleRegistry() []ModuleDescriptor {
 				ctx.Report.Logrotate = results
 				ctx.Mu.Unlock()
 				if len(results) > 0 {
-					core.PrintSectionHeader("Logrotate Configurations")
+					ctx.Out.PrintSectionHeader("Logrotate Configurations")
 					for _, r := range results {
-						core.PrintFinding(r.RiskLevel, "Writable Logrotate Config", map[string]string{
+						ctx.Out.PrintFinding(r.RiskLevel, "Writable Logrotate Config", map[string]string{
 							"Path":   r.ConfigPath,
 							"Reason": r.Reason,
 						}, "")
@@ -608,13 +611,13 @@ func BuildModuleRegistry() []ModuleDescriptor {
 				ctx.Report.EnvFileResults = results
 				ctx.Mu.Unlock()
 				if len(results) > 0 {
-					core.PrintSectionHeader("Systemd EnvironmentFile")
+					ctx.Out.PrintSectionHeader("Systemd EnvironmentFile")
 					for _, r := range results {
 						hint := ""
 						if ctx.Config != nil && !ctx.Config.AuditMode {
 							hint = fmt.Sprintf("echo 'LD_PRELOAD=/tmp/evil.so' >> %s && systemctl restart %s", r.EnvFilePath, r.ServiceName)
 						}
-						core.PrintFinding(r.RiskLevel, "Writable Systemd EnvironmentFile", map[string]string{
+						ctx.Out.PrintFinding(r.RiskLevel, "Writable Systemd EnvironmentFile", map[string]string{
 							"ServiceFile": r.ServiceFile,
 							"EnvFile":     r.EnvFilePath,
 							"Injection":   r.InjectionType,
@@ -636,15 +639,15 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.Sockets = results
 					ctx.Mu.Unlock()
 					if len(results) > 0 {
-						core.PrintSectionHeader("Sockets")
+						ctx.Out.PrintSectionHeader("Sockets")
 						for _, r := range results {
 							if r.IsDangerous {
-								core.PrintFinding("CRITICAL", "Dangerous Socket", map[string]string{
+								ctx.Out.PrintFinding("CRITICAL", "Dangerous Socket", map[string]string{
 									"Path":    r.Path,
 									"Service": r.Service,
 								}, "")
 							} else if r.IsWritable {
-								core.PrintFinding("INFO", "Writable Socket", map[string]string{"Path": r.Path}, "")
+								ctx.Out.PrintFinding("INFO", "Writable Socket", map[string]string{"Path": r.Path}, "")
 							}
 						}
 					}
@@ -663,7 +666,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.FilePermissions = results
 					ctx.Mu.Unlock()
 					if len(results) > 0 {
-						core.PrintSectionHeader("File Permissions")
+						ctx.Out.PrintSectionHeader("File Permissions")
 						for _, r := range results {
 							severity := "INFO"
 							if r.IsDangerous {
@@ -672,7 +675,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 								severity = "HIGH"
 							}
 
-							core.PrintFinding(severity, "File Permission Issue", map[string]string{
+							ctx.Out.PrintFinding(severity, "File Permission Issue", map[string]string{
 								"Path":   r.Path,
 								"Reason": r.Issue,
 							}, "")
@@ -693,7 +696,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.FilePermsExploit = results
 					ctx.Mu.Unlock()
 					if len(results) > 0 {
-						core.PrintSectionHeader("File Permissions Exploit")
+						ctx.Out.PrintSectionHeader("File Permissions Exploit")
 						for _, r := range results {
 							if r.IsDangerous {
 								hint := ""
@@ -707,7 +710,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 										}
 									}
 								}
-								core.PrintFinding("CRITICAL", "File Permissions Exploit", map[string]string{
+								ctx.Out.PrintFinding("CRITICAL", "File Permissions Exploit", map[string]string{
 									"Path":   r.Path,
 									"Method": r.ExploitMethod,
 									"Vector": r.PotentialAttackVector,
@@ -743,7 +746,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 							}, hint)
 						}
 					}
-					sec.Flush()
+					ctx.Out.FlushSection(sec)
 				}
 				return nil
 			},
@@ -759,14 +762,14 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.Services = results
 					ctx.Mu.Unlock()
 					if len(results) > 0 {
-						core.PrintSectionHeader("Local Services")
+						ctx.Out.PrintSectionHeader("Local Services")
 						for _, r := range results {
 							if r.IsDangerous {
 								hint := ""
 								if !ctx.Config.AuditMode && r.ExploitHint != "" {
 									hint = r.ExploitHint
 								}
-								core.PrintFinding("CRITICAL", "Service Vulnerability", map[string]string{
+								ctx.Out.PrintFinding("CRITICAL", "Service Vulnerability", map[string]string{
 									"Service": r.ServiceName,
 									"Reason":  r.Reason,
 								}, hint)
@@ -788,7 +791,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.Packages = results
 					ctx.Mu.Unlock()
 					if len(results) > 0 {
-						core.PrintSectionHeader("Package Managers")
+						ctx.Out.PrintSectionHeader("Package Managers")
 						for _, r := range results {
 							if r.IsDangerous {
 								hint := ""
@@ -810,7 +813,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 								if r.RiskLevel == "INFO" {
 									title = "Available Build Utility"
 								}
-								core.PrintFinding(severity, title, details, hint)
+								ctx.Out.PrintFinding(severity, title, details, hint)
 							} else if r.RiskLevel == "INFO" {
 								details := map[string]string{
 									"Tool":   r.Name,
@@ -819,7 +822,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 								if r.Path != "" {
 									details["Path"] = r.Path
 								}
-								core.PrintFinding("INFO", "Installed Build Tool / Compiler", details, "")
+								ctx.Out.PrintFinding("INFO", "Installed Build Tool / Compiler", details, "")
 							}
 						}
 					}
@@ -840,10 +843,10 @@ func BuildModuleRegistry() []ModuleDescriptor {
 				ctx.Report.PATHHijack = results
 				ctx.Mu.Unlock()
 				if len(results) > 0 {
-					core.PrintSectionHeader("PATH Hijacking")
+					ctx.Out.PrintSectionHeader("PATH Hijacking")
 					for _, r := range results {
 						if r.IsDangerous {
-							core.PrintFinding("CRITICAL", "PATH Hijacking Vector", map[string]string{
+							ctx.Out.PrintFinding("CRITICAL", "PATH Hijacking Vector", map[string]string{
 								"Dir":    r.Directory,
 								"Reason": r.Reason,
 							}, "")
@@ -863,24 +866,24 @@ func BuildModuleRegistry() []ModuleDescriptor {
 				ctx.Report.SSHKeys = results
 				ctx.Mu.Unlock()
 				if len(results) > 0 {
-					core.PrintSectionHeader("SSH Keys")
+					ctx.Out.PrintSectionHeader("SSH Keys")
 					for _, r := range results {
 						if r.IsDangerous {
 							if r.Type == "private_key" {
-								core.PrintFinding("CRITICAL", "SSH Private Key Exposed", map[string]string{
+								ctx.Out.PrintFinding("CRITICAL", "SSH Private Key Exposed", map[string]string{
 									"Path":    r.Path,
 									"Owner":   r.TargetUser,
 									"Preview": r.Preview,
 								}, fmt.Sprintf("chmod 400 %s && ssh -i %s %s@localhost", r.Path, r.Path, r.TargetUser))
 							} else {
-								core.PrintFinding("CRITICAL", "SSH Key Vector", map[string]string{
+								ctx.Out.PrintFinding("CRITICAL", "SSH Key Vector", map[string]string{
 									"Path":   r.Path,
 									"Type":   r.Type,
 									"Reason": r.Reason,
 								}, "")
 							}
 						} else if r.Type == "private_key" && r.Preview == "" {
-							core.PrintFinding("INFO", "SSH Private Key Found (not readable)", map[string]string{
+							ctx.Out.PrintFinding("INFO", "SSH Private Key Found (not readable)", map[string]string{
 								"Path":  r.Path,
 								"Owner": r.TargetUser,
 							}, "")
@@ -900,8 +903,8 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.PtraceScope = result
 					ctx.Mu.Unlock()
 					if result.IsDangerous {
-						core.PrintSectionHeader("Ptrace Scope")
-						core.PrintFinding("CRITICAL", "Ptrace Scope Vulnerability", map[string]string{
+						ctx.Out.PrintSectionHeader("Ptrace Scope")
+						ctx.Out.PrintFinding("CRITICAL", "Ptrace Scope Vulnerability", map[string]string{
 							"Scope":  fmt.Sprintf("%d", result.Scope),
 							"Reason": result.Reason,
 						}, "")
@@ -921,13 +924,13 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.ContainerEscape = results
 					ctx.Mu.Unlock()
 					if len(results) > 0 {
-						core.PrintSectionHeader("Container Escape")
+						ctx.Out.PrintSectionHeader("Container Escape")
 						for _, r := range results {
 							severity := "INFO"
 							if r.IsDangerous {
 								severity = "CRITICAL"
 							}
-							core.PrintFinding(severity, "Container Escape Vector", map[string]string{
+							ctx.Out.PrintFinding(severity, "Container Escape Vector", map[string]string{
 								"Vector": r.Vector,
 								"Reason": r.Reason,
 							}, "")
@@ -967,7 +970,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 							}
 							sec.AddFinding(r.RiskLevel, "D-Bus Policy Exposure", details, r.ExploitHint)
 						}
-						sec.Flush()
+						ctx.Out.FlushSection(sec)
 					}
 				}
 				return nil
@@ -985,10 +988,10 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.SessionHijack = results
 					ctx.Mu.Unlock()
 					if len(results) > 0 {
-						core.PrintSectionHeader("Session Hijack")
+						ctx.Out.PrintSectionHeader("Session Hijack")
 						for _, r := range results {
 							if r.IsDangerous {
-								core.PrintFinding("CRITICAL", "Session Hijack Vector", map[string]string{
+								ctx.Out.PrintFinding("CRITICAL", "Session Hijack Vector", map[string]string{
 									"Socket": r.Path,
 									"Owner":  r.TargetUser,
 									"Reason": r.Reason,
@@ -1004,10 +1007,10 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.XAuthority = xauthResults
 					ctx.Mu.Unlock()
 					if len(xauthResults) > 0 {
-						core.PrintSectionHeader("X11 Authority")
+						ctx.Out.PrintSectionHeader("X11 Authority")
 						for _, r := range xauthResults {
 							if r.IsDangerous {
-								core.PrintFinding("CRITICAL", "X11 Session Hijack", map[string]string{
+								ctx.Out.PrintFinding("CRITICAL", "X11 Session Hijack", map[string]string{
 									"Path":   r.Path,
 									"Owner":  r.TargetUser,
 									"Reason": r.Reason,
@@ -1030,10 +1033,10 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.KernelConfig = results
 					ctx.Mu.Unlock()
 					if len(results) > 0 {
-						core.PrintSectionHeader("Kernel Config")
+						ctx.Out.PrintSectionHeader("Kernel Config")
 						for _, r := range results {
 							if r.IsDangerous {
-								core.PrintFinding(r.RiskLevel, "Kernel Config Issue", map[string]string{
+								ctx.Out.PrintFinding(r.RiskLevel, "Kernel Config Issue", map[string]string{
 									"Config": r.ConfigKey,
 									"Reason": r.Reason,
 								}, "")
@@ -1055,10 +1058,10 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.PolkitRules = results
 					ctx.Mu.Unlock()
 					if len(results) > 0 {
-						core.PrintSectionHeader("Polkit Rules")
+						ctx.Out.PrintSectionHeader("Polkit Rules")
 						for _, r := range results {
 							if r.IsDangerous {
-								core.PrintFinding("CRITICAL", "Dangerous Polkit Rule", map[string]string{
+								ctx.Out.PrintFinding("CRITICAL", "Dangerous Polkit Rule", map[string]string{
 									"File":       r.FilePath,
 									"Action":     r.Action,
 									"Authorized": r.Authorized,
@@ -1082,9 +1085,9 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.HistorySecrets = results
 					ctx.Mu.Unlock()
 					if len(results) > 0 {
-						core.PrintSectionHeader("Shell History Secrets")
+						ctx.Out.PrintSectionHeader("Shell History Secrets")
 						for _, r := range results {
-							core.PrintFinding(r.RiskLevel, "Discovered Shell History Secret", map[string]string{
+							ctx.Out.PrintFinding(r.RiskLevel, "Discovered Shell History Secret", map[string]string{
 								"User":   r.User,
 								"File":   r.HistoryFile,
 								"Line":   strconv.Itoa(r.LineNumber),
@@ -1108,14 +1111,14 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.PAMResults = results
 					ctx.Mu.Unlock()
 					if len(results) > 0 {
-						core.PrintSectionHeader("PAM Security Policies")
+						ctx.Out.PrintSectionHeader("PAM Security Policies")
 						for _, r := range results {
 							if r.IsDangerous {
 								hint := ""
 								if !ctx.Config.AuditMode {
 									hint = r.ExploitHint
 								}
-								core.PrintFinding(r.RiskLevel, "PAM Misconfiguration", map[string]string{
+								ctx.Out.PrintFinding(r.RiskLevel, "PAM Misconfiguration", map[string]string{
 									"Path":   r.Path,
 									"Type":   r.Type,
 									"Reason": r.Reason,
@@ -1138,14 +1141,14 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.SysctlResults = results
 					ctx.Mu.Unlock()
 					if len(results) > 0 {
-						core.PrintSectionHeader("Kernel Sysctl Hardening")
+						ctx.Out.PrintSectionHeader("Kernel Sysctl Hardening")
 						for _, r := range results {
 							if r.IsDangerous {
 								hint := ""
 								if !ctx.Config.AuditMode {
 									hint = r.ExploitHint
 								}
-								core.PrintFinding(r.RiskLevel, "Kernel Hardening Gap", map[string]string{
+								ctx.Out.PrintFinding(r.RiskLevel, "Kernel Hardening Gap", map[string]string{
 									"Sysctl":   r.Key,
 									"Current":  r.CurrentValue,
 									"Expected": r.ExpectedVal,
@@ -1169,14 +1172,14 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.SystemdOverrides = results
 					ctx.Mu.Unlock()
 					if len(results) > 0 {
-						core.PrintSectionHeader("Systemd Unit Overrides & Drop-ins")
+						ctx.Out.PrintSectionHeader("Systemd Unit Overrides & Drop-ins")
 						for _, r := range results {
 							if r.IsDangerous {
 								hint := ""
 								if !ctx.Config.AuditMode {
 									hint = r.ExploitHint
 								}
-								core.PrintFinding(r.RiskLevel, "Systemd Override Vulnerability", map[string]string{
+								ctx.Out.PrintFinding(r.RiskLevel, "Systemd Override Vulnerability", map[string]string{
 									"Service": r.ServiceName,
 									"Path":    r.Path,
 									"Type":    r.Type,
@@ -1214,7 +1217,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 							}, hint)
 						}
 					}
-					sec.Flush()
+					ctx.Out.FlushSection(sec)
 				}
 				return nil
 			},
@@ -1230,14 +1233,14 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.MountResults = results
 					ctx.Mu.Unlock()
 					if len(results) > 0 {
-						core.PrintSectionHeader("Shared Memory & Temp Mount Flags")
+						ctx.Out.PrintSectionHeader("Shared Memory & Temp Mount Flags")
 						for _, r := range results {
 							if r.IsDangerous {
 								hint := ""
 								if !ctx.Config.AuditMode {
 									hint = r.ExploitHint
 								}
-								core.PrintFinding(r.RiskLevel, "Mount Flag Hardening Gap", map[string]string{
+								ctx.Out.PrintFinding(r.RiskLevel, "Mount Flag Hardening Gap", map[string]string{
 									"MountPoint": r.MountPoint,
 									"Missing":    r.MissingFlag,
 									"Options":    r.Options,
@@ -1261,14 +1264,14 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.UdevResults = results
 					ctx.Mu.Unlock()
 					if len(results) > 0 {
-						core.PrintSectionHeader("Udev Event Rules & Execution Targets")
+						ctx.Out.PrintSectionHeader("Udev Event Rules & Execution Targets")
 						for _, r := range results {
 							if r.IsDangerous {
 								hint := ""
 								if !ctx.Config.AuditMode {
 									hint = r.ExploitHint
 								}
-								core.PrintFinding(r.RiskLevel, "Udev Rule Vulnerability", map[string]string{
+								ctx.Out.PrintFinding(r.RiskLevel, "Udev Rule Vulnerability", map[string]string{
 									"RuleFile":  r.RuleFile,
 									"Directive": r.Directive,
 									"Target":    r.Path,
@@ -1292,14 +1295,14 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.CronDirResults = results
 					ctx.Mu.Unlock()
 					if len(results) > 0 {
-						core.PrintSectionHeader("Cron & Timer Directory Permissions")
+						ctx.Out.PrintSectionHeader("Cron & Timer Directory Permissions")
 						for _, r := range results {
 							if r.IsDangerous {
 								hint := ""
 								if !ctx.Config.AuditMode {
 									hint = r.ExploitHint
 								}
-								core.PrintFinding(r.RiskLevel, "Cron Directory Writable", map[string]string{
+								ctx.Out.PrintFinding(r.RiskLevel, "Cron Directory Writable", map[string]string{
 									"Path":   r.Path,
 									"Reason": r.Reason,
 								}, hint)
@@ -1321,14 +1324,14 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.LDNSSResults = results
 					ctx.Mu.Unlock()
 					if len(results) > 0 {
-						core.PrintSectionHeader("Dynamic Linker & NSS Configurations")
+						ctx.Out.PrintSectionHeader("Dynamic Linker & NSS Configurations")
 						for _, r := range results {
 							if r.IsDangerous {
 								hint := ""
 								if !ctx.Config.AuditMode {
 									hint = r.ExploitHint
 								}
-								core.PrintFinding(r.RiskLevel, "Dynamic Linker / NSS Finding", map[string]string{
+								ctx.Out.PrintFinding(r.RiskLevel, "Dynamic Linker / NSS Finding", map[string]string{
 									"Path":   r.Path,
 									"Reason": r.Reason,
 								}, hint)
@@ -1350,7 +1353,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.ModprobeResults = results
 					ctx.Mu.Unlock()
 					if len(results) > 0 {
-						core.PrintSectionHeader("Modprobe Kernel Module Rules")
+						ctx.Out.PrintSectionHeader("Modprobe Kernel Module Rules")
 						for _, r := range results {
 							if r.IsDangerous {
 								hint := ""
@@ -1364,7 +1367,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 								if r.Directive != "" {
 									details["Directive"] = r.Directive
 								}
-								core.PrintFinding(r.RiskLevel, "Modprobe Rule Finding", details, hint)
+								ctx.Out.PrintFinding(r.RiskLevel, "Modprobe Rule Finding", details, hint)
 							}
 						}
 					}
@@ -1383,7 +1386,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.CloudMetaResults = results
 					ctx.Mu.Unlock()
 					if len(results) > 0 {
-						core.PrintSectionHeader("Cloud Metadata & Kubernetes ServiceAccounts")
+						ctx.Out.PrintSectionHeader("Cloud Metadata & Kubernetes ServiceAccounts")
 						for _, r := range results {
 							if r.IsDangerous {
 								hint := ""
@@ -1397,7 +1400,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 								if r.Path != "" {
 									details["Path"] = r.Path
 								}
-								core.PrintFinding(r.RiskLevel, "Cloud / K8s Metadata Finding", details, hint)
+								ctx.Out.PrintFinding(r.RiskLevel, "Cloud / K8s Metadata Finding", details, hint)
 							}
 						}
 					}
@@ -1416,14 +1419,14 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.VenvWrapResults = results
 					ctx.Mu.Unlock()
 					if len(results) > 0 {
-						core.PrintSectionHeader("Python VirtualEnvs & Script Wrappers")
+						ctx.Out.PrintSectionHeader("Python VirtualEnvs & Script Wrappers")
 						for _, r := range results {
 							if r.IsDangerous {
 								hint := ""
 								if !ctx.Config.AuditMode {
 									hint = r.ExploitHint
 								}
-								core.PrintFinding(r.RiskLevel, "VirtualEnv / Wrapper Vulnerability", map[string]string{
+								ctx.Out.PrintFinding(r.RiskLevel, "VirtualEnv / Wrapper Vulnerability", map[string]string{
 									"Type":   r.TargetType,
 									"Path":   r.Path,
 									"Reason": r.Reason,
@@ -1449,9 +1452,9 @@ func BuildModuleRegistry() []ModuleDescriptor {
 				ctx.Report.PythonHijack = results
 				ctx.Mu.Unlock()
 				if len(results) > 0 {
-					core.PrintSectionHeader("Python Library & Search Path Hijacking")
+					ctx.Out.PrintSectionHeader("Python Library & Search Path Hijacking")
 					for _, r := range results {
-						core.PrintFinding(r.RiskLevel, r.Type, map[string]string{
+						ctx.Out.PrintFinding(r.RiskLevel, r.Type, map[string]string{
 							"Path":        r.Path,
 							"Script":      r.ScriptName,
 							"Reason":      r.Reason,
@@ -1481,14 +1484,14 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.ELFRPathResults = results
 					ctx.Mu.Unlock()
 					if len(results) > 0 {
-						core.PrintSectionHeader("Dynamic ELF RPATH / RUNPATH Header Inspection")
+						ctx.Out.PrintSectionHeader("Dynamic ELF RPATH / RUNPATH Header Inspection")
 						for _, r := range results {
 							if r.IsDangerous {
 								hint := ""
 								if !ctx.Config.AuditMode {
 									hint = r.ExploitHint
 								}
-								core.PrintFinding(r.RiskLevel, "ELF RPATH/RUNPATH Vector", map[string]string{
+								ctx.Out.PrintFinding(r.RiskLevel, "ELF RPATH/RUNPATH Vector", map[string]string{
 									"Binary": r.Path,
 									"Tag":    r.TagType,
 									"Value":  r.Value,
@@ -1515,14 +1518,14 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.AuditdResults = results
 					ctx.Mu.Unlock()
 					if len(results) > 0 {
-						core.PrintSectionHeader("Active System Audit Daemons & Logging")
+						ctx.Out.PrintSectionHeader("Active System Audit Daemons & Logging")
 						for _, r := range results {
 							if r.IsDangerous {
 								hint := ""
 								if !ctx.Config.AuditMode {
 									hint = r.ExploitHint
 								}
-								core.PrintFinding(r.RiskLevel, "Audit Daemon Active", map[string]string{
+								ctx.Out.PrintFinding(r.RiskLevel, "Audit Daemon Active", map[string]string{
 									"Daemon": r.DaemonName,
 									"Rules":  fmt.Sprintf("%d active rules", r.RuleCount),
 									"Reason": r.Reason,
@@ -1548,14 +1551,14 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Report.ProcEnvResults = results
 					ctx.Mu.Unlock()
 					if len(results) > 0 {
-						core.PrintSectionHeader("Process Environment Exposed Secrets (/proc)")
+						ctx.Out.PrintSectionHeader("Process Environment Exposed Secrets (/proc)")
 						for _, r := range results {
 							if r.IsDangerous {
 								hint := ""
 								if !ctx.Config.AuditMode {
 									hint = r.ExploitHint
 								}
-								core.PrintFinding(r.RiskLevel, "Exposed Secret in Process Environ", map[string]string{
+								ctx.Out.PrintFinding(r.RiskLevel, "Exposed Secret in Process Environ", map[string]string{
 									"PID":     strconv.Itoa(r.PID),
 									"Process": r.ProcessName,
 									"Key":     r.Key,
@@ -1580,13 +1583,13 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Mu.Lock()
 					ctx.Report.SudoersDropin = results
 					ctx.Mu.Unlock()
-					core.PrintSectionHeader("Sudoers Drop-In Audit (/etc/sudoers.d)")
+					ctx.Out.PrintSectionHeader("Sudoers Drop-In Audit (/etc/sudoers.d)")
 					for _, r := range results {
 						hint := ""
 						if !ctx.Config.AuditMode {
 							hint = r.ExploitHint
 						}
-						core.PrintFinding(r.RiskLevel, "Sudoers Drop-In Writable", map[string]string{
+						ctx.Out.PrintFinding(r.RiskLevel, "Sudoers Drop-In Writable", map[string]string{
 							"Path":   r.Path,
 							"Reason": r.Reason,
 						}, hint)
@@ -1606,13 +1609,13 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Mu.Lock()
 					ctx.Report.ShellRC = results
 					ctx.Mu.Unlock()
-					core.PrintSectionHeader("Root & System Shell Startup Files Audit")
+					ctx.Out.PrintSectionHeader("Root & System Shell Startup Files Audit")
 					for _, r := range results {
 						hint := ""
 						if !ctx.Config.AuditMode {
 							hint = r.ExploitHint
 						}
-						core.PrintFinding(r.RiskLevel, "Shell Startup File Writable", map[string]string{
+						ctx.Out.PrintFinding(r.RiskLevel, "Shell Startup File Writable", map[string]string{
 							"Path":   r.Path,
 							"Reason": r.Reason,
 						}, hint)
@@ -1632,13 +1635,13 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Mu.Lock()
 					ctx.Report.AtJobs = results
 					ctx.Mu.Unlock()
-					core.PrintSectionHeader("at Daemon Spool & Scheduled Jobs Audit")
+					ctx.Out.PrintSectionHeader("at Daemon Spool & Scheduled Jobs Audit")
 					for _, r := range results {
 						hint := ""
 						if !ctx.Config.AuditMode {
 							hint = r.ExploitHint
 						}
-						core.PrintFinding(r.RiskLevel, "at Daemon Access / Spool Misconfiguration", map[string]string{
+						ctx.Out.PrintFinding(r.RiskLevel, "at Daemon Access / Spool Misconfiguration", map[string]string{
 							"Path":   r.Path,
 							"Reason": r.Reason,
 						}, hint)
@@ -1658,13 +1661,13 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Mu.Lock()
 					ctx.Report.Fstab = results
 					ctx.Mu.Unlock()
-					core.PrintSectionHeader("Persistent Mount Configuration Audit (/etc/fstab)")
+					ctx.Out.PrintSectionHeader("Persistent Mount Configuration Audit (/etc/fstab)")
 					for _, r := range results {
 						hint := ""
 						if !ctx.Config.AuditMode {
 							hint = r.ExploitHint
 						}
-						core.PrintFinding(r.RiskLevel, "Insecure Mount Option in fstab", map[string]string{
+						ctx.Out.PrintFinding(r.RiskLevel, "Insecure Mount Option in fstab", map[string]string{
 							"MountPoint": r.MountPoint,
 							"Device":     r.Device,
 							"Options":    r.Options,
@@ -1686,7 +1689,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Mu.Lock()
 					ctx.Report.SnapAudit = results
 					ctx.Mu.Unlock()
-					core.PrintSectionHeader("Snap & Flatpak SUID Helper / Confinement Audit")
+					ctx.Out.PrintSectionHeader("Snap & Flatpak SUID Helper / Confinement Audit")
 					for _, r := range results {
 						hint := ""
 						if !ctx.Config.AuditMode {
@@ -1703,7 +1706,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 						if r.Version != "" {
 							fields["Version"] = r.Version
 						}
-						core.PrintFinding(r.RiskLevel, "Snap/Flatpak Security Finding", fields, hint)
+						ctx.Out.PrintFinding(r.RiskLevel, "Snap/Flatpak Security Finding", fields, hint)
 					}
 				}
 				return nil
@@ -1720,13 +1723,13 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Mu.Lock()
 					ctx.Report.GitHooks = results
 					ctx.Mu.Unlock()
-					core.PrintSectionHeader("Shared Git Repository Hooks Audit")
+					ctx.Out.PrintSectionHeader("Shared Git Repository Hooks Audit")
 					for _, r := range results {
 						hint := ""
 						if !ctx.Config.AuditMode {
 							hint = r.ExploitHint
 						}
-						core.PrintFinding(r.RiskLevel, "Shared Git Hook Writable", map[string]string{
+						ctx.Out.PrintFinding(r.RiskLevel, "Shared Git Hook Writable", map[string]string{
 							"Repo":     r.RepoPath,
 							"HookPath": r.HookPath,
 							"HookName": r.HookName,
@@ -1749,7 +1752,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Mu.Lock()
 					ctx.Report.Xinetd = results
 					ctx.Mu.Unlock()
-					core.PrintSectionHeader("xinetd Service Configuration Audit")
+					ctx.Out.PrintSectionHeader("xinetd Service Configuration Audit")
 					for _, r := range results {
 						hint := ""
 						if !ctx.Config.AuditMode {
@@ -1763,7 +1766,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 						if r.ServerBinary != "" {
 							fields["ServerBinary"] = r.ServerBinary
 						}
-						core.PrintFinding(r.RiskLevel, "xinetd Misconfiguration", fields, hint)
+						ctx.Out.PrintFinding(r.RiskLevel, "xinetd Misconfiguration", fields, hint)
 					}
 				}
 				return nil
@@ -1780,13 +1783,13 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Mu.Lock()
 					ctx.Report.DockerSockets = results
 					ctx.Mu.Unlock()
-					core.PrintSectionHeader("Host Container Daemon Sockets Audit")
+					ctx.Out.PrintSectionHeader("Host Container Daemon Sockets Audit")
 					for _, r := range results {
 						hint := ""
 						if !ctx.Config.AuditMode {
 							hint = r.ExploitHint
 						}
-						core.PrintFinding(r.RiskLevel, "Container Daemon Socket Accessible", map[string]string{
+						ctx.Out.PrintFinding(r.RiskLevel, "Container Daemon Socket Accessible", map[string]string{
 							"Path":     r.Path,
 							"Type":     r.Type,
 							"OwnerUID": strconv.Itoa(r.SocketOwnerUID),
@@ -1808,7 +1811,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					ctx.Mu.Lock()
 					ctx.Report.TmpfilesD = results
 					ctx.Mu.Unlock()
-					core.PrintSectionHeader("systemd-tmpfiles Configuration & Drop-ins Audit")
+					ctx.Out.PrintSectionHeader("systemd-tmpfiles Configuration & Drop-ins Audit")
 					for _, r := range results {
 						hint := ""
 						if !ctx.Config.AuditMode {
@@ -1825,7 +1828,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 						if r.Directive != "" {
 							fields["Directive"] = r.Directive
 						}
-						core.PrintFinding(r.RiskLevel, "systemd-tmpfiles Vulnerability", fields, hint)
+						ctx.Out.PrintFinding(r.RiskLevel, "systemd-tmpfiles Vulnerability", fields, hint)
 					}
 				}
 				return nil
@@ -1886,7 +1889,13 @@ func runPhase(ctx *DispatchContext, registry []ModuleDescriptor, phase int) {
 				ctx.IOSemaphore <- struct{}{}
 				defer func() { <-ctx.IOSemaphore }()
 			}
-			_ = m.Run(ctx)
+			// Shallow copy: shared pointers (Report, Mu, Config, maps) are kept;
+			// only Out is per-module.
+			modCtx := *ctx
+			modCtx.Out = core.NewModuleOutput()
+			err := m.Run(&modCtx)
+			modCtx.Out.Flush()
+			core.PrintModuleError(m.Name, err)
 		}(mod)
 	}
 

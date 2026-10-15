@@ -167,3 +167,79 @@ func TestSectionBufferingAndFlush(t *testing.T) {
 		t.Errorf("Expected header and finding in section output, got:\n%s", populatedOut)
 	}
 }
+
+func captureStderr(f func()) string {
+	r, w, _ := os.Pipe()
+	oldStderr := os.Stderr
+	os.Stderr = w
+
+	f()
+
+	_ = w.Close()
+	os.Stderr = oldStderr
+
+	var buf bytes.Buffer
+	_, _ = io.Copy(&buf, r)
+	return buf.String()
+}
+
+func TestModuleOutputBufferingAndFlush(t *testing.T) {
+	Config.Mode = ModeCTF
+	Config.NoColor = true
+	Config.EnableUI = false
+
+	out := captureOutput(func() {
+		modOut := NewModuleOutput()
+		modOut.PrintSectionHeader("Buffered Header")
+		modOut.PrintFinding("HIGH", "Buffered Finding", map[string]string{"Key": "Value"}, "")
+
+		sec := NewSection("Sub Section")
+		sec.AddFinding("LOW", "Sub Finding", map[string]string{"Info": "Test"}, "")
+		modOut.FlushSection(sec)
+
+		modOut.Flush()
+	})
+
+	if !strings.Contains(out, "=== BUFFERED HEADER ===") || !strings.Contains(out, "Buffered Finding") {
+		t.Errorf("Expected buffered header and finding in output, got:\n%s", out)
+	}
+	if !strings.Contains(out, "=== SUB SECTION ===") || !strings.Contains(out, "Sub Finding") {
+		t.Errorf("Expected section header and finding from FlushSection, got:\n%s", out)
+	}
+}
+
+func TestModuleOutputNilSafety(t *testing.T) {
+	Config.Mode = ModeCTF
+	Config.NoColor = true
+	Config.EnableUI = false
+
+	out := captureOutput(func() {
+		var modOut *ModuleOutput
+		modOut.PrintSectionHeader("Nil Header")
+		modOut.PrintFinding("MEDIUM", "Nil Finding", map[string]string{"Key": "Value"}, "")
+		modOut.Flush()
+	})
+
+	if !strings.Contains(out, "=== NIL HEADER ===") || !strings.Contains(out, "Nil Finding") {
+		t.Errorf("Expected fallback direct printing for nil *ModuleOutput, got:\n%s", out)
+	}
+}
+
+func TestPrintModuleError(t *testing.T) {
+	// 1. fs.ErrNotExist and fs.ErrPermission should be filtered (expected degradation)
+	errFiltered := captureStderr(func() {
+		PrintModuleError("test_mod", os.ErrNotExist)
+		PrintModuleError("test_mod", os.ErrPermission)
+	})
+	if errFiltered != "" {
+		t.Errorf("Expected fs.ErrNotExist and fs.ErrPermission to be filtered, got: %q", errFiltered)
+	}
+
+	// 2. Real error should be printed with sanitized control characters
+	errReported := captureStderr(func() {
+		PrintModuleError("test\x1b[31m_mod", os.ErrClosed)
+	})
+	if !strings.Contains(errReported, "[-] Module \"test?[31m_mod\" failed") {
+		t.Errorf("Expected sanitized module error on stderr, got: %q", errReported)
+	}
+}

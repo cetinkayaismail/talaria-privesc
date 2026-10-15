@@ -1,7 +1,10 @@
 package core
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"strings"
 	"sync"
 	"talaria/models"
@@ -130,6 +133,128 @@ func (s *Section) Flush() {
 	for _, f := range s.findings {
 		renderFindingLocked(f.severity, f.title, f.details, f.exploit)
 	}
+}
+
+// ModuleOutput buffers every section header and finding emitted by a single
+// scanner module and renders them as one atomic block on Flush.
+//
+// Modules run concurrently; when each header and finding acquired printMu
+// independently, findings from one module could be printed under another
+// module's header. Routing a module's output through a ModuleOutput keeps
+// its block contiguous.
+//
+// A nil *ModuleOutput is valid: calls fall through to the direct global
+// printers, so callers that never set one keep the old streaming behaviour.
+type ModuleOutput struct {
+	mu     sync.Mutex
+	events []outputEvent
+}
+
+type outputEvent struct {
+	isHeader bool
+	header   string
+	finding  findingEntry
+}
+
+// NewModuleOutput creates an empty per-module output buffer.
+func NewModuleOutput() *ModuleOutput {
+	return &ModuleOutput{}
+}
+
+// PrintSectionHeader queues a section header.
+func (o *ModuleOutput) PrintSectionHeader(title string) {
+	if o == nil {
+		PrintSectionHeader(title)
+		return
+	}
+	o.mu.Lock()
+	o.events = append(o.events, outputEvent{isHeader: true, header: title})
+	o.mu.Unlock()
+}
+
+// PrintFinding queues a finding.
+func (o *ModuleOutput) PrintFinding(severity string, title string, details map[string]string, exploit string) {
+	if o == nil {
+		PrintFinding(severity, title, details, exploit)
+		return
+	}
+	o.mu.Lock()
+	o.events = append(o.events, outputEvent{finding: findingEntry{
+		severity: severity,
+		title:    title,
+		details:  details,
+		exploit:  exploit,
+	}})
+	o.mu.Unlock()
+}
+
+// FlushSection queues a Section's header and findings into the module buffer,
+// preserving Section semantics (nothing is emitted for an empty section).
+func (o *ModuleOutput) FlushSection(s *Section) {
+	if s == nil || len(s.findings) == 0 {
+		return
+	}
+	if o == nil {
+		s.Flush()
+		return
+	}
+	o.mu.Lock()
+	o.events = append(o.events, outputEvent{isHeader: true, header: s.title})
+	for _, f := range s.findings {
+		o.events = append(o.events, outputEvent{finding: f})
+	}
+	o.mu.Unlock()
+	s.findings = nil
+}
+
+// Flush renders all queued events atomically, in order, and clears the buffer.
+func (o *ModuleOutput) Flush() {
+	if o == nil {
+		return
+	}
+	o.mu.Lock()
+	events := o.events
+	o.events = nil
+	o.mu.Unlock()
+	if len(events) == 0 {
+		return
+	}
+
+	printMu.Lock()
+	defer printMu.Unlock()
+	for _, e := range events {
+		if e.isHeader {
+			renderSectionHeaderLocked(e.header)
+			continue
+		}
+		renderFindingLocked(e.finding.severity, e.finding.title, e.finding.details, e.finding.exploit)
+	}
+}
+
+// PrintModuleError reports a scanner module failure on stderr so that a
+// crashed scanner is distinguishable from a scanner that found nothing.
+//
+// fs.ErrNotExist and fs.ErrPermission are expected when running unprivileged
+// or on minimal systems and are intentionally not reported. Control characters
+// in the error text are neutralised to prevent terminal escape injection
+// (CWE-150) via attacker-controlled file paths.
+func PrintModuleError(module string, err error) {
+	if err == nil || errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrPermission) {
+		return
+	}
+	printMu.Lock()
+	defer printMu.Unlock()
+	fmt.Fprintf(os.Stderr, "[-] Module %q failed: %s\n", sanitizeControl(module), sanitizeControl(err.Error()))
+}
+
+// sanitizeControl replaces ASCII control characters (including ESC) with '?'.
+func sanitizeControl(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return '?'
+		}
+		return r
+	}, s)
 }
 
 // PrintSectionHeader prints a stream-friendly or UI-bordered section header
