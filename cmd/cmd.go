@@ -4,7 +4,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"os/user"
 	"strings"
 	"sync"
 	"syscall"
@@ -31,9 +30,10 @@ func Execute() int {
 
 	// 1. Initialize System & User Context
 	scanners.InitUserContext()
+	userCtx := scanners.GetUserContext()
 	targetUser := "unknown"
-	if u, err := user.Current(); err == nil {
-		targetUser = u.Username
+	if userCtx != nil && userCtx.Username != "" {
+		targetUser = userCtx.Username
 	}
 
 	// 2. Configure Presentation Engine

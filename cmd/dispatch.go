@@ -83,7 +83,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					}
 				}
 
-				rootFiles, rootContent := scanners.ScanRootSecrets()
+				rootFiles, rootContent := scanners.ScanRootSecrets(ctx.Config.RootPath)
 				if len(rootFiles) > 0 {
 					ctx.Mu.Lock()
 					ctx.Report.Secrets = append(ctx.Report.Secrets, rootFiles...)
@@ -99,7 +99,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 					}
 				}
 
-				mailFiles, mailContent := scanners.ScanMailSpools()
+				mailFiles, mailContent := scanners.ScanMailSpools(ctx.Config.RootPath)
 				if len(mailFiles) > 0 {
 					ctx.Mu.Lock()
 					ctx.Report.Secrets = append(ctx.Report.Secrets, mailFiles...)

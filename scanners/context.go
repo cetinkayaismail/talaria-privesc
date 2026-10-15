@@ -38,10 +38,13 @@ func InitUserContext() {
 					gids[g] = true
 				}
 			}
+			uid := os.Getuid()
+			gid := os.Getgid()
 			cachedUserCtx = &UserContext{
-				UID:  os.Getuid(),
-				GID:  os.Getgid(),
-				GIDs: gids,
+				UID:      uid,
+				GID:      gid,
+				Username: "uid:" + strconv.Itoa(uid),
+				GIDs:     gids,
 			}
 			return
 		}
@@ -65,30 +68,50 @@ func InitUserContext() {
 
 // GetUserContext returns the cached user context.
 func GetUserContext() *UserContext {
-	if cachedUserCtx == nil {
-		InitUserContext()
-	}
+	InitUserContext()
 	return cachedUserCtx
 }
 
 // CanWrite checks if the current user can write to a file given its ownership and mode bits.
+// Strictly adheres to POSIX DAC evaluation order:
+//  1. Root (UID 0) can write to any file.
+//  2. If current user owns the file, check ONLY owner write bit (S_IWUSR).
+//  3. Else if current user is in the file's group, check ONLY group write bit (S_IWGRP).
+//  4. Else, check other write bit (S_IWOTH).
 func (ctx *UserContext) CanWrite(fileUID, fileGID int, mode uint32) bool {
-	if ctx.UID == fileUID && (mode&syscall.S_IWUSR != 0) {
+	if ctx == nil {
+		return false
+	}
+	if ctx.UID == 0 {
 		return true
 	}
-	if ctx.GIDs[fileGID] && (mode&syscall.S_IWGRP != 0) {
-		return true
+	if ctx.UID == fileUID {
+		return mode&syscall.S_IWUSR != 0
+	}
+	if ctx.GID == fileGID || (ctx.GIDs != nil && ctx.GIDs[fileGID]) {
+		return mode&syscall.S_IWGRP != 0
 	}
 	return mode&syscall.S_IWOTH != 0
 }
 
 // CanRead checks if the current user can read a file given its ownership and mode bits.
+// Strictly adheres to POSIX DAC evaluation order:
+//  1. Root (UID 0) can read any file.
+//  2. If current user owns the file, check ONLY owner read bit (S_IRUSR).
+//  3. Else if current user is in the file's group, check ONLY group read bit (S_IRGRP).
+//  4. Else, check other read bit (S_IROTH).
 func (ctx *UserContext) CanRead(fileUID, fileGID int, mode uint32) bool {
-	if ctx.UID == fileUID && (mode&syscall.S_IRUSR != 0) {
+	if ctx == nil {
+		return false
+	}
+	if ctx.UID == 0 {
 		return true
 	}
-	if ctx.GIDs[fileGID] && (mode&syscall.S_IRGRP != 0) {
-		return true
+	if ctx.UID == fileUID {
+		return mode&syscall.S_IRUSR != 0
+	}
+	if ctx.GID == fileGID || (ctx.GIDs != nil && ctx.GIDs[fileGID]) {
+		return mode&syscall.S_IRGRP != 0
 	}
 	return mode&syscall.S_IROTH != 0
 }

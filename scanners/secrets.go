@@ -231,15 +231,34 @@ func ScanSecrets(rootPath string) ([]SensitiveFileResult, []SensitiveContentResu
 
 // ScanRootSecrets performs a targeted, non-recursive scan of high-risk hidden directories in /.
 // This catches unusual misconfigurations like /.ssh/root_key without walking the entire / filesystem.
-func ScanRootSecrets() ([]SensitiveFileResult, []SensitiveContentResult) {
+// If customRoot is provided and != "/", targets are scoped strictly relative to customRoot.
+func ScanRootSecrets(customRoot ...string) ([]SensitiveFileResult, []SensitiveContentResult) {
 	var fileResults []SensitiveFileResult
 	var contentResults []SensitiveContentResult
 
-	targetDirs := []string{
-		"/.ssh", "/.aws", "/.kube", "/.docker",
-		"/.backup", "/.backups", "/.config", "/.secret", "/.secrets",
-		"/root/.ssh", "/root/.aws", "/root/.kube", "/root/.docker",
-		"/root/.local", "/root/.config", // App tokens, stored credentials
+	root := "/"
+	if len(customRoot) > 0 && customRoot[0] != "" {
+		root = customRoot[0]
+	}
+
+	var targetDirs []string
+	if root == "/" {
+		targetDirs = []string{
+			"/.ssh", "/.aws", "/.kube", "/.docker",
+			"/.backup", "/.backups", "/.config", "/.secret", "/.secrets",
+			"/root/.ssh", "/root/.aws", "/root/.kube", "/root/.docker",
+			"/root/.local", "/root/.config", // App tokens, stored credentials
+		}
+	} else {
+		subDirs := []string{
+			".ssh", ".aws", ".kube", ".docker",
+			".backup", ".backups", ".config", ".secret", ".secrets",
+			"root/.ssh", "root/.aws", "root/.kube", "root/.docker",
+			"root/.local", "root/.config",
+		}
+		for _, sub := range subDirs {
+			targetDirs = append(targetDirs, filepath.Join(root, sub))
+		}
 	}
 
 	for _, dir := range targetDirs {
@@ -259,14 +278,24 @@ func ScanRootSecrets() ([]SensitiveFileResult, []SensitiveContentResult) {
 			// Check if filename matches critical patterns
 			isCritical := false
 			if isCrit, pattern := matchCriticalPattern(fileName, path); isCrit {
-				fileResults = append(fileResults, SensitiveFileResult{
-					Path:          path,
-					Type:          "Root Hidden Secret (" + pattern + ")",
-					RiskLevel:     "CRITICAL",
-					Remediation:   "chmod 0600 " + path,
-					ComplianceTag: "CIS-Linux-5.4.3 / NIST-IA-5(1)",
-				})
-				isCritical = true
+				// Verify the file is actually readable before flagging as CRITICAL (FP-01)
+				snippet := previewFirstLine(path)
+				if snippet != "" {
+					fileResults = append(fileResults, SensitiveFileResult{
+						Path:          path,
+						Type:          "Root Hidden Secret (" + pattern + ")",
+						RiskLevel:     "CRITICAL",
+						Remediation:   "chmod 0600 " + path,
+						ComplianceTag: "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+					})
+					contentResults = append(contentResults, SensitiveContentResult{
+						Path:          path,
+						Snippet:       "Preview: " + snippet,
+						Remediation:   "chmod 0600 " + path,
+						ComplianceTag: "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+					})
+					isCritical = true
+				}
 			}
 
 			// If not critical filename, check content
@@ -668,11 +697,25 @@ func previewFirstLine(path string) string {
 }
 
 // ScanMailSpools audits /var/mail and /var/spool/mail for readable user mailboxes.
-func ScanMailSpools() ([]SensitiveFileResult, []SensitiveContentResult) {
+// If customRoot is provided and != "/", targets are scoped strictly relative to customRoot.
+func ScanMailSpools(customRoot ...string) ([]SensitiveFileResult, []SensitiveContentResult) {
 	var fileResults []SensitiveFileResult
 	var contentResults []SensitiveContentResult
 
-	mailDirs := []string{"/var/mail", "/var/spool/mail"}
+	root := "/"
+	if len(customRoot) > 0 && customRoot[0] != "" {
+		root = customRoot[0]
+	}
+
+	var mailDirs []string
+	if root == "/" {
+		mailDirs = []string{"/var/mail", "/var/spool/mail"}
+	} else {
+		for _, sub := range []string{"var/mail", "var/spool/mail", "mail"} {
+			mailDirs = append(mailDirs, filepath.Join(root, sub))
+		}
+	}
+
 	for _, mDir := range mailDirs {
 		entries, err := os.ReadDir(mDir)
 		if err != nil {
