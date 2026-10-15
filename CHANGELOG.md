@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #114 — Atomic Module Output Buffering & Surface Scanner Failures (`core/reporting.go`, `cmd/dispatch.go`)
+**Impact:** 🧠 Clean terminal presentation & 🔧 visibility into scanner degradation — zero interleaved finding blocks across concurrent goroutines, non-trivial scanner errors surfaced on stderr with CWE-150 sanitization
+
+- **BUG-DISP-01 — Atomic Module Output Buffering (`core/reporting.go`, `cmd/dispatch.go`):** In concurrent scanner dispatch, independent calls to `PrintSectionHeader` and `PrintFinding` interleaving on `printMu` could cause findings from one module to be displayed under another module's header. Introduced `core.ModuleOutput` and `ctx.Out` per module goroutine to buffer section headers, findings, and sub-sections, flushing them atomically upon module completion.
+- **BUG-DISP-02 — Surfacing Discarded Module Errors (`core/reporting.go`, `cmd/dispatch.go`):** Previously `runPhase` used `_ = m.Run(ctx)`, completely discarding errors and hiding scanner execution crashes from operators. Scanner failures are now reported on stderr via `core.PrintModuleError` while filtering expected graceful degradations (`fs.ErrNotExist`, `fs.ErrPermission`) and sanitizing ASCII control characters to prevent terminal escape injection (CWE-150).
+
+**Files changed:** `core/reporting.go`, `core/reporting_test.go`, `cmd/dispatch.go` *(commit dec1c9f)*
+
+---
+
 ### #113 — Long-Line Tolerant Scanning: Silent `bufio.ErrTooLong` Truncation Fix (`scanners/linescan.go`, 31 scanner files)
 **Impact:** 🎯 Closes a detection bypass — content after any >64KB line is no longer invisible to 52 scan loops
 
