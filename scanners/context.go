@@ -1,7 +1,6 @@
 package scanners
 
 import (
-	"bufio"
 	"os"
 	"os/user"
 	"strconv"
@@ -158,7 +157,7 @@ func getSystemUsersFromPasswd() ([]SystemUserInfo, error) {
 	}
 	defer file.Close()
 
-	scanner := bufio.NewScanner(file)
+	scanner := newLineScanner(file)
 	for scanner.Scan() {
 		line := scanner.Text()
 		if strings.HasPrefix(line, "#") || line == "" {

@@ -1,7 +1,6 @@
 package scanners
 
 import (
-	"bufio"
 	"compress/gzip"
 	"context"
 	"os"
@@ -456,7 +455,7 @@ func isKernelConfigEnabled(option string) bool {
 		defer f.Close()
 		if gz, err := gzip.NewReader(f); err == nil {
 			defer gz.Close()
-			scanner := bufio.NewScanner(gz)
+			scanner := newLineScanner(gz)
 			for scanner.Scan() {
 				line := scanner.Text()
 				if strings.HasPrefix(line, option+"=") {
@@ -474,7 +473,7 @@ func isKernelConfigEnabled(option string) bool {
 		configPath := "/boot/config-" + kver
 		if f, err := os.Open(configPath); err == nil {
 			defer f.Close()
-			scanner := bufio.NewScanner(f)
+			scanner := newLineScanner(f)
 			for scanner.Scan() {
 				line := scanner.Text()
 				if strings.HasPrefix(line, option+"=") {

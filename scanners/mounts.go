@@ -1,7 +1,6 @@
 package scanners
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 	"strings"
@@ -38,7 +37,7 @@ func ScanMountAuditor() ([]MountResult, error) {
 	}
 	defer file.Close()
 
-	scanner := bufio.NewScanner(file)
+	scanner := newLineScanner(file)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if line == "" || strings.HasPrefix(line, "#") {

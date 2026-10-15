@@ -1,7 +1,6 @@
 package scanners
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -107,7 +106,7 @@ func auditTmpfileDirectives(confPath string, userCtx *UserContext) []TmpfilesRes
 	}
 	defer f.Close()
 
-	scanner := bufio.NewScanner(f)
+	scanner := newLineScanner(f)
 	lineNum := 0
 	for scanner.Scan() && lineNum < 2000 {
 		lineNum++

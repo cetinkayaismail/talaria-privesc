@@ -1,7 +1,6 @@
 package scanners
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -48,7 +47,7 @@ func scanFstabInternal(fstabPath string) ([]FstabResult, error) {
 	}
 	defer f.Close()
 
-	scanner := bufio.NewScanner(f)
+	scanner := newLineScanner(f)
 	lineNum := 0
 
 	for scanner.Scan() {

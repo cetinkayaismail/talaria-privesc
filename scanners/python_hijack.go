@@ -1,7 +1,6 @@
 package scanners
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -158,7 +157,7 @@ func discoverRootPythonScripts() []string {
 		if err != nil {
 			continue
 		}
-		scanner := bufio.NewScanner(file)
+		scanner := newLineScanner(file)
 		for scanner.Scan() {
 			line := strings.TrimSpace(scanner.Text())
 			if strings.HasPrefix(line, "#") || line == "" {
@@ -194,7 +193,7 @@ func discoverRootPythonScripts() []string {
 			if err != nil {
 				continue
 			}
-			scanner := bufio.NewScanner(file)
+			scanner := newLineScanner(file)
 			for scanner.Scan() {
 				line := strings.TrimSpace(scanner.Text())
 				if strings.HasPrefix(line, "ExecStart=") && strings.Contains(line, ".py") {
@@ -224,7 +223,7 @@ func extractFirstImport(scriptPath string) string {
 	}
 	defer file.Close()
 
-	scanner := bufio.NewScanner(file)
+	scanner := newLineScanner(file)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if strings.HasPrefix(line, "#") || line == "" {

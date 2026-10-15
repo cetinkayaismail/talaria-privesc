@@ -1,7 +1,6 @@
 package scanners
 
 import (
-	"bufio"
 	"context"
 	"fmt"
 	"os"
@@ -44,7 +43,7 @@ func readSnapdVersion() string {
 		if err != nil {
 			continue
 		}
-		scanner := bufio.NewScanner(strings.NewReader(string(out)))
+		scanner := newLineScanner(strings.NewReader(string(out)))
 		for scanner.Scan() {
 			line := strings.TrimSpace(scanner.Text())
 			if strings.HasPrefix(line, "snapd ") {
@@ -164,7 +163,7 @@ func scanSnapAuditInternal(confinePaths []string, snapdVer, flatpakVer, snapDir 
 			if mErr != nil {
 				continue
 			}
-			scanner := bufio.NewScanner(strings.NewReader(string(metaBytes)))
+			scanner := newLineScanner(strings.NewReader(string(metaBytes)))
 			for scanner.Scan() {
 				line := strings.TrimSpace(scanner.Text())
 				if strings.HasPrefix(line, "confinement:") && strings.Contains(line, "devmode") {

@@ -1,7 +1,6 @@
 package scanners
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -157,7 +156,7 @@ func scanAtJobsInternal(atdActive bool, spoolDirs []string, atAllowPath, atDenyP
 
 	if allowBytes, err := os.ReadFile(atAllowPath); err == nil {
 		allowExists = true
-		scanner := bufio.NewScanner(strings.NewReader(string(allowBytes)))
+		scanner := newLineScanner(strings.NewReader(string(allowBytes)))
 		for scanner.Scan() {
 			user := strings.TrimSpace(scanner.Text())
 			if user == userCtx.Username {
@@ -170,7 +169,7 @@ func scanAtJobsInternal(atdActive bool, spoolDirs []string, atAllowPath, atDenyP
 	if !allowExists {
 		if denyBytes, err := os.ReadFile(atDenyPath); err == nil {
 			inDeny := false
-			scanner := bufio.NewScanner(strings.NewReader(string(denyBytes)))
+			scanner := newLineScanner(strings.NewReader(string(denyBytes)))
 			for scanner.Scan() {
 				user := strings.TrimSpace(scanner.Text())
 				if user == userCtx.Username {

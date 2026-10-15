@@ -1,7 +1,6 @@
 package scanners
 
 import (
-	"bufio"
 	"context"
 	"fmt"
 	"os"
@@ -89,7 +88,7 @@ func parseFile(filePath string, currentUID int) []CronJobResult {
 		"ua-reboot", "ubuntu-advantage", "apt", "dpkg", "update-notifier",
 	}
 
-	scanner := bufio.NewScanner(file)
+	scanner := newLineScanner(file)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if line == "" || strings.HasPrefix(line, "#") {
@@ -518,7 +517,7 @@ func ScanSystemdTimers() ([]SystemdTimerResult, error) {
 				// Deep Service Analysis (Service Writeability Tracking)
 				// Even if the unit file is read-only, the script it executes might be writable!
 				if file, err := os.Open(p); err == nil {
-					scanner := bufio.NewScanner(file)
+					scanner := newLineScanner(file)
 					for scanner.Scan() {
 						line := strings.TrimSpace(scanner.Text())
 						var cmdLine string

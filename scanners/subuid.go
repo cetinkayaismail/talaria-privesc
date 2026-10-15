@@ -1,7 +1,6 @@
 package scanners
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 	"strconv"
@@ -93,7 +92,7 @@ func parseSubIDFile(path string, idType string, results *[]SubUIDResult) {
 		currentUsername = userCtx.Username
 	}
 
-	scanner := bufio.NewScanner(file)
+	scanner := newLineScanner(file)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if line == "" || strings.HasPrefix(line, "#") {

@@ -1,7 +1,6 @@
 package scanners
 
 import (
-	"bufio"
 	"context"
 	"os"
 	"os/exec"
@@ -75,7 +74,7 @@ func parseProcNetPorts(path string, ports map[int]bool) {
 	}
 	defer file.Close()
 
-	scanner := bufio.NewScanner(file)
+	scanner := newLineScanner(file)
 	// Skip header
 	if scanner.Scan() {
 		for scanner.Scan() {

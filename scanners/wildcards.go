@@ -1,7 +1,6 @@
 package scanners
 
 import (
-	"bufio"
 	"fmt"
 	"io"
 	"os"
@@ -113,7 +112,7 @@ func inspectCronOrScriptFile(filePath string, userCtx *UserContext, results *[]W
 	}
 	defer file.Close()
 
-	scanner := bufio.NewScanner(file)
+	scanner := newLineScanner(file)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if strings.HasPrefix(line, "#") || line == "" {
@@ -146,7 +145,7 @@ func inspectServiceFile(serviceFile string, userCtx *UserContext, results *[]Wil
 	var workingDir string
 	var execCommands []string
 
-	scanner := bufio.NewScanner(file)
+	scanner := newLineScanner(file)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if strings.HasPrefix(line, "WorkingDirectory=") {
@@ -230,7 +229,7 @@ func inspectScriptContent(sourceFile, scriptPath, specifiedWorkingDir string, us
 
 	// Limit script inspection to 64KB to avoid memory bloat
 	reader := io.LimitReader(file, 64*1024)
-	scanner := bufio.NewScanner(reader)
+	scanner := newLineScanner(reader)
 
 	currentWorkingDir := specifiedWorkingDir
 	if currentWorkingDir == "" {

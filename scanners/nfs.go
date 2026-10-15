@@ -1,7 +1,6 @@
 package scanners
 
 import (
-	"bufio"
 	"context"
 	"os"
 	"os/exec"
@@ -43,7 +42,7 @@ func ScanNFSExports(timeout time.Duration) ([]NFSExportResult, error) {
 
 	for _, file := range exportFiles {
 		if content, err := os.ReadFile(file); err == nil {
-			scanner := bufio.NewScanner(strings.NewReader(string(content)))
+			scanner := newLineScanner(strings.NewReader(string(content)))
 			for scanner.Scan() {
 				line := strings.TrimSpace(scanner.Text())
 				if line == "" || strings.HasPrefix(line, "#") {
@@ -62,7 +61,7 @@ func ScanNFSExports(timeout time.Duration) ([]NFSExportResult, error) {
 	if len(results) == 0 {
 		cmd := exec.CommandContext(ctx, "showmount", "-e", "localhost")
 		if output, err := cmd.Output(); err == nil {
-			scanner := bufio.NewScanner(strings.NewReader(string(output)))
+			scanner := newLineScanner(strings.NewReader(string(output)))
 			isFirstLine := true
 			for scanner.Scan() {
 				if isFirstLine {

@@ -1,7 +1,6 @@
 package scanners
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -59,7 +58,7 @@ func ScanHistoryFiles() ([]HistorySecretResult, error) {
 				continue // Gracefully skip unreadable history files
 			}
 
-			scanner := bufio.NewScanner(file)
+			scanner := newLineScanner(file)
 			lineNum := 0
 			for scanner.Scan() {
 				lineNum++

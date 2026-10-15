@@ -1,7 +1,6 @@
 package scanners
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -86,7 +85,7 @@ func ScanModprobeRules() ([]ModprobeResult, error) {
 				continue
 			}
 
-			scanner := bufio.NewScanner(file)
+			scanner := newLineScanner(file)
 			for scanner.Scan() {
 				line := strings.TrimSpace(scanner.Text())
 				if strings.HasPrefix(line, "install ") {

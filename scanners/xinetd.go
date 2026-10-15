@@ -1,7 +1,6 @@
 package scanners
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -77,7 +76,7 @@ func scanXinetdInternal(xinetdDir string) ([]XinetdResult, error) {
 			continue
 		}
 
-		scanner := bufio.NewScanner(f)
+		scanner := newLineScanner(f)
 		serviceName := entry.Name()
 		serverBinary := ""
 		isDisabled := false

@@ -1,7 +1,6 @@
 package scanners
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"io"
@@ -380,7 +379,7 @@ func analyzeFileContent(path, fileName string) string {
 // analyzeOVPN reads an OpenVPN config and checks for auth-user-pass directive.
 // If it points to a file, it tries to read that file to get credentials.
 func analyzeOVPN(f *os.File, ovpnPath string) string {
-	scanner := bufio.NewScanner(f)
+	scanner := newLineScanner(f)
 	for scanner.Scan() {
 		line := scanner.Text()
 		if m := ovpnAuthRegex.FindStringSubmatch(line); len(m) > 0 {
@@ -408,7 +407,7 @@ func analyzeOVPN(f *os.File, ovpnPath string) string {
 
 // analyzeIRSSI extracts passwords from IRSSI config format
 func analyzeIRSSI(f *os.File) string {
-	scanner := bufio.NewScanner(f)
+	scanner := newLineScanner(f)
 	for scanner.Scan() {
 		line := scanner.Text()
 		if m := irssiPassRegex.FindStringSubmatch(line); len(m) > 1 {
@@ -423,7 +422,7 @@ func analyzeIRSSI(f *os.File) string {
 
 // analyzeMySQL extracts passwords from .my.cnf format
 func analyzeMySQL(f *os.File) string {
-	scanner := bufio.NewScanner(f)
+	scanner := newLineScanner(f)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if strings.HasPrefix(strings.ToLower(line), "password") {
@@ -441,7 +440,7 @@ func analyzeMySQL(f *os.File) string {
 
 // analyzeAuthTxt handles OpenVPN-style auth files (line1=user, line2=pass)
 func analyzeAuthTxt(f *os.File) string {
-	scanner := bufio.NewScanner(f)
+	scanner := newLineScanner(f)
 	lines := []string{}
 	for scanner.Scan() && len(lines) < 5 {
 		line := strings.TrimSpace(scanner.Text())
@@ -462,7 +461,7 @@ func analyzeAuthTxt(f *os.File) string {
 
 // analyzeDockerConfig extracts auth from ~/.docker/config.json
 func analyzeDockerConfig(f *os.File) string {
-	scanner := bufio.NewScanner(f)
+	scanner := newLineScanner(f)
 	for scanner.Scan() {
 		line := scanner.Text()
 		if m := dockerAuthRegex.FindStringSubmatch(line); len(m) > 1 {
@@ -475,7 +474,7 @@ func analyzeDockerConfig(f *os.File) string {
 
 // analyzeGitConfig detects embedded credentials in git remote URLs
 func analyzeGitConfig(f *os.File) string {
-	scanner := bufio.NewScanner(f)
+	scanner := newLineScanner(f)
 	for scanner.Scan() {
 		line := scanner.Text()
 		if m := gitCredRegex.FindStringSubmatch(line); len(m) > 1 {
@@ -487,7 +486,7 @@ func analyzeGitConfig(f *os.File) string {
 
 // analyzeFstab inspects mount table files for network shares or hardcoded credentials
 func analyzeFstab(f *os.File) string {
-	scanner := bufio.NewScanner(f)
+	scanner := newLineScanner(f)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if line == "" || strings.HasPrefix(line, "#") {
@@ -506,7 +505,7 @@ func analyzeFstab(f *os.File) string {
 // genericContentScan is the fallback scanner for unknown file types.
 // Scans up to 300 lines for high-confidence patterns and secret assignments.
 func genericContentScan(f *os.File, path string) string {
-	scanner := bufio.NewScanner(f)
+	scanner := newLineScanner(f)
 	lineNum := 0
 	fileName := strings.ToLower(filepath.Base(path))
 	isScript := strings.HasSuffix(fileName, ".sh") || strings.HasSuffix(fileName, ".py") || strings.HasSuffix(fileName, ".pl")
@@ -656,7 +655,7 @@ func previewFirstLine(path string) string {
 	defer f.Close()
 
 	// Bound reading to at most 4KB to avoid memory exhaustion on large files
-	scanner := bufio.NewScanner(io.LimitReader(f, 4096))
+	scanner := newLineScanner(io.LimitReader(f, 4096))
 	linesRead := 0
 	for scanner.Scan() && linesRead < 10 {
 		line := strings.TrimSpace(scanner.Text())
@@ -696,7 +695,7 @@ func ScanMailSpools() ([]SensitiveFileResult, []SensitiveContentResult) {
 			}
 
 			// Bounded read (max 100 lines) looking for credentials or delivery failures
-			scanner := bufio.NewScanner(f)
+			scanner := newLineScanner(f)
 			foundSnippet := ""
 			hasPass := false
 			lineCount := 0

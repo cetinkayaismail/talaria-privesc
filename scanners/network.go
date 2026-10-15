@@ -1,7 +1,6 @@
 package scanners
 
 import (
-	"bufio"
 	"encoding/hex"
 	"fmt"
 	"net"
@@ -83,7 +82,7 @@ func ScanNetworkEnvironment() []NetworkConnectionResult {
 	// 2. Internal Host Aliases in /etc/hosts (MITRE T1016)
 	if hostsFile, err := os.Open("/etc/hosts"); err == nil {
 		defer hostsFile.Close()
-		scanner := bufio.NewScanner(hostsFile)
+		scanner := newLineScanner(hostsFile)
 		for scanner.Scan() {
 			line := strings.TrimSpace(scanner.Text())
 			if line == "" || strings.HasPrefix(line, "#") {
@@ -114,7 +113,7 @@ func ScanNetworkEnvironment() []NetworkConnectionResult {
 	// 3. Internal DNS Search Domains in /etc/resolv.conf
 	if resolvFile, err := os.Open("/etc/resolv.conf"); err == nil {
 		defer resolvFile.Close()
-		scanner := bufio.NewScanner(resolvFile)
+		scanner := newLineScanner(resolvFile)
 		for scanner.Scan() {
 			line := strings.TrimSpace(scanner.Text())
 			if strings.HasPrefix(line, "search ") || strings.HasPrefix(line, "domain ") {
@@ -147,7 +146,7 @@ func scanNetFile(filePath string, protocol string, inodeMap map[string]socketPro
 	}
 	defer file.Close()
 
-	scanner := bufio.NewScanner(file)
+	scanner := newLineScanner(file)
 	isFirstLine := true
 
 	for scanner.Scan() {

@@ -1,7 +1,6 @@
 package scanners
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -29,7 +28,7 @@ func hasSudoersInclude(sudoersFile, dropinDir string) bool {
 	}
 	defer f.Close()
 
-	scanner := bufio.NewScanner(f)
+	scanner := newLineScanner(f)
 	lineCount := 0
 	cleanDropin := filepath.Clean(dropinDir)
 

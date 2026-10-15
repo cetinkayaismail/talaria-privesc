@@ -1,7 +1,6 @@
 package scanners
 
 import (
-	"bufio"
 	"compress/gzip"
 	"context"
 	"fmt"
@@ -44,7 +43,7 @@ func ScanKernelConfig() ([]KernelConfigResult, error) {
 // parseKernelConfig parses raw kernel config text and returns dangerous settings findings.
 func parseKernelConfig(configData string) []KernelConfigResult {
 	var results []KernelConfigResult
-	scanner := bufio.NewScanner(strings.NewReader(configData))
+	scanner := newLineScanner(strings.NewReader(configData))
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if line == "" {

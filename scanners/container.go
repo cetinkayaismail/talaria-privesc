@@ -1,7 +1,6 @@
 package scanners
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 	"regexp"
@@ -84,7 +83,7 @@ func ScanContainer() ([]ContainerEscapeResult, error) {
 	// 2. Check for privileged container (--privileged)
 	// In a privileged container, all capabilities are available
 	if data, err := os.ReadFile("/proc/self/status"); err == nil {
-		scanner := bufio.NewScanner(strings.NewReader(string(data)))
+		scanner := newLineScanner(strings.NewReader(string(data)))
 		for scanner.Scan() {
 			line := scanner.Text()
 			// CapEff: ffffffffffffffff means ALL capabilities (privileged)
