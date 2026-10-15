@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #113 — Long-Line Tolerant Scanning: Silent `bufio.ErrTooLong` Truncation Fix (`scanners/linescan.go`, 31 scanner files)
+**Impact:** 🎯 Closes a detection bypass — content after any >64KB line is no longer invisible to 52 scan loops
+
+- **BUG-SCAN-01 — Tolerant Line Scanner (`scanners/linescan.go`):** Previously every scanner used `bufio.NewScanner` with the default 64KB token limit and **zero** `scanner.Err()` checks. A single long line (minified JSON, base64 blob, padded history entry) made `Scan()` return `false` with `ErrTooLong`, silently skipping the rest of the file — confirmed by a repro where an AWS key placed after a 70KB line went undetected. New `newLineScanner()` helper grows the buffer up to 1 MiB and, past that cap, delivers the line as successive chunks via `scanLinesTolerant` so scanning always continues. Mechanically swapped at all 52 call sites across 31 files (secrets, history, cron, sudoers.d, PAM, env files, etc.). Dual tests added: positive (secret after 70KB line detected; >1 MiB line no longer aborts) and negative (benign long-line file yields no finding; CRLF/short lines tokenized identically).
+
+**Files changed:** `scanners/linescan.go` *(new)*, `scanners/linescan_test.go` *(new)*, 31 files under `scanners/` *(commit 718ac9f)*
+
+---
+
 ### #112 — CI Environment Test Portability: Dynamic UID/GID Mocking (`scanners/docker_socket_test.go`, `scanners/tmpfiles_d_test.go`)
 **Impact:** 🔧 Test environment portability — fixes CI test failure where runner UID != 1000
 
