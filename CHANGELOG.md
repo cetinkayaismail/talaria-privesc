@@ -7,6 +7,18 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #115 — POSIX DAC Evaluation Order, User Context Safety & Scoped Root Secrets (`scanners/context.go`, `scanners/secrets.go`, `cmd/cmd.go`, `cmd/dispatch.go`)
+**Impact:** 📉 Substantial false positive reduction & 🛡️ strict POSIX DAC compliance — fixes DAC class fallthrough in `CanWrite`/`CanRead`, eliminates unreadable key false alarms in `ScanRootSecrets`, enforces `--path` scoping on root secrets and mail spools, and resolves container fallback username & concurrency hazards
+
+- **BUG-PERM-01 — Strict POSIX DAC Class Evaluation (`scanners/context.go`):** Previously `CanWrite` and `CanRead` sequentially checked owner bits, group bits, and other bits without mutual exclusion (`if ... if ... return`). In POSIX / Linux kernel DAC, evaluation stops at the first matching class: if a user owns a file without write bits (e.g. `0002`), write access is denied regardless of other bits. Fixed to strictly evaluate owner -> group -> other without fallthrough.
+- **BUG-CTX-01 — Thread-Safe User Context & Container Resilience (`scanners/context.go`, `cmd/cmd.go`):** Removed unsynchronized `if cachedUserCtx == nil` check in `GetUserContext()` in favor of unconditional `userCtxOnce.Do`, eliminating potential concurrent initialization races. Added fallback username `"uid:<N>"` when running inside minimal scratch/chroot containers lacking `/etc/passwd`. Replaced direct `user.Current()` call in `cmd/cmd.go` with `scanners.GetUserContext()`, removing `"os/user"` dependency from the command orchestrator.
+- **BUG-SEC-01 — Root Secret Readability Verification (`scanners/secrets.go`):** Previously `ScanRootSecrets` marked critical filenames (like `id_rsa`) as `CRITICAL` without checking readability, causing false positives on unreadable root keys (`0600`). Added `previewFirstLine(path)` check matching `ScanSecrets` behavior so unreadable files are not falsely reported.
+- **BUG-PATH-01 — Scoped Root Secrets & Mail Spools (`scanners/secrets.go`, `cmd/dispatch.go`):** Extended `ScanRootSecrets` and `ScanMailSpools` to accept custom root paths. When `--path <custom>` is specified, secrets scanning is restricted to the target root instead of escaping to probe the host's `/root` and `/var/mail` directories.
+
+**Files changed:** `scanners/context.go`, `scanners/context_test.go` *(new)*, `scanners/secrets.go`, `scanners/bugfixes_test.go`, `cmd/cmd.go`, `cmd/dispatch.go` *(commit 70bb9af)*
+
+---
+
 ### #114 — Atomic Module Output Buffering & Surface Scanner Failures (`core/reporting.go`, `cmd/dispatch.go`)
 **Impact:** 🧠 Clean terminal presentation & 🔧 visibility into scanner degradation — zero interleaved finding blocks across concurrent goroutines, non-trivial scanner errors surfaced on stderr with CWE-150 sanitization
 
