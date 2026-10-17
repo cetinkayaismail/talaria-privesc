@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #118 — M00.3 Nondeterministic Output & `ScanReport` Normalizer (`internal/testutil/`)
+**Impact:** 🔧 Deterministic diffing foundation — scrubs volatile timestamps, durations, hostnames, temp root paths, and PIDs across structured `ScanReport` objects and raw text/JSON/SARIF outputs
+
+- **M00.3 — Text, Byte & `ScanReport` Normalizer (`internal/testutil/normalizer.go`, `internal/testutil/normalizer_test.go`):** Added `NormalizeText`, `NormalizeBytes`, and `NormalizeReport` with pre-compiled regexes (`rfc3339Re`, `streamDurRe`, `boxDurRe`, `ephemeralRootRe`, `textPIDRe`, `jsonPIDRe`, `procPIDRe`) and `NormalizeOptions` (`TempRoots`, `Hostnames`, `NormalizePIDs`). Deep-clones `ScanReport` without mutating inputs, preserves `nil` vs empty slice state, preserves ASCII summary box column alignment when normalizing execution durations, and deterministically sorts volatile process slices (`Processes`, `ProcEnvResults`) when `NormalizePIDs` is enabled for lab E2E runs (`M02`).
+
+**Files changed:** `internal/testutil/normalizer.go` *(new)*, `internal/testutil/normalizer_test.go` *(new)*, `docs/refactor/STATE.json`
+
+---
+
 ### #117 — M00.2 Fixture Root Filesystem Tree & Materializer (`testdata/fixture_root/`, `internal/testutil/`)
 **Impact:** 🔧 Isolated `RootPath` test harness — deterministic seed tree and temp materializer enabling zero-host-escape positive and empty-root testing across all `RootPath`-aware scanners
 

@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M00",
- "next_subpart": "M00: 3. Normalizer.",
+ "next_subpart": "M00: 4. Golden helper + update-flag guard.",
  "status": {
   "M00": "doing",
   "M01": "todo",
