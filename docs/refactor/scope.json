@@ -1,0 +1,20 @@
+{
+ "always": ["CHANGELOG.md", "refactoring_plan.md", "docs/refactor/**"],
+ "milestones": {
+  "M00": ["**/*_test.go", "**/testdata/**", "internal/testutil/**"],
+  "M01": ["**/*_test.go", "**/testdata/**", "internal/testutil/**"],
+  "M02": ["**/*_test.go", "**/testdata/**", "internal/testutil/**", "scripts/**", "Makefile", ".github/workflows/**", "Dockerfile.lab", "docker-compose.lab.yml"],
+  "M03": ["**/*_test.go", "**/testdata/**", "internal/testutil/**", "models/**", "cmd/report*.go", "core/reporting*.go"],
+  "M04": ["**/*_test.go", "**/testdata/**", "internal/testutil/**", "models/**", "scanners/*.go"],
+  "M05": ["**/*_test.go", "**/testdata/**", "internal/testutil/**", "models/**"],
+  "M06": ["**/*_test.go", "**/testdata/**", "internal/testutil/**", "models/**", "core/sarif*.go", "core/reporting*.go", "cmd/report*.go", "scripts/length_baseline.txt"],
+  "M07": ["**/*_test.go", "**/testdata/**", "internal/testutil/**", "models/**", "cmd/report*.go", "core/reporting*.go", "scripts/length_baseline.txt"],
+  "M08": ["**/*_test.go", "**/testdata/**", "internal/testutil/**", "cmd/**", "scripts/length_baseline.txt"],
+  "M09": ["**/*_test.go", "**/testdata/**", "internal/testutil/**", "core/**", "scripts/length_baseline.txt"],
+  "M10": ["**/*_test.go", "**/testdata/**", "scripts/**", ".github/workflows/**"],
+  "M11": ["**/*_test.go", "**/testdata/**", "internal/testutil/**"],
+  "M12": ["**/*_test.go", "**/testdata/**", "internal/testutil/**", "scanners/**", "internal/walkpool/**", "scripts/length_baseline.txt"],
+  "M13": ["**/*_test.go", "**/testdata/**", "internal/testutil/**", "scanners/**", "scripts/length_baseline.txt"],
+  "M14": ["**/*_test.go", "**/testdata/**", "internal/testutil/**", "scanners/**", "scripts/length_baseline.txt"]
+ }
+}

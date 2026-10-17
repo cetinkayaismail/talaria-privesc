@@ -1,0 +1,25 @@
+{
+ "schema": 1,
+ "current": "M00",
+ "next_subpart": "M00 commit plan step 1: fixture builder",
+ "status": {
+  "M00": "todo",
+  "M01": "todo",
+  "M02": "todo",
+  "M03": "todo",
+  "M04": "todo",
+  "M05": "todo",
+  "M06": "todo",
+  "M07": "todo",
+  "M08": "todo",
+  "M09": "todo",
+  "M10": "todo",
+  "M11": "todo",
+  "M12": "todo",
+  "M13": "todo",
+  "M14": "todo"
+ },
+ "base": {},
+ "merge": {},
+ "gaps": []
+}
