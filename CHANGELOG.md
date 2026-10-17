@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #117 — M00.2 Fixture Root Filesystem Tree & Materializer (`testdata/fixture_root/`, `internal/testutil/`)
+**Impact:** 🔧 Isolated `RootPath` test harness — deterministic seed tree and temp materializer enabling zero-host-escape positive and empty-root testing across all `RootPath`-aware scanners
+
+- **M00.2 — Committed Fixture Root Tree (`testdata/fixture_root/`):** Added canonical seed files (`etc/shadow`, `etc/app.conf`, `root/.ssh/id_rsa`, `var/mail/admin`, `usr/local/bin/find`) under `testdata/fixture_root/` covering Tier-1/2/3 secrets, root SSH keys, mail spools, and SUID/SGID/writable binaries without touching the developer's host `/etc`, `/root`, or `/var/mail`.
+- **M00.2 — Mode-Preserving Root Materializer & Empty-Root Helper (`internal/testutil/root_fixture.go`, `internal/testutil/root_fixture_test.go`):** Added `RepoRoot`, `StaticFixtureRoot`, `EmptyFixtureRoot`, and `MaterializeFixtureRoot`, which stages the seed tree outside `/tmp` (avoiding `ScanWriteable` temp-dir noise suppression) and restores `S_ISUID`/`S_ISGID`/`0775` mode bits not preserved by Git. Verified positive detection and empty-root zero-finding parity across `ScanSecrets`, `ScanRootSecrets`, `ScanMailSpools`, `ScanSUID`, `ScanSGID`, `ScanWriteable`, and `ScanCapabilities`.
+
+**Files changed:** `testdata/fixture_root/etc/shadow` *(new)*, `testdata/fixture_root/etc/app.conf` *(new)*, `testdata/fixture_root/root/.ssh/id_rsa` *(new)*, `testdata/fixture_root/var/mail/admin` *(new)*, `testdata/fixture_root/usr/local/bin/find` *(new)*, `internal/testutil/root_fixture.go` *(new)*, `internal/testutil/root_fixture_test.go` *(new)*, `docs/refactor/STATE.json`
+
+---
+
 ### #116 — M00.1 Deterministic `ScanReport` Fixture Builder (`internal/testutil/`, `cmd/report_test.go`)
 **Impact:** 🔧 Phase 0 safety net foundation — deterministic 57-section `ScanReport` fixture builder and edge-case matrix (`T0.1.1`–`T0.1.5`) locking in JSON, text, SARIF, and severity counter parity prior to structural refactoring
 

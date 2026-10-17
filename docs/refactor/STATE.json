@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M00",
- "next_subpart": "M00: 2. Fixture root tree under testdata/.",
+ "next_subpart": "M00: 3. Normalizer.",
  "status": {
   "M00": "doing",
   "M01": "todo",

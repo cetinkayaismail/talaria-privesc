@@ -1,0 +1,3 @@
+#!/bin/sh
+# Deterministic fixture binary for RootPath SUID/SGID/Writeable scanners
+exit 0
