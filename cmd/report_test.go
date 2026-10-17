@@ -5,6 +5,8 @@ import (
 	"os"
 	"testing"
 
+	"talaria/core"
+	"talaria/internal/testutil"
 	"talaria/models"
 	"talaria/scanners"
 )
@@ -132,3 +134,34 @@ func TestEvaluatePolicyKernelVulnerabilityInAuditMode(t *testing.T) {
 		t.Fatalf("Expected policy FAIL in CTF mode for critical kernel finding")
 	}
 }
+
+func TestT0_1_2_RenderNilAndPopulatedPtraceScope(t *testing.T) {
+	pop := testutil.NewDeterministicReport()
+	nilPtrace := testutil.NewNilPtraceReport()
+
+	for name, r := range map[string]*models.ScanReport{"populated": pop, "nil_ptrace": nilPtrace} {
+		txt := GenerateTextReport(r)
+		if txt == "" {
+			t.Errorf("T0.1.2 (%s): empty text report", name)
+		}
+		if _, err := core.GenerateSARIFReport(r); err != nil {
+			t.Errorf("T0.1.2 (%s): SARIF generation failed: %v", name, err)
+		}
+		_, _, _ = countFindingsBySeverity(r)
+	}
+}
+
+func TestT0_1_3_RenderEmptyVsNilSlices(t *testing.T) {
+	nilRep := testutil.NewNilSlicesReport()
+	emptyRep := testutil.NewEmptySlicesReport()
+
+	if GenerateTextReport(nilRep) != GenerateTextReport(emptyRep) {
+		t.Errorf("T0.1.3: text report differs between nil slices and empty slices")
+	}
+	bNil, err1 := json.Marshal(nilRep)
+	bEmpty, err2 := json.Marshal(emptyRep)
+	if err1 != nil || err2 != nil || string(bNil) != string(bEmpty) {
+		t.Errorf("T0.1.3: JSON differs between nil slices and empty slices")
+	}
+}
+

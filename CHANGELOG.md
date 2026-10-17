@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #116 — M00.1 Deterministic `ScanReport` Fixture Builder (`internal/testutil/`, `cmd/report_test.go`)
+**Impact:** 🔧 Phase 0 safety net foundation — deterministic 57-section `ScanReport` fixture builder and edge-case matrix (`T0.1.1`–`T0.1.5`) locking in JSON, text, SARIF, and severity counter parity prior to structural refactoring
+
+- **M00.1 — Deterministic `ScanReport` Fixture Builder (`internal/testutil/fixture.go`, `internal/testutil/fixture_domains.go`, `internal/testutil/fixture_domains_extra.go`):** Added pure-stdlib fixture generators (`NewDeterministicReport`, `NewNilPtraceReport`, `NewNilSlicesReport`, `NewEmptySlicesReport`) populating all 57 `models.ScanReport` finding sections across filesystem, system, network, credential, and container domains with fixed timestamps, severity boundary variants (`"high"`, `"HIGH (confirmed)"`, `"Critical"`, `""`, `"unknown"`), and CWE-150 edge-case payloads (ANSI escapes, control bytes, non-ASCII UTF-8, and 10,000-character lines).
+- **M00.1 — Reflection & Rendering Verification Suite (`internal/testutil/fixture_test.go`, `cmd/report_test.go`):** Added `T0.1.1` (reflection verification that all 57 sections are non-empty), `T0.1.2` (nil vs populated `*PtraceScopeResult` rendering & JSON round-trip), `T0.1.3` (nil-slice vs `make([]T, 0)` JSON/text/SARIF/counter parity), `T0.1.4` (edge-case string injection), and `T0.1.5` (severity boundary coverage across all 55 risk-bearing sections).
+
+**Files changed:** `internal/testutil/fixture.go` *(new)*, `internal/testutil/fixture_domains.go` *(new)*, `internal/testutil/fixture_domains_extra.go` *(new)*, `internal/testutil/fixture_test.go` *(new)*, `cmd/report_test.go`, `docs/refactor/STATE.json`, `refactoring_plan.md`
+
+---
+
 ### #115 — POSIX DAC Evaluation Order, User Context Safety & Scoped Root Secrets (`scanners/context.go`, `scanners/secrets.go`, `cmd/cmd.go`, `cmd/dispatch.go`)
 **Impact:** 📉 Substantial false positive reduction & 🛡️ strict POSIX DAC compliance — fixes DAC class fallthrough in `CanWrite`/`CanRead`, eliminates unreadable key false alarms in `ScanRootSecrets`, enforces `--path` scoping on root secrets and mail spools, and resolves container fallback username & concurrency hazards
 
