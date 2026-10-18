@@ -1,11 +1,11 @@
 {
  "schema": 1,
  "current": "M02",
- "next_subpart": "M02: 1. Function-length inventory + import-graph snapshot.",
+ "next_subpart": "M02: 2. Benchmarks + noise check + gate dry-run.",
  "status": {
   "M00": "done",
   "M01": "done",
-  "M02": "todo",
+  "M02": "doing",
   "M03": "todo",
   "M04": "todo",
   "M05": "todo",
@@ -21,7 +21,8 @@
  },
  "base": {
   "M00": "388fc0b",
-  "M01": "e5c1523"
+  "M01": "e5c1523",
+  "M02": "58a882c"
  },
  "merge": {
   "M00": "8ce3c28",

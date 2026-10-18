@@ -1,0 +1,102 @@
+{
+  "module": "talaria",
+  "documented_pre_m04_violation": "talaria/models -\u003e talaria/scanners (scheduled for removal in M04)",
+  "packages": [
+    {
+      "package": "talaria/cmd",
+      "direct_talaria_imports": [
+        "talaria/core",
+        "talaria/models",
+        "talaria/scanners"
+      ],
+      "stdlib_imports": [
+        "encoding/json",
+        "flag",
+        "fmt",
+        "os",
+        "strconv",
+        "strings",
+        "sync",
+        "syscall",
+        "time"
+      ]
+    },
+    {
+      "package": "talaria/core",
+      "direct_talaria_imports": [
+        "talaria/models",
+        "talaria/scanners"
+      ],
+      "stdlib_imports": [
+        "crypto/aes",
+        "crypto/cipher",
+        "crypto/rand",
+        "crypto/sha256",
+        "encoding/base64",
+        "encoding/json",
+        "errors",
+        "fmt",
+        "io",
+        "io/fs",
+        "os",
+        "path/filepath",
+        "regexp",
+        "strconv",
+        "strings",
+        "sync",
+        "syscall",
+        "unsafe"
+      ]
+    },
+    {
+      "package": "talaria/models",
+      "direct_talaria_imports": [
+        "talaria/scanners"
+      ],
+      "stdlib_imports": null
+    },
+    {
+      "package": "talaria/scanners",
+      "direct_talaria_imports": [
+        "talaria/internal/walkpool"
+      ],
+      "stdlib_imports": [
+        "bufio",
+        "bytes",
+        "compress/gzip",
+        "context",
+        "debug/elf",
+        "embed",
+        "encoding/hex",
+        "encoding/json",
+        "fmt",
+        "io",
+        "math",
+        "net",
+        "net/http",
+        "os",
+        "os/exec",
+        "os/user",
+        "path/filepath",
+        "regexp",
+        "runtime",
+        "strconv",
+        "strings",
+        "sync",
+        "syscall",
+        "time",
+        "unicode"
+      ]
+    },
+    {
+      "package": "talaria/internal/walkpool",
+      "direct_talaria_imports": null,
+      "stdlib_imports": [
+        "context",
+        "io/fs",
+        "os",
+        "path/filepath"
+      ]
+    }
+  ]
+}

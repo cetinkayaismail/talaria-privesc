@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :-- | :-- |
-| Status | not started |
+| Status | in progress |
 | Depends on | M00 |
 | Blocks | M06, M08, M09, M10 |
 | Size | medium (scripts, tests, baseline data) |

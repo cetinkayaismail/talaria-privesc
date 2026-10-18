@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #125 — M02.1 Function-Length Inventory & Package Import-Graph Baseline (`scripts/length_baseline.txt`, `internal/testutil/`, `testdata/`)
+**Impact:** 🔧 Structural baseline allowlist (`T0.6.1`, `T0.6.5`) — machine-generated AST inventory of all 50 production functions `> 80` lines and package import-graph snapshot documenting the pre-M04 `talaria/models -> talaria/scanners` dependency
+
+- **M02.1 — AST Function-Length Baseline Inventory (`internal/testutil/baselines.go`, `internal/testutil/baselines_test.go`, `scripts/length_baseline.txt`, `scripts/enforce_standards.go`):** Added `ScanProductionFunctionsOverLimit`, `FormatLengthBaseline`, `ParseLengthBaseline`, and `TestT0_6_1_FunctionLengthBaselineInventory` committing all 50 production functions exceeding 80 lines across `cmd` (`4`), `core` (`7`), `internal/walkpool` (`1`), and `scanners` (`38`) into `scripts/length_baseline.txt` (`R16`/`R21`). Added `"go/"` (`go/ast`, `go/parser`, `go/token`) to `allowedStdlibPrefixes` in `scripts/enforce_standards.go`.
+- **M02.1 — Package Import-Graph Snapshot (`internal/testutil/baselines.go`, `internal/testutil/baselines_test.go`, `testdata/import_graph_baseline.json`):** Added `BuildImportGraphSnapshot` and `TestT0_6_5_PackageImportGraphSnapshot` recording direct `talaria/*` and stdlib imports across all production packages (`testdata/import_graph_baseline.json`), documenting the pre-`M04` `talaria/models -> talaria/scanners` coupling and enforcing forbidden import boundaries.
+
+**Files changed:** `scripts/length_baseline.txt` *(new)*, `testdata/import_graph_baseline.json` *(new)*, `internal/testutil/baselines.go` *(new)*, `internal/testutil/baselines_test.go` *(new)*, `scripts/enforce_standards.go`, `docs/refactor/M02-baselines-and-lab.md`, `docs/refactor/STATE.json`, `refactoring_plan.md`
+
+---
+
 ### #124 — M01.5 Section Wiring & Scanner Result Completeness Meta-Tests (`cmd/completeness_meta_test.go`, `testdata/golden/`)
 **Impact:** 🔧 Anti-shotgun-surgery guard (`T0.4.1`, `T0.4.2`) — verifies via reflection and AST analysis that every `ScanReport` section and every `scanners/` result struct is wired across all reporting consumers; completes Milestone `M01`
 

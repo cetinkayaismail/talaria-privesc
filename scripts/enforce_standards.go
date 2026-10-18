@@ -14,7 +14,7 @@ import (
 var allowedStdlibPrefixes = []string{
 	"archive/", "bufio", "bytes", "compress/", "container/", "context",
 	"crypto", "database/", "debug/", "embed", "encoding", "errors",
-	"expvar", "flag", "fmt", "hash", "html", "image", "io", "log",
+	"expvar", "flag", "fmt", "go/", "hash", "html", "image", "io", "log",
 	"math", "mime", "net", "os", "path", "plugin", "reflect", "regexp",
 	"runtime", "sort", "strconv", "strings", "sync", "syscall", "testing",
 	"text", "time", "unicode", "unsafe", "talaria/",
