@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :-- | :-- |
-| Status | not started |
+| Status | done |
 | Depends on | — |
 | Blocks | M01, M02, M11 |
 | Size | small (test code only) |
@@ -47,10 +47,10 @@
 - `main` is green in CI.
 
 ## Exit criteria
-- T0.1.1–T0.1.5 and T0.2.6 green.
-- The fixture + helper are importable by tests in `cmd/`, `core/`, `scanners/`.
-- No Docker needed to run the new tests (D4 Tier 1).
-- CHANGELOG entry added; `graphify update .` run.
+- [x] T0.1.1–T0.1.5 and T0.2.6 green.
+- [x] The fixture + helper are importable by tests in `cmd/`, `core/`, `scanners/`.
+- [x] No Docker needed to run the new tests (D4 Tier 1).
+- [x] CHANGELOG entry added; `graphify update .` run.
 
 ## Rollback
 - Revert the M00 merge; no production code depends on it yet.

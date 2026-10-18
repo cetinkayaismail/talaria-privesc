@@ -1,9 +1,9 @@
 {
  "schema": 1,
- "current": "M00",
- "next_subpart": "M00: 4. Golden helper + update-flag guard.",
+ "current": "M01",
+ "next_subpart": "M01: 1. Golden JSON + SARIF + text.",
  "status": {
-  "M00": "doing",
+  "M00": "done",
   "M01": "todo",
   "M02": "todo",
   "M03": "todo",
@@ -22,6 +22,8 @@
  "base": {
   "M00": "388fc0b"
  },
- "merge": {},
+ "merge": {
+  "M00": "8ce3c28"
+ },
  "gaps": []
 }

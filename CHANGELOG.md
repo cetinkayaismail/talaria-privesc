@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #119 — M00.4 Golden Comparison Helper & Update-Flag Guard (`internal/testutil/`)
+**Impact:** 🔧 Golden test safety net (`T0.2.6`) — provides byte, normalized text, and JSON golden assertion helpers while strictly preventing plain `go test` runs from creating or overwriting golden files without `-update`
+
+- **M00.4 — Golden Comparison Engine & Explicit `-update` Guard (`internal/testutil/golden.go`, `internal/testutil/golden_test.go`):** Added `UpdateGoldenEnabled`, `CompareGoldenFile`, `AssertGoldenBytes`, `AssertGoldenText`, `AssertGoldenJSON`, and `FormatLineDiff` (bounded 12-line diff output). Enforces `T0.2.6`: by default (`-update=false`), missing golden files or byte mismatches return descriptive errors without touching disk; only an explicit `-update` test flag writes golden files (`0600` permissions). Completes Milestone `M00` (`T0.1.1`–`T0.1.5`, `T0.2.6`).
+
+**Files changed:** `internal/testutil/golden.go` *(new)*, `internal/testutil/golden_test.go` *(new)*, `docs/refactor/M00-test-harness.md`, `docs/refactor/STATE.json`, `refactoring_plan.md`
+
+---
+
 ### #118 — M00.3 Nondeterministic Output & `ScanReport` Normalizer (`internal/testutil/`)
 **Impact:** 🔧 Deterministic diffing foundation — scrubs volatile timestamps, durations, hostnames, temp root paths, and PIDs across structured `ScanReport` objects and raw text/JSON/SARIF outputs
 
