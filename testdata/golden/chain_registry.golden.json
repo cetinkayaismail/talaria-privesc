@@ -1,0 +1,213 @@
+{
+  "count": 52,
+  "chains": [
+    {
+      "index": 0,
+      "struct_name": "WritableScheduledChain"
+    },
+    {
+      "index": 1,
+      "struct_name": "LDPreloadChain"
+    },
+    {
+      "index": 2,
+      "struct_name": "LdSoPreloadChain"
+    },
+    {
+      "index": 3,
+      "struct_name": "SGIDShadowChain"
+    },
+    {
+      "index": 4,
+      "struct_name": "WritableSSHKeysChain"
+    },
+    {
+      "index": 5,
+      "struct_name": "WritableSSHDirChain"
+    },
+    {
+      "index": 6,
+      "struct_name": "PtraceRootChain"
+    },
+    {
+      "index": 7,
+      "struct_name": "DockerSocketGroupChain"
+    },
+    {
+      "index": 8,
+      "struct_name": "DockerContainerEscapeChain"
+    },
+    {
+      "index": 9,
+      "struct_name": "WritablePATHSUIDChain"
+    },
+    {
+      "index": 10,
+      "struct_name": "SessionHijackChain"
+    },
+    {
+      "index": 11,
+      "struct_name": "WritableServiceChain"
+    },
+    {
+      "index": 12,
+      "struct_name": "CriticalFilePermissionsChain"
+    },
+    {
+      "index": 13,
+      "struct_name": "DangerousCapabilitiesChain"
+    },
+    {
+      "index": 14,
+      "struct_name": "NfsNoRootSquashChain"
+    },
+    {
+      "index": 15,
+      "struct_name": "PolkitDangerousRulesChain"
+    },
+    {
+      "index": 16,
+      "struct_name": "SuidWritableLibChain"
+    },
+    {
+      "index": 17,
+      "struct_name": "LogrotateRootChain"
+    },
+    {
+      "index": 18,
+      "struct_name": "EnvFileRootChain"
+    },
+    {
+      "index": 19,
+      "struct_name": "PAMRootChain"
+    },
+    {
+      "index": 20,
+      "struct_name": "XAuthoritySessionChain"
+    },
+    {
+      "index": 21,
+      "struct_name": "VulnerabilitiesKernelChain"
+    },
+    {
+      "index": 22,
+      "struct_name": "ServiceBlankAuthChain"
+    },
+    {
+      "index": 23,
+      "struct_name": "DBusPolicyRootChain"
+    },
+    {
+      "index": 24,
+      "struct_name": "FilePermExploitChain"
+    },
+    {
+      "index": 25,
+      "struct_name": "SystemdOverrideChain"
+    },
+    {
+      "index": 26,
+      "struct_name": "ELFRPathChain"
+    },
+    {
+      "index": 27,
+      "struct_name": "UdevRootChain"
+    },
+    {
+      "index": 28,
+      "struct_name": "CronDirRootChain"
+    },
+    {
+      "index": 29,
+      "struct_name": "ProcEnvTokenChain"
+    },
+    {
+      "index": 30,
+      "struct_name": "PackageHookChain"
+    },
+    {
+      "index": 31,
+      "struct_name": "LDNSSChain"
+    },
+    {
+      "index": 32,
+      "struct_name": "ModprobeChain"
+    },
+    {
+      "index": 33,
+      "struct_name": "CloudMetaChain"
+    },
+    {
+      "index": 34,
+      "struct_name": "VenvWrapChain"
+    },
+    {
+      "index": 35,
+      "struct_name": "PasswordReuseChain"
+    },
+    {
+      "index": 36,
+      "struct_name": "WildcardInjectionChain"
+    },
+    {
+      "index": 37,
+      "struct_name": "PythonHijackChain"
+    },
+    {
+      "index": 38,
+      "struct_name": "SudoersDropinChain"
+    },
+    {
+      "index": 39,
+      "struct_name": "ShellRCPoisonChain"
+    },
+    {
+      "index": 40,
+      "struct_name": "AtJobRootChain"
+    },
+    {
+      "index": 41,
+      "struct_name": "FstabMountChain"
+    },
+    {
+      "index": 42,
+      "struct_name": "SnapEscapeChain"
+    },
+    {
+      "index": 43,
+      "struct_name": "GitHookRootChain"
+    },
+    {
+      "index": 44,
+      "struct_name": "XinetdRootChain"
+    },
+    {
+      "index": 45,
+      "struct_name": "MotdProfiledChain"
+    },
+    {
+      "index": 46,
+      "struct_name": "SudoTokenTTYChain"
+    },
+    {
+      "index": 47,
+      "struct_name": "SysctlKernelExploitChain"
+    },
+    {
+      "index": 48,
+      "struct_name": "SubUIDNamespaceChain"
+    },
+    {
+      "index": 49,
+      "struct_name": "NfsLocalMountChain"
+    },
+    {
+      "index": 50,
+      "struct_name": "ShmSuidDeliveryChain"
+    },
+    {
+      "index": 51,
+      "struct_name": "TmpfilesDropinChain"
+    }
+  ]
+}

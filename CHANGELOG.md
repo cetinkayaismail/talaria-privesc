@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #123 — M01.4 Module Registry, `ctx.Out` Console Stream & Chain Registry Snapshots (`cmd/registry_snapshot_test.go`, `core/chain_registry_snapshot_test.go`, `testdata/golden/`)
+**Impact:** 🔧 Registry & console stream safety net (`T0.2.9`, `T0.3.1`–`T0.3.5`) — pins per-module `ctx.Out` live console output, 53-module descriptor metadata, alias resolution invariants, and 52-chain registry + coverage gap inventory prior to M08/M09 decomposition
+
+- **M01.4 — Per-Module `ctx.Out` Console Golden & Module Registry Invariants (`cmd/registry_snapshot_test.go`, `internal/testutil/normalizer.go`):** Added `TestT0_2_9_GoldenPerModuleConsoleOutput` (`testdata/golden/module_console_out.golden.txt` capturing CTF and Audit mode `ctx.Out` buffered stream output across `RootPath`-aware modules), `TestT0_3_1_ModuleRegistrySnapshot` (`testdata/golden/module_registry.golden.json` pinning all 53 descriptors' `Name`, `Aliases`, `Phase`, `NeedsIO`), `TestT0_3_2_ModuleNamesAndAliasesUniqueLowercaseNonEmpty`, and `TestT0_3_3_EveryModuleAndAliasResolvesToSingleDescriptor`. Extended `ephemeralRootRe` in `internal/testutil/normalizer.go` with `(?i)` so uppercased section headers are scrubbed.
+- **M01.4 — Chain Registry Snapshot & Unit Test Coverage Audit (`core/chain_registry_snapshot_test.go`):** Added `TestT0_3_4_ChainRegistrySnapshot` (`testdata/golden/chain_registry.golden.json` pinning all 52 chain struct names and order) and `TestT0_3_5_ChainPositiveAndNegativeTestCoverageAudit` (`testdata/golden/chain_coverage_gaps.golden.json` + `STATE.json` `gaps` entry recording the 51 chains scheduled for dedicated positive+negative unit tests in `M09`).
+
+**Files changed:** `cmd/registry_snapshot_test.go` *(new)*, `core/chain_registry_snapshot_test.go` *(new)*, `internal/testutil/normalizer.go`, `testdata/golden/module_console_out.golden.txt` *(new)*, `testdata/golden/module_registry.golden.json` *(new)*, `testdata/golden/chain_registry.golden.json` *(new)*, `testdata/golden/chain_coverage_gaps.golden.json` *(new)*, `docs/refactor/STATE.json`
+
+---
+
 ### #122 — M01.3 Attack-Chain List & Sorted Intelligence Graph Dump Goldens (`core/chain_graph_golden_test.go`, `testdata/golden/`)
 **Impact:** 🔧 Intelligence engine & graph baseline (`T0.2.7`, `T0.2.8`) — pins ordered attack-chain evaluations (`52` chains, `221` findings) and sorted graph topology (`53` nodes, `457` weighted edges) prior to M09 engine decomposition
 

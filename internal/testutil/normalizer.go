@@ -27,7 +27,7 @@ var (
 	rfc3339Re       = regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})\b`)
 	streamDurRe     = regexp.MustCompile(`(\[✓\] Scan completed in )[^\r\n]+`)
 	boxDurRe        = regexp.MustCompile(`(\|\s*Execution Time\s*:\s*)(\S+)(\s*\|)`)
-	ephemeralRootRe = regexp.MustCompile(`(?:/[^\s"'\x00|]+)?/\.git/talaria-(?:empty|fixture)-root-[A-Za-z0-9_-]+|/tmp/Test[A-Za-z0-9_-]+/\d+`)
+	ephemeralRootRe = regexp.MustCompile(`(?i)(?:/[^\s"'\x00|]+)?/\.git/talaria-(?:empty|fixture)-root-[A-Za-z0-9_-]+|/tmp/Test[A-Za-z0-9_-]+/\d+`)
 	textPIDRe       = regexp.MustCompile(`\b(PID:\s*)\d+\b`)
 	jsonPIDRe       = regexp.MustCompile(`("pid"\s*:\s*)\d+`)
 	procPIDRe       = regexp.MustCompile(`/proc/\d+\b`)

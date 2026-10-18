@@ -1,0 +1,388 @@
+{
+  "total_modules": 53,
+  "phase1_count": 50,
+  "phase2_count": 3,
+  "modules": [
+    {
+      "index": 0,
+      "name": "secrets",
+      "phase": 1,
+      "needs_io": true
+    },
+    {
+      "index": 1,
+      "name": "suid",
+      "phase": 1,
+      "needs_io": true
+    },
+    {
+      "index": 2,
+      "name": "sgid",
+      "phase": 1,
+      "needs_io": true
+    },
+    {
+      "index": 3,
+      "name": "processes",
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 4,
+      "name": "cronjobs",
+      "aliases": [
+        "cron",
+        "wildcards"
+      ],
+      "phase": 1,
+      "needs_io": true
+    },
+    {
+      "index": 5,
+      "name": "sudo",
+      "aliases": [
+        "sudotokens",
+        "sudokens"
+      ],
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 6,
+      "name": "capabilities",
+      "phase": 1,
+      "needs_io": true
+    },
+    {
+      "index": 7,
+      "name": "nfs",
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 8,
+      "name": "network",
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 9,
+      "name": "vulnerabilities",
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 10,
+      "name": "writeable",
+      "aliases": [
+        "writable"
+      ],
+      "phase": 1,
+      "needs_io": true
+    },
+    {
+      "index": 11,
+      "name": "initscripts",
+      "aliases": [
+        "sysv",
+        "init"
+      ],
+      "phase": 1,
+      "needs_io": true
+    },
+    {
+      "index": 12,
+      "name": "logrotate",
+      "aliases": [
+        "logrotated"
+      ],
+      "phase": 1,
+      "needs_io": true
+    },
+    {
+      "index": 13,
+      "name": "environmentfile",
+      "aliases": [
+        "envfile",
+        "envfiles"
+      ],
+      "phase": 1,
+      "needs_io": true
+    },
+    {
+      "index": 14,
+      "name": "sockets",
+      "phase": 1,
+      "needs_io": true
+    },
+    {
+      "index": 15,
+      "name": "filepermissions",
+      "phase": 1,
+      "needs_io": true
+    },
+    {
+      "index": 16,
+      "name": "filepermsexploit",
+      "phase": 1,
+      "needs_io": true
+    },
+    {
+      "index": 17,
+      "name": "groups",
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 18,
+      "name": "services",
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 19,
+      "name": "packages",
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 20,
+      "name": "pathhijack",
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 21,
+      "name": "sshkeys",
+      "phase": 1,
+      "needs_io": true
+    },
+    {
+      "index": 22,
+      "name": "ptrace",
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 23,
+      "name": "container",
+      "phase": 1,
+      "needs_io": true
+    },
+    {
+      "index": 24,
+      "name": "dbus",
+      "phase": 1,
+      "needs_io": true
+    },
+    {
+      "index": 25,
+      "name": "sessions",
+      "aliases": [
+        "xauthority",
+        "xauth"
+      ],
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 26,
+      "name": "kernelconfig",
+      "phase": 1,
+      "needs_io": true
+    },
+    {
+      "index": 27,
+      "name": "polkit",
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 28,
+      "name": "history",
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 29,
+      "name": "pam",
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 30,
+      "name": "sysctl",
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 31,
+      "name": "systemdoverrides",
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 32,
+      "name": "subuid",
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 33,
+      "name": "mounts",
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 34,
+      "name": "udev",
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 35,
+      "name": "crondirs",
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 36,
+      "name": "ldnss",
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 37,
+      "name": "modprobe",
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 38,
+      "name": "cloudmeta",
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 39,
+      "name": "venvwrap",
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 40,
+      "name": "python_hijack",
+      "aliases": [
+        "python",
+        "pythonhijack"
+      ],
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 41,
+      "name": "elfrpath",
+      "phase": 2,
+      "needs_io": false
+    },
+    {
+      "index": 42,
+      "name": "auditd",
+      "phase": 2,
+      "needs_io": false
+    },
+    {
+      "index": 43,
+      "name": "procenv",
+      "phase": 2,
+      "needs_io": false
+    },
+    {
+      "index": 44,
+      "name": "sudoers_dropin",
+      "aliases": [
+        "sudoers_d",
+        "sudoersdropin"
+      ],
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 45,
+      "name": "shell_rc",
+      "aliases": [
+        "shellrc",
+        "bashrc"
+      ],
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 46,
+      "name": "at_jobs",
+      "aliases": [
+        "atjobs",
+        "atdaemon"
+      ],
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 47,
+      "name": "fstab",
+      "aliases": [
+        "mounts_fstab"
+      ],
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 48,
+      "name": "snap_audit",
+      "aliases": [
+        "snap",
+        "flatpak"
+      ],
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 49,
+      "name": "git_hooks",
+      "aliases": [
+        "githooks"
+      ],
+      "phase": 1,
+      "needs_io": true
+    },
+    {
+      "index": 50,
+      "name": "xinetd",
+      "aliases": [
+        "xinetd_service"
+      ],
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 51,
+      "name": "docker_socket",
+      "aliases": [
+        "dockersocket",
+        "docker_sock"
+      ],
+      "phase": 1,
+      "needs_io": false
+    },
+    {
+      "index": 52,
+      "name": "tmpfiles_d",
+      "aliases": [
+        "tmpfiles",
+        "systemd_tmpfiles"
+      ],
+      "phase": 1,
+      "needs_io": true
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+### PROFILE: CTF_MODE ###
+--- module: secrets ---
+=== SECRETS: /fixture/root ===
+[CRITICAL] Secret Found
+  - Path    : /fixture/root/etc/shadow
+  - Type    : Critical File (shadow)
+  [!] Exploit     : chmod 0600 /fixture/root/etc/shadow
+[CRITICAL] Secret Found
+  - Path    : /fixture/root/root/.ssh/id_rsa
+  - Type    : Critical File (id_rsa)
+  [!] Exploit     : chmod 0600 /fixture/root/root/.ssh/id_rsa
+[HIGH] Secret Found
+  - Path    : /fixture/root/etc/app.conf
+  - Type    : Content Match
+  [!] Exploit     : chmod 0600 /fixture/root/etc/app.conf
+[HIGH] Secret Found
+  - Path    : /fixture/root/var/mail/admin
+  - Type    : Content Match
+  [!] Exploit     : chmod 0600 /fixture/root/var/mail/admin
+
+=== ROOT SECRETS ===
+[CRITICAL] Root Secret Found
+  - Path    : /fixture/root/root/.ssh/id_rsa
+  - Type    : Root Hidden Secret (id_rsa)
+  [!] Exploit     : chmod 0600 /fixture/root/root/.ssh/id_rsa
+
+=== USER MAILBOX SPOOLS (/VAR/MAIL) ===
+[CRITICAL] Mailbox Spool Found
+  - Path    : /fixture/root/var/mail/admin
+  - Type    : Mailbox Spool (admin)
+  [!] Exploit     : chmod 0600 /fixture/root/var/mail/admin
+
+--- module: suid ---
+=== SUID BINARIES ===
+[CRITICAL] Dangerous SUID Binary
+  - Path    : /fixture/root/usr/local/bin/find
+  [!] Exploit     : chmod u-s /fixture/root/usr/local/bin/find
+
+--- module: sgid ---
+=== SGID BINARIES ===
+[INFO] SGID Binary
+  - Path    : /fixture/root/usr/local/bin/find
+  - Reason  : 
+
+--- module: capabilities ---
+
+### PROFILE: AUDIT_MODE ###
+--- module: secrets ---
+=== SECRETS: /fixture/root ===
+[CRITICAL] Secret Found
+  - Path    : /fixture/root/etc/shadow
+  - Type    : Critical File (shadow)
+[CRITICAL] Secret Found
+  - Path    : /fixture/root/root/.ssh/id_rsa
+  - Type    : Critical File (id_rsa)
+[HIGH] Secret Found
+  - Path    : /fixture/root/etc/app.conf
+  - Type    : Content Match
+[HIGH] Secret Found
+  - Path    : /fixture/root/var/mail/admin
+  - Type    : Content Match
+
+=== ROOT SECRETS ===
+[CRITICAL] Root Secret Found
+  - Path    : /fixture/root/root/.ssh/id_rsa
+  - Type    : Root Hidden Secret (id_rsa)
+
+=== USER MAILBOX SPOOLS (/VAR/MAIL) ===
+[CRITICAL] Mailbox Spool Found
+  - Path    : /fixture/root/var/mail/admin
+  - Type    : Mailbox Spool (admin)
+
+--- module: suid ---
+=== SUID BINARIES ===
+[CRITICAL] Dangerous SUID Binary
+  - Path    : /fixture/root/usr/local/bin/find
+
+--- module: sgid ---
+=== SGID BINARIES ===
+[INFO] SGID Binary
+  - Path    : /fixture/root/usr/local/bin/find
+  - Reason  : 
+
+--- module: capabilities ---
+
