@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M03",
- "next_subpart": "M03: 2. NormalizeSeverity + its table tests (unused yet).",
+ "next_subpart": "M03: 3. Behavior-change commit: switch counting to the canonical rule; update goldens.",
  "status": {
   "M00": "done",
   "M01": "done",

@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #130 — M03.2 Canonical `NormalizeSeverity` & `CountFindingsBySeverity` in `models` (`models/severity.go`, `models/severity_test.go`, `cmd/diff_table_completeness_test.go`)
+**Impact:** 🔧 Decision D1 canonical severity normalizer & 57-section counter (`T1.0.1`, `T1.0.3`–`T1.0.8`) — adds `models.NormalizeSeverity` and `models.CountFindingsBySeverity` with comprehensive unit and 1,000-seed differential tests (`unused by cmd/core callers until M03.3`)
+
+- **M03.2 — Canonical Severity Normalizer & Counter (`models/severity.go`):** Implemented `Severity` (`UNKNOWN`/`INFO`/`LOW`/`MEDIUM`/`HIGH`/`CRITICAL`), `NormalizeSeverity(raw string) Severity` (zero-allocation leading-word token matcher eliminating substring false positives such as `"NOT HIGH"` while accepting `"HIGH (confirmed)"`, `"medium"`, and trimmed tokens), and `CountFindingsBySeverity(report *ScanReport) (int, int, int)` covering all 57 `ScanReport` sections via `<60`-line helpers (`countBoolCriticalSections`, `countBoolCriticalSectionsPart2`, `countUnconditionalRiskSections`, `countGuardedRiskSections`, `countGuardedRiskSectionsPart2`, `countSpecialRuleSections`).
+- **M03.2 — Severity Table, Section Matrix & 1,000-Seed Differential Tests (`models/severity_test.go`, `cmd/diff_table_completeness_test.go`):** Added `TestT1_0_6_NormalizeSeverityTable` (`T1.0.6`), `TestT1_0_5_InformationalSectionsNeverCounted` (`T1.0.5`), `TestT1_0_3_T1_0_7_SpecialAndDisagreementRules` (`T1.0.3`, `T1.0.7`), `TestT1_0_1_PerSectionCanonicalSeverityMatrix` (`T1.0.1`), `TestT1_0_8_NoUnintentionalUnknownSeverityInFixture` (`T1.0.8`), and `TestT1_0_4_DifferentialSeededRandomReportsMatchesDocumentedDeltaSet` (`T1.0.4`, 1,000 seeded random reports verifying that all legacy vs canonical disagreements belong strictly to the documented F4/D1 delta set).
+
+**Files changed:** `models/severity.go` *(new)*, `models/severity_test.go` *(new)*, `cmd/diff_table_completeness_test.go`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #129 — M03.1 57-Section Severity Counter Reconciliation Diff Table & Completeness Meta-Test (`docs/refactor/M03-diff-table.md`, `cmd/diff_table_completeness_test.go`)
 **Impact:** 🔧 Decision D1 reconciliation blueprint & reflection guard (`T1.0.9`) — documents all 57 `ScanReport` sections across `cmd.countFindingsBySeverity`, `core.PrintSummary`, and the canonical D1 rule, with live reflection/tally verification (`no code behavior change`)
 
