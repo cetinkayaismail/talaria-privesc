@@ -1,10 +1,10 @@
 {
  "schema": 1,
  "current": "M01",
- "next_subpart": "M01: 1. Golden JSON + SARIF + text.",
+ "next_subpart": "M01: 2. Legacy counter goldens (two separate files).",
  "status": {
   "M00": "done",
-  "M01": "todo",
+  "M01": "doing",
   "M02": "todo",
   "M03": "todo",
   "M04": "todo",
@@ -20,7 +20,8 @@
   "M14": "todo"
  },
  "base": {
-  "M00": "388fc0b"
+  "M00": "388fc0b",
+  "M01": "e5c1523"
  },
  "merge": {
   "M00": "8ce3c28"

@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #120 — M01.1 Golden JSON, SARIF 2.1.0 & Full Text Report Baselines (`cmd/report_golden_test.go`, `testdata/golden/`)
+**Impact:** 🔧 Byte-exact reporting baseline (`T0.2.1`, `T0.2.2`, `T0.2.3`, `T0.2.5`) — locks in JSON, SARIF 2.1.0, and full human-readable text report outputs across all 57 `ScanReport` sections prior to strangler migration (`M06`–`M07`)
+
+- **M01.1 — Golden Report Suite & 20x Determinism Verification (`cmd/report_golden_test.go`, `testdata/golden/`):** Added `TestT0_2_1_GoldenJSONReport` (`testdata/golden/report.golden.json`), `TestT0_2_2_GoldenSARIFReportAndSchema` (`testdata/golden/report.golden.sarif` + SARIF 2.1.0 structural schema/ruleIndex/invocation property validation), `TestT0_2_3_GoldenTextReport` (`testdata/golden/report.golden.txt`), and `TestT0_2_5_ReportGeneratorsDeterministic20x` verifying byte-identical output across 20 consecutive runs of all three report generators.
+
+**Files changed:** `cmd/report_golden_test.go` *(new)*, `testdata/golden/report.golden.json` *(new)*, `testdata/golden/report.golden.sarif` *(new)*, `testdata/golden/report.golden.txt` *(new)*, `docs/refactor/M01-reporting-goldens.md`, `docs/refactor/STATE.json`, `refactoring_plan.md`
+
+---
+
 ### #119 — M00.4 Golden Comparison Helper & Update-Flag Guard (`internal/testutil/`)
 **Impact:** 🔧 Golden test safety net (`T0.2.6`) — provides byte, normalized text, and JSON golden assertion helpers while strictly preventing plain `go test` runs from creating or overwriting golden files without `-update`
 

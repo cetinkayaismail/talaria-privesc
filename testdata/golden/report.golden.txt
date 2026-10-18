@@ -1,0 +1,639 @@
+Talaria Scan Report
+===================
+Scan Time: 2026-01-01T00:00:00Z
+Target: tester @ /tmp/talaria-fixture
+
+=== Secrets ===
+[CRITICAL] /home/tester/.aws/credentials
+  Type: AWS Credentials
+[HIGH] /tmp/[31mANSI_ESCAPE_PAYLOAD[0m
+  Type: multi-line
+payload	withcarriage-return
+[MEDIUM] /tmp/long_path
+  Type: XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+[high] /home/tester/.aws/credentials
+  Type: AWS Credentials
+[HIGH (confirmed)] /home/tester/.aws/credentials
+  Type: AWS Credentials
+[Critical] /home/tester/.aws/credentials
+  Type: AWS Credentials
+[] /home/tester/.aws/credentials
+  Type: AWS Credentials
+[unknown] /home/tester/.aws/credentials
+  Type: AWS Credentials
+
+=== SUID Binaries ===
+[CRITICAL] /usr/bin/find
+  Reason: GTFOBins SUID shell escape
+
+=== SGID Binaries ===
+[CRITICAL] /usr/bin/wall
+  Reason: SGID shadow group binary
+
+=== Sudo Privileges ===
+[CRITICAL] (ALL) NOPASSWD: /usr/bin/vim
+  Reason: NOPASSWD GTFOBins sudo rule with LD_PRELOAD
+[high] (ALL) NOPASSWD: /usr/bin/vim
+  Reason: NOPASSWD GTFOBins sudo rule with LD_PRELOAD
+[HIGH (confirmed)] (ALL) NOPASSWD: /usr/bin/vim
+  Reason: NOPASSWD GTFOBins sudo rule with LD_PRELOAD
+[Critical] (ALL) NOPASSWD: /usr/bin/vim
+  Reason: NOPASSWD GTFOBins sudo rule with LD_PRELOAD
+[] (ALL) NOPASSWD: /usr/bin/vim
+  Reason: NOPASSWD GTFOBins sudo rule with LD_PRELOAD
+[unknown] (ALL) NOPASSWD: /usr/bin/vim
+  Reason: NOPASSWD GTFOBins sudo rule with LD_PRELOAD
+
+=== Sudo Tokens & TTY Hijack ===
+[CRITICAL] PtraceTTY
+  Reason: Active sudo timestamp ticket with ptrace_scope=0
+[high] PtraceTTY
+  Reason: Active sudo timestamp ticket with ptrace_scope=0
+[HIGH (confirmed)] PtraceTTY
+  Reason: Active sudo timestamp ticket with ptrace_scope=0
+[Critical] PtraceTTY
+  Reason: Active sudo timestamp ticket with ptrace_scope=0
+[] PtraceTTY
+  Reason: Active sudo timestamp ticket with ptrace_scope=0
+[unknown] PtraceTTY
+  Reason: Active sudo timestamp ticket with ptrace_scope=0
+
+=== Capabilities ===
+[CRITICAL] /usr/bin/python3.10
+  Caps: cap_setuid+ep
+
+=== Writable Files ===
+[CRITICAL] /usr/local/bin/backup.sh
+  Reason: World-writable root script
+[high] /usr/local/bin/backup.sh
+  Reason: World-writable root script
+[HIGH (confirmed)] /usr/local/bin/backup.sh
+  Reason: World-writable root script
+[Critical] /usr/local/bin/backup.sh
+  Reason: World-writable root script
+[] /usr/local/bin/backup.sh
+  Reason: World-writable root script
+[unknown] /usr/local/bin/backup.sh
+  Reason: World-writable root script
+
+=== Cron Jobs ===
+[CRITICAL] /usr/local/bin/backup.sh
+  Reason: Root cron job executes writable script
+[CRITICAL] /usr/local/bin/backup.sh
+  Reason: Root cron job executes writable script
+[CRITICAL] /usr/local/bin/backup.sh
+  Reason: Root cron job executes writable script
+[CRITICAL] /usr/local/bin/backup.sh
+  Reason: Root cron job executes writable script
+[CRITICAL] /usr/local/bin/backup.sh
+  Reason: Root cron job executes writable script
+[CRITICAL] /usr/local/bin/backup.sh
+  Reason: Root cron job executes writable script
+
+=== Systemd Timers ===
+[CRITICAL] /etc/systemd/system/cleanup.timer
+  Reason: Writable systemd timer unit
+
+=== Network Connections ===
+[HIGH] 127.0.0.1:6379 (tcp) — redis-server
+[high] 127.0.0.1:6379 (tcp) — redis-server
+[HIGH (confirmed)] 127.0.0.1:6379 (tcp) — redis-server
+[Critical] 127.0.0.1:6379 (tcp) — redis-server
+[INFO] 127.0.0.1:6379 (tcp) — redis-server
+[unknown] 127.0.0.1:6379 (tcp) — redis-server
+
+=== NFS Exports ===
+[CRITICAL] /srv/nfs — no_root_squash
+[CRITICAL] /srv/nfs — no_root_squash
+[CRITICAL] /srv/nfs — no_root_squash
+[CRITICAL] /srv/nfs — no_root_squash
+[CRITICAL] /srv/nfs — no_root_squash
+[CRITICAL] /srv/nfs — no_root_squash
+
+=== Processes ===
+[CRITICAL] PID 1042 (root) — /usr/local/bin/backup.sh --token=secret123
+
+=== Sockets ===
+[CRITICAL] /var/run/custom.sock — customd
+
+=== File Permissions ===
+[CRITICAL] /etc/shadow (-rw-rw-rw-)
+  Issue: World-writable shadow file
+
+=== File Permissions Exploit ===
+[CRITICAL] /usr/local/bin/suid_Wrapper — PATH Hijack
+
+=== Privileged Groups ===
+[CRITICAL] docker
+  Reason: User belongs to root-equivalent docker group
+
+=== PATH Hijacking ===
+[CRITICAL] /usr/local/games
+  Reason: Writable directory in system PATH
+
+=== SSH Keys ===
+[CRITICAL] /root/.ssh/authorized_keys (WritableAuthorizedKeys)
+  Reason: Root authorized_keys is world-writable
+
+=== Ptrace Scope ===
+[CRITICAL] Scope: 0
+  Reason: kernel.yama.ptrace_scope is 0 (classic ptrace permissions)
+
+=== Container Escape ===
+[CRITICAL] PrivilegedContainer
+  Reason: Container running with CAP_SYS_ADMIN and host /dev
+
+=== D-Bus Policies ===
+[CRITICAL] org.custom.Admin
+  Reason: Wildcard D-Bus policy allows any local user to invoke root methods
+[CRITICAL] org.custom.Admin
+  Reason: Wildcard D-Bus policy allows any local user to invoke root methods
+[CRITICAL] org.custom.Admin
+  Reason: Wildcard D-Bus policy allows any local user to invoke root methods
+[CRITICAL] org.custom.Admin
+  Reason: Wildcard D-Bus policy allows any local user to invoke root methods
+[CRITICAL] org.custom.Admin
+  Reason: Wildcard D-Bus policy allows any local user to invoke root methods
+[CRITICAL] org.custom.Admin
+  Reason: Wildcard D-Bus policy allows any local user to invoke root methods
+
+=== Local Services ===
+[CRITICAL] redis-server
+  Reason: Unauthenticated local Redis service running as root
+
+=== Package Managers ===
+[CRITICAL] apt-hook
+  Reason: Writable APT hook directory
+[high] apt-hook
+  Reason: Writable APT hook directory
+[HIGH (confirmed)] apt-hook
+  Reason: Writable APT hook directory
+[Critical] apt-hook
+  Reason: Writable APT hook directory
+[] apt-hook
+  Reason: Writable APT hook directory
+[unknown] apt-hook
+  Reason: Writable APT hook directory
+
+=== System Vulnerabilities ===
+[CRITICAL] CVE-2022-0847 — DirtyPipe (Kernel 5.15.0)
+[CRITICAL] CVE-2021-3156 — Baron Samedit (Kernel 5.15.0)
+
+=== Session Hijack ===
+[CRITICAL] /tmp/tmux-0/default (owner: root)
+  Reason: World-writable root tmux socket
+
+=== Kernel Config ===
+[HIGH] CONFIG_STRICT_DEVMEM
+  Reason: Unrestricted /dev/mem access enabled
+[high] CONFIG_STRICT_DEVMEM
+  Reason: Unrestricted /dev/mem access enabled
+[HIGH (confirmed)] CONFIG_STRICT_DEVMEM
+  Reason: Unrestricted /dev/mem access enabled
+[Critical] CONFIG_STRICT_DEVMEM
+  Reason: Unrestricted /dev/mem access enabled
+[] CONFIG_STRICT_DEVMEM
+  Reason: Unrestricted /dev/mem access enabled
+[unknown] CONFIG_STRICT_DEVMEM
+  Reason: Unrestricted /dev/mem access enabled
+
+=== Polkit Rules ===
+[CRITICAL] /etc/polkit-1/rules.d/10-admin.rules — * (polkit.Result.YES)
+
+=== Shell History Secrets ===
+[HIGH] /home/tester/.bash_history:12
+  Cmd: mysql -u root -pMyRootPass123
+[high] /home/tester/.bash_history:12
+  Cmd: mysql -u root -pMyRootPass123
+[HIGH (confirmed)] /home/tester/.bash_history:12
+  Cmd: mysql -u root -pMyRootPass123
+[Critical] /home/tester/.bash_history:12
+  Cmd: mysql -u root -pMyRootPass123
+[] /home/tester/.bash_history:12
+  Cmd: mysql -u root -pMyRootPass123
+[unknown] /home/tester/.bash_history:12
+  Cmd: mysql -u root -pMyRootPass123
+
+=== X11 Authority ===
+[CRITICAL] /root/.Xauthority (owner: root)
+  Reason: Readable root XAuthority cookie file
+
+=== Logrotate ===
+[CRITICAL] /etc/logrotate.d/app
+  Reason: Writable logrotate configuration
+[high] /etc/logrotate.d/app
+  Reason: Writable logrotate configuration
+[HIGH (confirmed)] /etc/logrotate.d/app
+  Reason: Writable logrotate configuration
+[Critical] /etc/logrotate.d/app
+  Reason: Writable logrotate configuration
+[] /etc/logrotate.d/app
+  Reason: Writable logrotate configuration
+[unknown] /etc/logrotate.d/app
+  Reason: Writable logrotate configuration
+
+=== Systemd EnvironmentFile ===
+[CRITICAL] /etc/systemd/system/app.service → /etc/default/app
+  Reason: Writable systemd EnvironmentFile
+[high] /etc/systemd/system/app.service → /etc/default/app
+  Reason: Writable systemd EnvironmentFile
+[HIGH (confirmed)] /etc/systemd/system/app.service → /etc/default/app
+  Reason: Writable systemd EnvironmentFile
+[Critical] /etc/systemd/system/app.service → /etc/default/app
+  Reason: Writable systemd EnvironmentFile
+[] /etc/systemd/system/app.service → /etc/default/app
+  Reason: Writable systemd EnvironmentFile
+[unknown] /etc/systemd/system/app.service → /etc/default/app
+  Reason: Writable systemd EnvironmentFile
+
+=== PAM Security Policies ===
+[CRITICAL] /etc/pam.d/common-auth
+  Reason: pam_exec invokes writable script /usr/local/bin/auth.sh
+[high] /etc/pam.d/common-auth
+  Reason: pam_exec invokes writable script /usr/local/bin/auth.sh
+[HIGH (confirmed)] /etc/pam.d/common-auth
+  Reason: pam_exec invokes writable script /usr/local/bin/auth.sh
+[Critical] /etc/pam.d/common-auth
+  Reason: pam_exec invokes writable script /usr/local/bin/auth.sh
+[] /etc/pam.d/common-auth
+  Reason: pam_exec invokes writable script /usr/local/bin/auth.sh
+[unknown] /etc/pam.d/common-auth
+  Reason: pam_exec invokes writable script /usr/local/bin/auth.sh
+
+=== Kernel Sysctl Hardening ===
+[HIGH] kernel.unprivileged_userns_clone = 1 (expected 0)
+  Reason: Unprivileged user namespaces enabled
+[high] kernel.unprivileged_userns_clone = 1 (expected 0)
+  Reason: Unprivileged user namespaces enabled
+[HIGH (confirmed)] kernel.unprivileged_userns_clone = 1 (expected 0)
+  Reason: Unprivileged user namespaces enabled
+[Critical] kernel.unprivileged_userns_clone = 1 (expected 0)
+  Reason: Unprivileged user namespaces enabled
+[] kernel.unprivileged_userns_clone = 1 (expected 0)
+  Reason: Unprivileged user namespaces enabled
+[unknown] kernel.unprivileged_userns_clone = 1 (expected 0)
+  Reason: Unprivileged user namespaces enabled
+
+=== Systemd Unit Overrides ===
+[CRITICAL] /etc/systemd/system/ssh.service.d/override.conf (ssh.service)
+  Reason: Writable systemd drop-in override
+[high] /etc/systemd/system/ssh.service.d/override.conf (ssh.service)
+  Reason: Writable systemd drop-in override
+[HIGH (confirmed)] /etc/systemd/system/ssh.service.d/override.conf (ssh.service)
+  Reason: Writable systemd drop-in override
+[Critical] /etc/systemd/system/ssh.service.d/override.conf (ssh.service)
+  Reason: Writable systemd drop-in override
+[] /etc/systemd/system/ssh.service.d/override.conf (ssh.service)
+  Reason: Writable systemd drop-in override
+[unknown] /etc/systemd/system/ssh.service.d/override.conf (ssh.service)
+  Reason: Writable systemd drop-in override
+
+=== Unprivileged Namespaces & SubUID ===
+[MEDIUM] subuid (tester)
+  Reason: Subordinate UID range delegated to user
+[high] subuid (tester)
+  Reason: Subordinate UID range delegated to user
+[HIGH (confirmed)] subuid (tester)
+  Reason: Subordinate UID range delegated to user
+[Critical] subuid (tester)
+  Reason: Subordinate UID range delegated to user
+[] subuid (tester)
+  Reason: Subordinate UID range delegated to user
+[unknown] subuid (tester)
+  Reason: Subordinate UID range delegated to user
+
+=== Shared Memory & Temp Mount Flags ===
+[HIGH] /dev/shm (missing noexec,nosuid)
+  Reason: /dev/shm mounted without noexec/nosuid
+[high] /dev/shm (missing noexec,nosuid)
+  Reason: /dev/shm mounted without noexec/nosuid
+[HIGH (confirmed)] /dev/shm (missing noexec,nosuid)
+  Reason: /dev/shm mounted without noexec/nosuid
+[Critical] /dev/shm (missing noexec,nosuid)
+  Reason: /dev/shm mounted without noexec/nosuid
+[] /dev/shm (missing noexec,nosuid)
+  Reason: /dev/shm mounted without noexec/nosuid
+[unknown] /dev/shm (missing noexec,nosuid)
+  Reason: /dev/shm mounted without noexec/nosuid
+
+=== Dynamic ELF RPATH / RUNPATH ===
+[CRITICAL] /usr/local/bin/custom_suid (RPATH: /tmp/lib)
+  Reason: Writable RPATH on SUID binary
+[high] /usr/local/bin/custom_suid (RPATH: /tmp/lib)
+  Reason: Writable RPATH on SUID binary
+[HIGH (confirmed)] /usr/local/bin/custom_suid (RPATH: /tmp/lib)
+  Reason: Writable RPATH on SUID binary
+[Critical] /usr/local/bin/custom_suid (RPATH: /tmp/lib)
+  Reason: Writable RPATH on SUID binary
+[] /usr/local/bin/custom_suid (RPATH: /tmp/lib)
+  Reason: Writable RPATH on SUID binary
+[unknown] /usr/local/bin/custom_suid (RPATH: /tmp/lib)
+  Reason: Writable RPATH on SUID binary
+
+=== Active System Audit Daemons ===
+[MEDIUM] auditd (0 rules)
+  Reason: Auditd daemon is inactive with zero rules loaded
+[high] auditd (0 rules)
+  Reason: Auditd daemon is inactive with zero rules loaded
+[HIGH (confirmed)] auditd (0 rules)
+  Reason: Auditd daemon is inactive with zero rules loaded
+[Critical] auditd (0 rules)
+  Reason: Auditd daemon is inactive with zero rules loaded
+[] auditd (0 rules)
+  Reason: Auditd daemon is inactive with zero rules loaded
+[unknown] auditd (0 rules)
+  Reason: Auditd daemon is inactive with zero rules loaded
+
+=== Udev Event Rules ===
+[CRITICAL] /etc/udev/rules.d/99-usb.rules (RUN+="/usr/local/bin/usb-hook.sh")
+  Reason: Udev RUN target is writable
+[high] /etc/udev/rules.d/99-usb.rules (RUN+="/usr/local/bin/usb-hook.sh")
+  Reason: Udev RUN target is writable
+[HIGH (confirmed)] /etc/udev/rules.d/99-usb.rules (RUN+="/usr/local/bin/usb-hook.sh")
+  Reason: Udev RUN target is writable
+[Critical] /etc/udev/rules.d/99-usb.rules (RUN+="/usr/local/bin/usb-hook.sh")
+  Reason: Udev RUN target is writable
+[] /etc/udev/rules.d/99-usb.rules (RUN+="/usr/local/bin/usb-hook.sh")
+  Reason: Udev RUN target is writable
+[unknown] /etc/udev/rules.d/99-usb.rules (RUN+="/usr/local/bin/usb-hook.sh")
+  Reason: Udev RUN target is writable
+
+=== Cron & Timer Directory Permissions ===
+[CRITICAL] /etc/cron.d
+  Reason: Cron directory is writable by current user
+[high] /etc/cron.d
+  Reason: Cron directory is writable by current user
+[HIGH (confirmed)] /etc/cron.d
+  Reason: Cron directory is writable by current user
+[Critical] /etc/cron.d
+  Reason: Cron directory is writable by current user
+[] /etc/cron.d
+  Reason: Cron directory is writable by current user
+[unknown] /etc/cron.d
+  Reason: Cron directory is writable by current user
+
+=== Exposed Process Environment Secrets ===
+[CRITICAL] PID 1042 (backup.sh) — Key: AWS_SECRET_ACCESS_KEY (Preview: AKIA...99)
+  Reason: Secret exposed in /proc/1042/environ
+[high] PID 1042 (backup.sh) — Key: AWS_SECRET_ACCESS_KEY (Preview: AKIA...99)
+  Reason: Secret exposed in /proc/1042/environ
+[HIGH (confirmed)] PID 1042 (backup.sh) — Key: AWS_SECRET_ACCESS_KEY (Preview: AKIA...99)
+  Reason: Secret exposed in /proc/1042/environ
+[Critical] PID 1042 (backup.sh) — Key: AWS_SECRET_ACCESS_KEY (Preview: AKIA...99)
+  Reason: Secret exposed in /proc/1042/environ
+[] PID 1042 (backup.sh) — Key: AWS_SECRET_ACCESS_KEY (Preview: AKIA...99)
+  Reason: Secret exposed in /proc/1042/environ
+[unknown] PID 1042 (backup.sh) — Key: AWS_SECRET_ACCESS_KEY (Preview: AKIA...99)
+  Reason: Secret exposed in /proc/1042/environ
+
+=== Dynamic Linker & NSS ===
+[CRITICAL] /etc/ld.so.conf.d/custom.conf
+  Reason: Writable dynamic linker search path
+[high] /etc/ld.so.conf.d/custom.conf
+  Reason: Writable dynamic linker search path
+[HIGH (confirmed)] /etc/ld.so.conf.d/custom.conf
+  Reason: Writable dynamic linker search path
+[Critical] /etc/ld.so.conf.d/custom.conf
+  Reason: Writable dynamic linker search path
+[] /etc/ld.so.conf.d/custom.conf
+  Reason: Writable dynamic linker search path
+[unknown] /etc/ld.so.conf.d/custom.conf
+  Reason: Writable dynamic linker search path
+
+=== Modprobe Kernel Module Rules ===
+[CRITICAL] /etc/modprobe.d/custom.conf
+  Reason: Modprobe install hook executes writable script
+[high] /etc/modprobe.d/custom.conf
+  Reason: Modprobe install hook executes writable script
+[HIGH (confirmed)] /etc/modprobe.d/custom.conf
+  Reason: Modprobe install hook executes writable script
+[Critical] /etc/modprobe.d/custom.conf
+  Reason: Modprobe install hook executes writable script
+[] /etc/modprobe.d/custom.conf
+  Reason: Modprobe install hook executes writable script
+[unknown] /etc/modprobe.d/custom.conf
+  Reason: Modprobe install hook executes writable script
+
+=== Cloud Metadata & Kubernetes ===
+[CRITICAL] Kubernetes — Readable Kubernetes service account token
+[high] Kubernetes — Readable Kubernetes service account token
+[HIGH (confirmed)] Kubernetes — Readable Kubernetes service account token
+[Critical] Kubernetes — Readable Kubernetes service account token
+[] Kubernetes — Readable Kubernetes service account token
+[unknown] Kubernetes — Readable Kubernetes service account token
+
+=== Python VirtualEnvs & Wrappers ===
+[HIGH] /opt/venv/bin/activate (VirtualEnv)
+  Reason: Writable virtualenv activation script used by root
+[high] /opt/venv/bin/activate (VirtualEnv)
+  Reason: Writable virtualenv activation script used by root
+[HIGH (confirmed)] /opt/venv/bin/activate (VirtualEnv)
+  Reason: Writable virtualenv activation script used by root
+[Critical] /opt/venv/bin/activate (VirtualEnv)
+  Reason: Writable virtualenv activation script used by root
+[] /opt/venv/bin/activate (VirtualEnv)
+  Reason: Writable virtualenv activation script used by root
+[unknown] /opt/venv/bin/activate (VirtualEnv)
+  Reason: Writable virtualenv activation script used by root
+
+=== Wildcard Injections ===
+[CRITICAL] tar czf /tmp/b.tgz * (tar)
+  WorkingDir: /var/backups
+  Reason: Unquoted tar wildcard in writable directory
+[high] tar czf /tmp/b.tgz * (tar)
+  WorkingDir: /var/backups
+  Reason: Unquoted tar wildcard in writable directory
+[HIGH (confirmed)] tar czf /tmp/b.tgz * (tar)
+  WorkingDir: /var/backups
+  Reason: Unquoted tar wildcard in writable directory
+[Critical] tar czf /tmp/b.tgz * (tar)
+  WorkingDir: /var/backups
+  Reason: Unquoted tar wildcard in writable directory
+[] tar czf /tmp/b.tgz * (tar)
+  WorkingDir: /var/backups
+  Reason: Unquoted tar wildcard in writable directory
+[unknown] tar czf /tmp/b.tgz * (tar)
+  WorkingDir: /var/backups
+  Reason: Unquoted tar wildcard in writable directory
+
+=== Python Library Hijacking ===
+[CRITICAL] WritableSysPath (/opt/cron.py)
+  Path: /usr/lib/python3/dist-packages
+  Reason: Writable Python site-packages directory
+  Exploit: echo 'import os' > /usr/lib/python3/dist-packages/os_hijack.py
+[high] WritableSysPath (/opt/cron.py)
+  Path: /usr/lib/python3/dist-packages
+  Reason: Writable Python site-packages directory
+  Exploit: echo 'import os' > /usr/lib/python3/dist-packages/os_hijack.py
+[HIGH (confirmed)] WritableSysPath (/opt/cron.py)
+  Path: /usr/lib/python3/dist-packages
+  Reason: Writable Python site-packages directory
+  Exploit: echo 'import os' > /usr/lib/python3/dist-packages/os_hijack.py
+[Critical] WritableSysPath (/opt/cron.py)
+  Path: /usr/lib/python3/dist-packages
+  Reason: Writable Python site-packages directory
+  Exploit: echo 'import os' > /usr/lib/python3/dist-packages/os_hijack.py
+[] WritableSysPath (/opt/cron.py)
+  Path: /usr/lib/python3/dist-packages
+  Reason: Writable Python site-packages directory
+  Exploit: echo 'import os' > /usr/lib/python3/dist-packages/os_hijack.py
+[unknown] WritableSysPath (/opt/cron.py)
+  Path: /usr/lib/python3/dist-packages
+  Reason: Writable Python site-packages directory
+  Exploit: echo 'import os' > /usr/lib/python3/dist-packages/os_hijack.py
+
+=== Sudoers Drop-In Files ===
+[CRITICAL] /etc/sudoers.d/90-cloud-init-users
+  Reason: Writable sudoers drop-in file
+  Remediation: chmod 0440 /etc/sudoers.d/90-cloud-init-users
+[high] /etc/sudoers.d/90-cloud-init-users
+  Reason: Writable sudoers drop-in file
+  Remediation: chmod 0440 /etc/sudoers.d/90-cloud-init-users
+[HIGH (confirmed)] /etc/sudoers.d/90-cloud-init-users
+  Reason: Writable sudoers drop-in file
+  Remediation: chmod 0440 /etc/sudoers.d/90-cloud-init-users
+[Critical] /etc/sudoers.d/90-cloud-init-users
+  Reason: Writable sudoers drop-in file
+  Remediation: chmod 0440 /etc/sudoers.d/90-cloud-init-users
+[] /etc/sudoers.d/90-cloud-init-users
+  Reason: Writable sudoers drop-in file
+  Remediation: chmod 0440 /etc/sudoers.d/90-cloud-init-users
+[unknown] /etc/sudoers.d/90-cloud-init-users
+  Reason: Writable sudoers drop-in file
+  Remediation: chmod 0440 /etc/sudoers.d/90-cloud-init-users
+
+=== Shell Startup & Environment Files ===
+[CRITICAL] /root/.bashrc
+  Reason: Root .bashrc sources writable /opt/env.sh
+  Remediation: chmod 0644 /opt/env.sh
+[high] /root/.bashrc
+  Reason: Root .bashrc sources writable /opt/env.sh
+  Remediation: chmod 0644 /opt/env.sh
+[HIGH (confirmed)] /root/.bashrc
+  Reason: Root .bashrc sources writable /opt/env.sh
+  Remediation: chmod 0644 /opt/env.sh
+[Critical] /root/.bashrc
+  Reason: Root .bashrc sources writable /opt/env.sh
+  Remediation: chmod 0644 /opt/env.sh
+[] /root/.bashrc
+  Reason: Root .bashrc sources writable /opt/env.sh
+  Remediation: chmod 0644 /opt/env.sh
+[unknown] /root/.bashrc
+  Reason: Root .bashrc sources writable /opt/env.sh
+  Remediation: chmod 0644 /opt/env.sh
+
+=== at Daemon Scheduled Jobs ===
+[CRITICAL] /var/spool/cron/atjobs/a0000101
+  Reason: Writable at daemon job script owned by root
+  Remediation: chmod 0700 /var/spool/cron/atjobs
+[high] /var/spool/cron/atjobs/a0000101
+  Reason: Writable at daemon job script owned by root
+  Remediation: chmod 0700 /var/spool/cron/atjobs
+[HIGH (confirmed)] /var/spool/cron/atjobs/a0000101
+  Reason: Writable at daemon job script owned by root
+  Remediation: chmod 0700 /var/spool/cron/atjobs
+[Critical] /var/spool/cron/atjobs/a0000101
+  Reason: Writable at daemon job script owned by root
+  Remediation: chmod 0700 /var/spool/cron/atjobs
+[] /var/spool/cron/atjobs/a0000101
+  Reason: Writable at daemon job script owned by root
+  Remediation: chmod 0700 /var/spool/cron/atjobs
+[unknown] /var/spool/cron/atjobs/a0000101
+  Reason: Writable at daemon job script owned by root
+  Remediation: chmod 0700 /var/spool/cron/atjobs
+
+=== Persistent Fstab Mount Configuration ===
+[HIGH] /mnt/shared (ext4, opts: users,exec,suid)
+  Reason: User-mountable filesystem allows SUID execution
+  Remediation: Add nosuid,noexec to /etc/fstab
+[high] /mnt/shared (ext4, opts: users,exec,suid)
+  Reason: User-mountable filesystem allows SUID execution
+  Remediation: Add nosuid,noexec to /etc/fstab
+[HIGH (confirmed)] /mnt/shared (ext4, opts: users,exec,suid)
+  Reason: User-mountable filesystem allows SUID execution
+  Remediation: Add nosuid,noexec to /etc/fstab
+[Critical] /mnt/shared (ext4, opts: users,exec,suid)
+  Reason: User-mountable filesystem allows SUID execution
+  Remediation: Add nosuid,noexec to /etc/fstab
+[] /mnt/shared (ext4, opts: users,exec,suid)
+  Reason: User-mountable filesystem allows SUID execution
+  Remediation: Add nosuid,noexec to /etc/fstab
+[unknown] /mnt/shared (ext4, opts: users,exec,suid)
+  Reason: User-mountable filesystem allows SUID execution
+  Remediation: Add nosuid,noexec to /etc/fstab
+
+=== Snap & Flatpak SUID Confinement ===
+[CRITICAL] snap-confine (CVE-2021-44731 2.54.2)
+  Reason: SUID snap-confine vulnerable to CVE-2021-44731
+  Remediation: Upgrade snapd >= 2.54.3
+[high] snap-confine (CVE-2021-44731 2.54.2)
+  Reason: SUID snap-confine vulnerable to CVE-2021-44731
+  Remediation: Upgrade snapd >= 2.54.3
+[HIGH (confirmed)] snap-confine (CVE-2021-44731 2.54.2)
+  Reason: SUID snap-confine vulnerable to CVE-2021-44731
+  Remediation: Upgrade snapd >= 2.54.3
+[Critical] snap-confine (CVE-2021-44731 2.54.2)
+  Reason: SUID snap-confine vulnerable to CVE-2021-44731
+  Remediation: Upgrade snapd >= 2.54.3
+[] snap-confine (CVE-2021-44731 2.54.2)
+  Reason: SUID snap-confine vulnerable to CVE-2021-44731
+  Remediation: Upgrade snapd >= 2.54.3
+[unknown] snap-confine (CVE-2021-44731 2.54.2)
+  Reason: SUID snap-confine vulnerable to CVE-2021-44731
+  Remediation: Upgrade snapd >= 2.54.3
+
+=== Shared Git Repository Hooks ===
+[CRITICAL] /opt/deploy/.git (Hook: post-merge, Owner UID: 0)
+  Reason: Writable Git hook in root-owned repository
+  Remediation: chmod 0755 /opt/deploy/.git/hooks
+[high] /opt/deploy/.git (Hook: post-merge, Owner UID: 0)
+  Reason: Writable Git hook in root-owned repository
+  Remediation: chmod 0755 /opt/deploy/.git/hooks
+[HIGH (confirmed)] /opt/deploy/.git (Hook: post-merge, Owner UID: 0)
+  Reason: Writable Git hook in root-owned repository
+  Remediation: chmod 0755 /opt/deploy/.git/hooks
+[Critical] /opt/deploy/.git (Hook: post-merge, Owner UID: 0)
+  Reason: Writable Git hook in root-owned repository
+  Remediation: chmod 0755 /opt/deploy/.git/hooks
+[] /opt/deploy/.git (Hook: post-merge, Owner UID: 0)
+  Reason: Writable Git hook in root-owned repository
+  Remediation: chmod 0755 /opt/deploy/.git/hooks
+[unknown] /opt/deploy/.git (Hook: post-merge, Owner UID: 0)
+  Reason: Writable Git hook in root-owned repository
+  Remediation: chmod 0755 /opt/deploy/.git/hooks
+
+=== xinetd Service Configurations ===
+[CRITICAL] backdoor (Config: /etc/xinetd.d/backdoor, Binary: /usr/local/bin/srv)
+  Reason: Xinetd service executes writable server binary as root
+  Remediation: Disable service or chmod 0755 /usr/local/bin/srv
+[high] backdoor (Config: /etc/xinetd.d/backdoor, Binary: /usr/local/bin/srv)
+  Reason: Xinetd service executes writable server binary as root
+  Remediation: Disable service or chmod 0755 /usr/local/bin/srv
+[HIGH (confirmed)] backdoor (Config: /etc/xinetd.d/backdoor, Binary: /usr/local/bin/srv)
+  Reason: Xinetd service executes writable server binary as root
+  Remediation: Disable service or chmod 0755 /usr/local/bin/srv
+[Critical] backdoor (Config: /etc/xinetd.d/backdoor, Binary: /usr/local/bin/srv)
+  Reason: Xinetd service executes writable server binary as root
+  Remediation: Disable service or chmod 0755 /usr/local/bin/srv
+[] backdoor (Config: /etc/xinetd.d/backdoor, Binary: /usr/local/bin/srv)
+  Reason: Xinetd service executes writable server binary as root
+  Remediation: Disable service or chmod 0755 /usr/local/bin/srv
+[unknown] backdoor (Config: /etc/xinetd.d/backdoor, Binary: /usr/local/bin/srv)
+  Reason: Xinetd service executes writable server binary as root
+  Remediation: Disable service or chmod 0755 /usr/local/bin/srv
+
+
+Summary Counts:
+Secrets: 8 | SUID: 1 | SGID: 1 | Sudo: 6 | Sudo Tokens: 6
+Capabilities: 1 | CronJobs: 6 | Timers: 1 | Writeable: 6
+Network: 6 | NFS: 6 | Processes: 1 | Sockets: 1
+FilePerms: 1 | FilePermsExploit: 1 | Groups: 1 | PATH Hijack: 1
+SSH Keys: 1 | Container: 1 | D-Bus: 6 | Services: 1 | Packages: 6
+Vulnerabilities: 1 | Sessions: 1 | KernelConfig: 6 | Polkit: 1
+History: 6 | XAuth: 1 | Logrotate: 6 | EnvFile: 6
+PAM: 6 | Sysctl: 6 | SystemdOverrides: 6 | SubUID: 6
+Mounts: 6 | ELF RPATH: 6 | Auditd: 6 | Udev: 6
+CronDirs: 6 | ProcEnv: 6 | LD/NSS: 6 | Modprobe: 6
+CloudMeta: 6 | VenvWrap: 6 | Wildcards: 6 | PythonHijack: 6
+SudoersDropin: 6 | ShellRC: 6 | AtJobs: 6 | Fstab: 6
+SnapAudit: 6 | GitHooks: 6 | Xinetd: 6
