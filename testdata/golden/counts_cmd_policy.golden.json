@@ -1,0 +1,756 @@
+{
+  "counter_name": "cmd.countFindingsBySeverity",
+  "total_ctf": {
+    "critical": 97,
+    "high": 72,
+    "medium": 3
+  },
+  "total_audit": {
+    "critical": 96,
+    "high": 72,
+    "medium": 3
+  },
+  "sections": [
+    {
+      "section": "Secrets",
+      "ctf": {
+        "critical": 2,
+        "high": 3,
+        "medium": 1
+      },
+      "audit": {
+        "critical": 2,
+        "high": 3,
+        "medium": 1
+      }
+    },
+    {
+      "section": "SecretContent",
+      "ctf": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0
+      }
+    },
+    {
+      "section": "Capabilities",
+      "ctf": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      }
+    },
+    {
+      "section": "CronJobs",
+      "ctf": {
+        "critical": 6,
+        "high": 0,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 6,
+        "high": 0,
+        "medium": 0
+      }
+    },
+    {
+      "section": "FilePermissions",
+      "ctf": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      }
+    },
+    {
+      "section": "FilePermsExploit",
+      "ctf": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      }
+    },
+    {
+      "section": "NetworkConnections",
+      "ctf": {
+        "critical": 1,
+        "high": 3,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 1,
+        "high": 3,
+        "medium": 0
+      }
+    },
+    {
+      "section": "NFSExports",
+      "ctf": {
+        "critical": 6,
+        "high": 0,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 6,
+        "high": 0,
+        "medium": 0
+      }
+    },
+    {
+      "section": "Processes",
+      "ctf": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      }
+    },
+    {
+      "section": "Sockets",
+      "ctf": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      }
+    },
+    {
+      "section": "SudoPrivileges",
+      "ctf": {
+        "critical": 6,
+        "high": 0,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 6,
+        "high": 0,
+        "medium": 0
+      }
+    },
+    {
+      "section": "SUID",
+      "ctf": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      }
+    },
+    {
+      "section": "SGID",
+      "ctf": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      }
+    },
+    {
+      "section": "Vulnerabilities",
+      "ctf": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0
+      }
+    },
+    {
+      "section": "Writeable",
+      "ctf": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      }
+    },
+    {
+      "section": "SystemdTimers",
+      "ctf": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      }
+    },
+    {
+      "section": "Groups",
+      "ctf": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      }
+    },
+    {
+      "section": "PATHHijack",
+      "ctf": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      }
+    },
+    {
+      "section": "SSHKeys",
+      "ctf": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      }
+    },
+    {
+      "section": "PtraceScope",
+      "ctf": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      }
+    },
+    {
+      "section": "ContainerEscape",
+      "ctf": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      }
+    },
+    {
+      "section": "DBusPolicy",
+      "ctf": {
+        "critical": 6,
+        "high": 0,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 6,
+        "high": 0,
+        "medium": 0
+      }
+    },
+    {
+      "section": "Services",
+      "ctf": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      }
+    },
+    {
+      "section": "Packages",
+      "ctf": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      }
+    },
+    {
+      "section": "SessionHijack",
+      "ctf": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      }
+    },
+    {
+      "section": "KernelConfig",
+      "ctf": {
+        "critical": 1,
+        "high": 3,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 1,
+        "high": 3,
+        "medium": 0
+      }
+    },
+    {
+      "section": "PolkitRules",
+      "ctf": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      }
+    },
+    {
+      "section": "HistorySecrets",
+      "ctf": {
+        "critical": 1,
+        "high": 3,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 1,
+        "high": 3,
+        "medium": 0
+      }
+    },
+    {
+      "section": "XAuthority",
+      "ctf": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 1,
+        "high": 0,
+        "medium": 0
+      }
+    },
+    {
+      "section": "Logrotate",
+      "ctf": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      }
+    },
+    {
+      "section": "EnvFileResults",
+      "ctf": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      }
+    },
+    {
+      "section": "PAMResults",
+      "ctf": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      }
+    },
+    {
+      "section": "SysctlResults",
+      "ctf": {
+        "critical": 1,
+        "high": 3,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 1,
+        "high": 3,
+        "medium": 0
+      }
+    },
+    {
+      "section": "SystemdOverrides",
+      "ctf": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      }
+    },
+    {
+      "section": "SubUIDResults",
+      "ctf": {
+        "critical": 1,
+        "high": 2,
+        "medium": 1
+      },
+      "audit": {
+        "critical": 1,
+        "high": 2,
+        "medium": 1
+      }
+    },
+    {
+      "section": "MountResults",
+      "ctf": {
+        "critical": 1,
+        "high": 3,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 1,
+        "high": 3,
+        "medium": 0
+      }
+    },
+    {
+      "section": "ELFRPathResults",
+      "ctf": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      }
+    },
+    {
+      "section": "AuditdResults",
+      "ctf": {
+        "critical": 1,
+        "high": 2,
+        "medium": 1
+      },
+      "audit": {
+        "critical": 1,
+        "high": 2,
+        "medium": 1
+      }
+    },
+    {
+      "section": "UdevResults",
+      "ctf": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      }
+    },
+    {
+      "section": "CronDirResults",
+      "ctf": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      }
+    },
+    {
+      "section": "ProcEnvResults",
+      "ctf": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      }
+    },
+    {
+      "section": "LDNSSResults",
+      "ctf": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      }
+    },
+    {
+      "section": "ModprobeResults",
+      "ctf": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      }
+    },
+    {
+      "section": "CloudMetaResults",
+      "ctf": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      }
+    },
+    {
+      "section": "VenvWrapResults",
+      "ctf": {
+        "critical": 1,
+        "high": 3,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 1,
+        "high": 3,
+        "medium": 0
+      }
+    },
+    {
+      "section": "SudoTokens",
+      "ctf": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      }
+    },
+    {
+      "section": "Wildcards",
+      "ctf": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      }
+    },
+    {
+      "section": "PythonHijack",
+      "ctf": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      }
+    },
+    {
+      "section": "SudoersDropin",
+      "ctf": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      }
+    },
+    {
+      "section": "ShellRC",
+      "ctf": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      }
+    },
+    {
+      "section": "AtJobs",
+      "ctf": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      }
+    },
+    {
+      "section": "Fstab",
+      "ctf": {
+        "critical": 1,
+        "high": 3,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 1,
+        "high": 3,
+        "medium": 0
+      }
+    },
+    {
+      "section": "SnapAudit",
+      "ctf": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      }
+    },
+    {
+      "section": "GitHooks",
+      "ctf": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      }
+    },
+    {
+      "section": "Xinetd",
+      "ctf": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 2,
+        "high": 2,
+        "medium": 0
+      }
+    },
+    {
+      "section": "DockerSockets",
+      "ctf": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0
+      }
+    },
+    {
+      "section": "TmpfilesD",
+      "ctf": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0
+      },
+      "audit": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0
+      }
+    }
+  ]
+}

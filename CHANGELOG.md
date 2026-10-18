@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #121 — M01.2 Separate Legacy Severity Counter Goldens (`cmd/counter_golden_test.go`, `testdata/golden/`)
+**Impact:** 🔧 F4 divergence baseline (`T0.2.4`) — records `cmd.countFindingsBySeverity` and `core.PrintSummary` totals and per-section counts in two distinct golden files prior to M03 reconciliation
+
+- **M01.2 — Separate Legacy Severity Counter Goldens (`cmd/counter_golden_test.go`, `testdata/golden/counts_cmd_policy.golden.json`, `testdata/golden/counts_core_summary.golden.json`):** Added `TestT0_2_4_SeparateLegacySeverityCounterGoldens` capturing full-fixture and isolated per-section (`57` sections) CTF and Audit mode severity tallies for both `countFindingsBySeverity` (`97 Critical, 72 High, 3 Medium` in CTF; `96 Critical, 72 High, 3 Medium` in Audit) and `core.PrintSummary` (`100 Critical, 41 High, 3 Medium` in CTF; `99 Critical, 41 High, 3 Medium` in Audit), plus rendered summary stream text and 20-run determinism verification (`T0.2.5`).
+
+**Files changed:** `cmd/counter_golden_test.go` *(new)*, `testdata/golden/counts_cmd_policy.golden.json` *(new)*, `testdata/golden/counts_core_summary.golden.json` *(new)*, `docs/refactor/STATE.json`
+
+---
+
 ### #120 — M01.1 Golden JSON, SARIF 2.1.0 & Full Text Report Baselines (`cmd/report_golden_test.go`, `testdata/golden/`)
 **Impact:** 🔧 Byte-exact reporting baseline (`T0.2.1`, `T0.2.2`, `T0.2.3`, `T0.2.5`) — locks in JSON, SARIF 2.1.0, and full human-readable text report outputs across all 57 `ScanReport` sections prior to strangler migration (`M06`–`M07`)
 

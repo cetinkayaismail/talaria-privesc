@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M01",
- "next_subpart": "M01: 2. Legacy counter goldens (two separate files).",
+ "next_subpart": "M01: 3. Chain list + graph dump goldens.",
  "status": {
   "M00": "done",
   "M01": "doing",
