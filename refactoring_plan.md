@@ -159,7 +159,7 @@ Recommendation: proceed ONLY after M00–M02 exit criteria are green
 | :-: | :-- | :-- | :-- | :-: | :-: | :-: | :-- |
 | M00 | Test harness (fixture, normalizer, golden helper) | Phase 0 §0.1 | — | S | none | ☑ | [M00](docs/refactor/M00-test-harness.md) |
 | M01 | Reporting goldens, snapshots, completeness meta-tests | Phase 0 §0.2–0.4 | M00 | M | none | ☑ | [M01](docs/refactor/M01-reporting-goldens.md) |
-| M02 | Baselines, benchmarks, scripted lab E2E, CI tiers | Phase 0 §0.6–0.7 | M00 | M | none | ◐ | [M02](docs/refactor/M02-baselines-and-lab.md) |
+| M02 | Baselines, benchmarks, scripted lab E2E, CI tiers | Phase 0 §0.6–0.7 | M00 | M | none | ☑ | [M02](docs/refactor/M02-baselines-and-lab.md) |
 | M03 | Severity counter reconciliation (**D1**) | Phase 1 §1.0 | M01 | S | **YES (only one)** | ☐ | [M03](docs/refactor/M03-severity-reconciliation.md) |
 | M04 | Move result types to `models/` + permanent aliases (**D2**) | Phase 1 §1.1 | M01, M03 | M | none | ☐ | [M04](docs/refactor/M04-models-move.md) |
 | M05 | Reporting contract + self-registering section registry | Phase 1 §1.2 | M04 | M | none | ☐ | [M05](docs/refactor/M05-reporting-contract.md) |
@@ -299,6 +299,6 @@ All five previously open questions are resolved — see **Approved Decisions (D1
 
 ### Verified: CI exists
 - GitHub Actions is already present (`.github/workflows/ci.yml`, `security.yml`, `release.yml`). `ci.yml` and `security.yml` already run `go run scripts/enforce_standards.go`, `go vet ./...` and `go test -count=1 -race ./...`.
-- Consequences: **D4 Tier 1** runs automatically on every push with no extra work (new golden/differential tests are picked up by the existing `go test -race ./...` step). **D4 Tier 3** (nightly lab E2E) is possible via a scheduled workflow, to be added after M02 stabilizes the scripted command.
+- Consequences: **D4 Tier 1** runs automatically on every push with no extra work (new golden/differential tests are picked up by the existing `go test -race ./...` step). **D4 Tier 3** (nightly lab E2E) is wired in `.github/workflows/lab-e2e-nightly.yml` (03:00 UTC schedule + `workflow_dispatch`) invoking `./scripts/lab_e2e.sh`.
 - **Caution (T3.2.x):** the gate in `scripts/enforce_standards.go` is already wired into CI, so adding the new length/package gates must use the baseline allowlist from day one, otherwise CI turns red immediately.
-- Remaining M02 task: confirm Tier 1 tests that need Docker are excluded from the default CI `go test` run (build tag or env guard, T0.7.7).
+- Verified in M02 (`T0.7.7`): Tier 1 tests run without Docker (`TestLabE2EDockerSuite` is gated behind `TALARIA_LAB_E2E=1`).

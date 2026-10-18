@@ -1,0 +1,32 @@
+name: Nightly Lab E2E (D4 Tier 3)
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lab-e2e:
+    name: Docker Lab E2E Baseline Diff (T0.7.1-T0.7.6)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22.x'
+          cache: true
+
+      - name: Run Scripted Docker Lab E2E Verification
+        run: |
+          ./scripts/lab_e2e.sh

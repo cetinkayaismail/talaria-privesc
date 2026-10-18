@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :-- | :-- |
-| Status | in progress |
+| Status | done |
 | Depends on | M00 |
 | Blocks | M06, M08, M09, M10 |
 | Size | medium (scripts, tests, baseline data) |
@@ -62,7 +62,7 @@
 ## Exit criteria
 - T0.6.1–T0.6.7 and T0.7.1–T0.7.7 green.
 - Baseline numbers recorded in the CHANGELOG entry for this milestone.
-- Decision recorded: whether to add the Tier 3 nightly workflow now or later.
+- Decision recorded: Tier 3 nightly workflow added now in `.github/workflows/lab-e2e-nightly.yml` (03:00 UTC + `workflow_dispatch`) since `./scripts/lab_e2e.sh` passed consecutive stability verification.
 - `go test -race -count=5 ./...` green; CI green.
 
 ## Rollback

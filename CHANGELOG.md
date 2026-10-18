@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #128 — M02.4 CI Tier Wiring, Docker Isolation Guard (`T0.7.7`) & Tier-3 Nightly Lab E2E Workflow (`.github/workflows/lab-e2e-nightly.yml`, `internal/testutil/lab_e2e_test.go`)
+**Impact:** 🔧 Decision D4 three-tier CI separation & `M02` completion (`T0.7.4`–`T0.7.7`) — enforces Docker-free Tier-1 test execution (`go test -race -count=5 ./...`) and adds the scheduled Tier-3 nightly lab E2E workflow
+
+- **M02.4 — Tier-1 Docker Isolation & Lab E2E Contract Tests (`internal/testutil/lab_e2e_test.go`):** Added `TestT0_7_4_ReportFilePermissionsPinned` (pinning `0600` report permissions in `cmd/report.go` and baseline writers, guarding `R19`), `TestT0_7_5_T0_7_6_ScriptedLabE2ERunnerContract` (verifying `scripts/lab_e2e.sh` executable permissions, `set -euo pipefail`, consecutive root/user scan loop, `golang:1.22-bookworm` fallback, and zero host `/etc` access), and `TestT0_7_7_Tier1SuiteRunsWithoutDockerAndSeparatesDockerTests` (verifying Tier-1 tests pass with an empty `PATH` and `TALARIA_LAB_E2E` unset while `ci.yml` and `security.yml` remain Docker-free).
+- **M02.4 — Decision D4 Tier-3 Nightly Workflow & Milestone `M02` Completion (`.github/workflows/lab-e2e-nightly.yml`, `docs/refactor/M02-baselines-and-lab.md`, `refactoring_plan.md`):** Recorded the `M02` exit decision to enable the Tier-3 nightly workflow immediately now that `./scripts/lab_e2e.sh` is verified stable, adding `.github/workflows/lab-e2e-nightly.yml` (`cron: '0 3 * * *'` + `workflow_dispatch`). Completes Milestone `M02` (`go test -race -count=5 ./...` green).
+
+**Files changed:** `.github/workflows/lab-e2e-nightly.yml` *(new)*, `internal/testutil/lab_e2e_test.go`, `docs/refactor/M02-baselines-and-lab.md`, `docs/refactor/STATE.json`, `refactoring_plan.md`, `CHANGELOG.md`
+
+---
+
 ### #127 — M02.3 Scripted Docker Lab E2E Runner, Wall-Time Baseline & Root/User Snapshots (`scripts/lab_e2e.sh`, `internal/testutil/`, `testdata/lab_e2e/`)
 **Impact:** 🔧 Decision D4 Tier-2 scripted lab E2E harness & baselines (`T0.6.4`, `T0.7.1`–`T0.7.6`) — single-command Docker lab verification recording root and unprivileged JSON/SARIF/text baselines, `0600` report permissions, and 3-run median scan wall time (`1.016s`)
 

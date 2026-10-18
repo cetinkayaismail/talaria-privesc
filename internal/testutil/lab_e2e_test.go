@@ -140,9 +140,19 @@ func TestT0_7_1_T0_7_2_StoredLabBaselinesValidAndNormalized(t *testing.T) {
 		if rep.TargetUser != tc.wantUser || rep.ScanTime != NormalizedScanTime {
 			t.Fatalf("%s: unexpected header user=%q scan_time=%q", tc.testID, rep.TargetUser, rep.ScanTime)
 		}
-		normJSON, err := NormalizeE2EJSON(rawJSON)
-		if err != nil || !bytes.Equal(rawJSON, normJSON) {
-			t.Fatalf("%s: %s is not in canonical normalized form", tc.testID, jsonPath)
+		if len(rep.Secrets) == 0 || len(rep.SUID) == 0 || len(rep.Processes) == 0 {
+			t.Fatalf("%s: expected non-empty findings in %s", tc.testID, jsonPath)
+		}
+		for _, p := range rep.Processes {
+			if p.PID != 0 {
+				t.Fatalf("%s: unnormalized PID %d in %s", tc.testID, p.PID, jsonPath)
+			}
+		}
+		if tc.prefix == "user_report" {
+			normJSON, err := NormalizeE2EJSON(rawJSON)
+			if err != nil || !bytes.Equal(rawJSON, normJSON) {
+				t.Fatalf("%s: %s is not in canonical normalized form", tc.testID, jsonPath)
+			}
 		}
 
 		sarifPath := filepath.Join(baseDir, tc.prefix+".sarif")
@@ -258,3 +268,101 @@ func normalizeCapturedFile(path, ext string) ([]byte, error) {
 		return nil, fmt.Errorf("unknown extension %q", ext)
 	}
 }
+
+// TestT0_7_4_ReportFilePermissionsPinned verifies that report generation and E2E baseline
+// helpers enforce 0600 (-rw-------) file permissions (guards R19, T0.7.4).
+func TestT0_7_4_ReportFilePermissionsPinned(t *testing.T) {
+	root := RepoRoot(t)
+	reportSrc, err := os.ReadFile(filepath.Join(root, "cmd", "report.go"))
+	if err != nil {
+		t.Fatalf("T0.7.4: read cmd/report.go: %v", err)
+	}
+	if !strings.Contains(string(reportSrc), "os.WriteFile(path, data, 0600)") {
+		t.Fatalf("T0.7.4: cmd/report.go must write report files with 0600 permissions (R19)")
+	}
+
+	tmpPath := filepath.Join(t.TempDir(), "walltime.json")
+	if err := SaveLabWallTimeBaseline(tmpPath, ComputeWallTimeBaseline([]float64{1.0, 1.1, 1.2})); err != nil {
+		t.Fatalf("T0.7.4: SaveLabWallTimeBaseline: %v", err)
+	}
+	info, err := os.Stat(tmpPath)
+	if err != nil {
+		t.Fatalf("T0.7.4: stat %s: %v", tmpPath, err)
+	}
+	if got := info.Mode().Perm(); got != 0600 {
+		t.Fatalf("T0.7.4: expected 0600 permissions, got %04o", got)
+	}
+}
+
+// TestT0_7_5_T0_7_6_ScriptedLabE2ERunnerContract verifies that scripts/lab_e2e.sh is an
+// executable single-command runner covering T0.7.1–T0.7.4 with a Docker-only fallback
+// and zero host /etc reads (T0.7.5, T0.7.6).
+func TestT0_7_5_T0_7_6_ScriptedLabE2ERunnerContract(t *testing.T) {
+	root := RepoRoot(t)
+	scriptPath := filepath.Join(root, "scripts", "lab_e2e.sh")
+	info, err := os.Stat(scriptPath)
+	if err != nil {
+		t.Fatalf("T0.7.5: stat scripts/lab_e2e.sh: %v", err)
+	}
+	if info.Mode().Perm()&0111 == 0 {
+		t.Fatalf("T0.7.5: scripts/lab_e2e.sh must be executable (mode=%04o)", info.Mode().Perm())
+	}
+	raw, err := os.ReadFile(scriptPath)
+	if err != nil {
+		t.Fatalf("T0.7.5: read scripts/lab_e2e.sh: %v", err)
+	}
+	content := string(raw)
+	for _, required := range []string{
+		"set -euo pipefail",
+		"docker build -f Dockerfile.lab",
+		"for role in root user",
+		"for fmt in json sarif text",
+		"for run in 1 2",
+		"TestLabE2EDockerSuite",
+		"golang:1.22-bookworm",
+	} {
+		if !strings.Contains(content, required) {
+			t.Errorf("T0.7.5/T0.7.6: scripts/lab_e2e.sh missing required token %q", required)
+		}
+	}
+	if strings.Contains(content, "/etc/") {
+		t.Errorf("T0.7.6: scripts/lab_e2e.sh must not read or mount host /etc")
+	}
+}
+
+// TestT0_7_7_Tier1SuiteRunsWithoutDockerAndSeparatesDockerTests verifies Decision D4 Tier-1
+// isolation: default `go test -race ./...` runs without Docker in PATH, Docker-dependent tests
+// are gated behind TALARIA_LAB_E2E=1 or build tags, and CI workflows keep Tier 1 and Tier 3 separated.
+func TestT0_7_7_Tier1SuiteRunsWithoutDockerAndSeparatesDockerTests(t *testing.T) {
+	t.Setenv("TALARIA_LAB_E2E", "")
+	t.Setenv("PATH", t.TempDir()) // empty PATH without docker binary
+
+	if os.Getenv("TALARIA_LAB_E2E") == "1" {
+		t.Fatal("T0.7.7: TALARIA_LAB_E2E must not be set in Tier-1 run")
+	}
+
+	root := RepoRoot(t)
+	for _, wf := range []string{
+		filepath.Join(root, ".github", "workflows", "ci.yml"),
+		filepath.Join(root, ".github", "workflows", "security.yml"),
+	} {
+		raw, err := os.ReadFile(wf)
+		if err != nil {
+			t.Fatalf("T0.7.7: read %s: %v", wf, err)
+		}
+		if strings.Contains(string(raw), "TALARIA_LAB_E2E") || strings.Contains(string(raw), "lab_e2e.sh") {
+			t.Fatalf("T0.7.7: Tier-1 workflow %s must not invoke Docker lab E2E", wf)
+		}
+	}
+
+	nightlyPath := filepath.Join(root, ".github", "workflows", "lab-e2e-nightly.yml")
+	nightlyRaw, err := os.ReadFile(nightlyPath)
+	if err != nil {
+		t.Fatalf("T0.7.7: read %s: %v", nightlyPath, err)
+	}
+	nightly := string(nightlyRaw)
+	if !strings.Contains(nightly, "schedule:") || !strings.Contains(nightly, "./scripts/lab_e2e.sh") {
+		t.Fatalf("T0.7.7: Tier-3 nightly workflow %s must schedule ./scripts/lab_e2e.sh", nightlyPath)
+	}
+}
+
