@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :-- | :-- |
-| Status | in progress |
+| Status | done |
 | Depends on | M00 |
 | Blocks | M03, M08, M09 |
 | Size | medium (test code + golden files) |
@@ -65,9 +65,9 @@
 - M00 exit criteria met.
 
 ## Exit criteria
-- T0.2.1–T0.2.5, T0.2.7–T0.2.9, T0.3.1–T0.3.5, T0.4.1, T0.4.2 green (known-gap list recorded for T0.3.5).
-- `go test -race -count=5 ./...` green.
-- CHANGELOG entry; `graphify update .`.
+- [x] T0.2.1–T0.2.5, T0.2.7–T0.2.9, T0.3.1–T0.3.5, T0.4.1, T0.4.2 green (known-gap list recorded for T0.3.5).
+- [x] `go test -race -count=5 ./...` green.
+- [x] CHANGELOG entry; `graphify update .`.
 
 ## Rollback
 - Revert the M01 merge; production code is untouched.

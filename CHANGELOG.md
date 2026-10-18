@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #124 — M01.5 Section Wiring & Scanner Result Completeness Meta-Tests (`cmd/completeness_meta_test.go`, `testdata/golden/`)
+**Impact:** 🔧 Anti-shotgun-surgery guard (`T0.4.1`, `T0.4.2`) — verifies via reflection and AST analysis that every `ScanReport` section and every `scanners/` result struct is wired across all reporting consumers; completes Milestone `M01`
+
+- **M01.5 — Section Consumer Wiring & D3 SARIF Partition Meta-Test (`cmd/completeness_meta_test.go`, `testdata/golden/section_wiring_completeness.golden.json`):** Added `TestT0_4_1_ScanReportSectionCompleteness` verifying that all 57 finding sections on `models.ScanReport` are wired across `GenerateTextReport`, `countFindingsBySeverity`, `core.PrintSummary`, `core.BuildIntelligenceGraph`, and `core.GenerateSARIFReport` (`19` emitted SARIF sections with rule IDs + `38` explicit `SARIFRule == nil` sections per Decision `D3`), failing immediately if a new `ScanReport` field is added without wiring.
+- **M01.5 — Scanner Result Reachability Meta-Test (`cmd/completeness_meta_test.go`):** Added `TestT0_4_2_EveryScannerResultTypeReachableFromScanReport` parsing `scanners/*.go` AST declarations and verifying that all 58 result structs (`57` top-level section structs including `VersionInfo` + `1` nested `KernelVulnerability` struct) are reachable from `models.ScanReport`. Completes Milestone `M01` (`go test -race -count=5 ./...` green).
+
+**Files changed:** `cmd/completeness_meta_test.go` *(new)*, `testdata/golden/section_wiring_completeness.golden.json` *(new)*, `docs/refactor/M01-reporting-goldens.md`, `docs/refactor/STATE.json`, `refactoring_plan.md`
+
+---
+
 ### #123 — M01.4 Module Registry, `ctx.Out` Console Stream & Chain Registry Snapshots (`cmd/registry_snapshot_test.go`, `core/chain_registry_snapshot_test.go`, `testdata/golden/`)
 **Impact:** 🔧 Registry & console stream safety net (`T0.2.9`, `T0.3.1`–`T0.3.5`) — pins per-module `ctx.Out` live console output, 53-module descriptor metadata, alias resolution invariants, and 52-chain registry + coverage gap inventory prior to M08/M09 decomposition
 

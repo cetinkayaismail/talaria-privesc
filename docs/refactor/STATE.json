@@ -1,10 +1,10 @@
 {
  "schema": 1,
- "current": "M01",
- "next_subpart": "M01: 5. Completeness meta-tests.",
+ "current": "M02",
+ "next_subpart": "M02: 1. Function-length inventory + import-graph snapshot.",
  "status": {
   "M00": "done",
-  "M01": "doing",
+  "M01": "done",
   "M02": "todo",
   "M03": "todo",
   "M04": "todo",
@@ -24,7 +24,8 @@
   "M01": "e5c1523"
  },
  "merge": {
-  "M00": "8ce3c28"
+  "M00": "8ce3c28",
+  "M01": "cb391b9"
  },
  "gaps": [
   "T0.3.5: 51/52 chains in core/intelligence_test.go lack dedicated pos+neg unit tests (1 full, 5 pos-only, 46 untested; pinned in testdata/golden/chain_coverage_gaps.golden.json; close in M09 T2.2.2/T2.2.3)"

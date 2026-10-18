@@ -1,0 +1,694 @@
+{
+  "total_finding_sections": 57,
+  "sarif_emitted_count": 19,
+  "sarif_nil_rule_count": 38,
+  "reachable_struct_types": [
+    "AtJobResult",
+    "AuditdResult",
+    "CapabilityResult",
+    "CloudMetaResult",
+    "ContainerEscapeResult",
+    "CronDirResult",
+    "CronJobResult",
+    "DBusPolicyResult",
+    "DockerSocketResult",
+    "ELFRPathResult",
+    "EnvFileResult",
+    "FilePermExploitResult",
+    "FilePermissionResult",
+    "FstabResult",
+    "GitHookResult",
+    "GroupResult",
+    "HistorySecretResult",
+    "KernelConfigResult",
+    "KernelVulnerability",
+    "LDNSSResult",
+    "LogrotateResult",
+    "ModprobeResult",
+    "MountResult",
+    "NFSExportResult",
+    "NetworkConnectionResult",
+    "PAMResult",
+    "PATHHijackResult",
+    "PackageAuditResult",
+    "PolkitRuleResult",
+    "ProcEnvResult",
+    "ProcessResult",
+    "PtraceScopeResult",
+    "PythonHijackResult",
+    "SGIDResult",
+    "SSHKeyResult",
+    "SUIDResult",
+    "SensitiveContentResult",
+    "SensitiveFileResult",
+    "ServiceAuditResult",
+    "SessionHijackResult",
+    "ShellRCResult",
+    "SnapAuditResult",
+    "SocketResult",
+    "SubUIDResult",
+    "SudoPrivilegeResult",
+    "SudoTokenResult",
+    "SudoersDropinResult",
+    "SysctlResult",
+    "SystemdOverrideResult",
+    "SystemdTimerResult",
+    "TmpfilesResult",
+    "UdevResult",
+    "VenvWrapResult",
+    "VersionInfo",
+    "WildcardResult",
+    "WriteableResult",
+    "XAuthorityResult",
+    "XinetdResult"
+  ],
+  "sections": [
+    {
+      "field": "Secrets",
+      "json_tag": "secrets",
+      "element_type": "SensitiveFileResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": true,
+      "sarif_rule_ids": [
+        "TAL-SEC-001"
+      ]
+    },
+    {
+      "field": "SecretContent",
+      "json_tag": "secret_content",
+      "element_type": "SensitiveContentResult",
+      "in_text_report": false,
+      "in_policy_counter": false,
+      "in_core_summary": false,
+      "in_graph_builder": false,
+      "sarif_emitted": true,
+      "sarif_rule_ids": [
+        "TAL-SEC-002"
+      ]
+    },
+    {
+      "field": "Capabilities",
+      "json_tag": "capabilities",
+      "element_type": "CapabilityResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": true,
+      "sarif_rule_ids": [
+        "TAL-CAP-001"
+      ]
+    },
+    {
+      "field": "CronJobs",
+      "json_tag": "cron_jobs",
+      "element_type": "CronJobResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": true,
+      "sarif_rule_ids": [
+        "TAL-CRON-001"
+      ]
+    },
+    {
+      "field": "FilePermissions",
+      "json_tag": "file_permissions",
+      "element_type": "FilePermissionResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "FilePermsExploit",
+      "json_tag": "file_perms_exploit",
+      "element_type": "FilePermExploitResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "NetworkConnections",
+      "json_tag": "network_connections",
+      "element_type": "NetworkConnectionResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": false,
+      "sarif_emitted": false
+    },
+    {
+      "field": "NFSExports",
+      "json_tag": "nfs_exports",
+      "element_type": "NFSExportResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": true,
+      "sarif_rule_ids": [
+        "TAL-NFS-001"
+      ]
+    },
+    {
+      "field": "Processes",
+      "json_tag": "processes",
+      "element_type": "ProcessResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": false,
+      "sarif_emitted": false
+    },
+    {
+      "field": "Sockets",
+      "json_tag": "sockets",
+      "element_type": "SocketResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "SudoPrivileges",
+      "json_tag": "sudo_privileges",
+      "element_type": "SudoPrivilegeResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": true,
+      "sarif_rule_ids": [
+        "TAL-SUDO-001"
+      ]
+    },
+    {
+      "field": "SUID",
+      "json_tag": "suid",
+      "element_type": "SUIDResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": true,
+      "sarif_rule_ids": [
+        "TAL-SUID-001"
+      ]
+    },
+    {
+      "field": "SGID",
+      "json_tag": "sgid",
+      "element_type": "SGIDResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": true,
+      "sarif_rule_ids": [
+        "TAL-SGID-001"
+      ]
+    },
+    {
+      "field": "Vulnerabilities",
+      "json_tag": "vulnerabilities",
+      "element_type": "VersionInfo",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "Writeable",
+      "json_tag": "writeable",
+      "element_type": "WriteableResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": true,
+      "sarif_rule_ids": [
+        "TAL-WRIT-001"
+      ]
+    },
+    {
+      "field": "SystemdTimers",
+      "json_tag": "systemd_timers",
+      "element_type": "SystemdTimerResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "Groups",
+      "json_tag": "groups",
+      "element_type": "GroupResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "PATHHijack",
+      "json_tag": "path_hijack",
+      "element_type": "PATHHijackResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "SSHKeys",
+      "json_tag": "ssh_keys",
+      "element_type": "SSHKeyResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "PtraceScope",
+      "json_tag": "ptrace_scope",
+      "element_type": "PtraceScopeResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "ContainerEscape",
+      "json_tag": "container_escape",
+      "element_type": "ContainerEscapeResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": true,
+      "sarif_rule_ids": [
+        "TAL-CONT-001"
+      ]
+    },
+    {
+      "field": "DBusPolicy",
+      "json_tag": "dbus_policy",
+      "element_type": "DBusPolicyResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "Services",
+      "json_tag": "services",
+      "element_type": "ServiceAuditResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": false,
+      "sarif_emitted": false
+    },
+    {
+      "field": "Packages",
+      "json_tag": "packages",
+      "element_type": "PackageAuditResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "SessionHijack",
+      "json_tag": "session_hijack",
+      "element_type": "SessionHijackResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "KernelConfig",
+      "json_tag": "kernel_config",
+      "element_type": "KernelConfigResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": false,
+      "sarif_emitted": false
+    },
+    {
+      "field": "PolkitRules",
+      "json_tag": "polkit_rules",
+      "element_type": "PolkitRuleResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "HistorySecrets",
+      "json_tag": "history_secrets",
+      "element_type": "HistorySecretResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "XAuthority",
+      "json_tag": "xauthority",
+      "element_type": "XAuthorityResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "Logrotate",
+      "json_tag": "logrotate",
+      "element_type": "LogrotateResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": true,
+      "sarif_rule_ids": [
+        "TAL-LOGR-001"
+      ]
+    },
+    {
+      "field": "EnvFileResults",
+      "json_tag": "env_file_results",
+      "element_type": "EnvFileResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": true,
+      "sarif_rule_ids": [
+        "TAL-ENVF-001"
+      ]
+    },
+    {
+      "field": "PAMResults",
+      "json_tag": "pam_results",
+      "element_type": "PAMResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "SysctlResults",
+      "json_tag": "sysctl_results",
+      "element_type": "SysctlResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "SystemdOverrides",
+      "json_tag": "systemd_overrides",
+      "element_type": "SystemdOverrideResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "SubUIDResults",
+      "json_tag": "subuid_results",
+      "element_type": "SubUIDResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "MountResults",
+      "json_tag": "mount_results",
+      "element_type": "MountResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "ELFRPathResults",
+      "json_tag": "elf_rpath_results",
+      "element_type": "ELFRPathResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "AuditdResults",
+      "json_tag": "auditd_results",
+      "element_type": "AuditdResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": false,
+      "sarif_emitted": false
+    },
+    {
+      "field": "UdevResults",
+      "json_tag": "udev_results",
+      "element_type": "UdevResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "CronDirResults",
+      "json_tag": "cron_dir_results",
+      "element_type": "CronDirResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": true,
+      "sarif_rule_ids": [
+        "TAL-CRON-002"
+      ]
+    },
+    {
+      "field": "ProcEnvResults",
+      "json_tag": "proc_env_results",
+      "element_type": "ProcEnvResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": true,
+      "sarif_rule_ids": [
+        "TAL-PROC-001"
+      ]
+    },
+    {
+      "field": "LDNSSResults",
+      "json_tag": "ld_nss_results",
+      "element_type": "LDNSSResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "ModprobeResults",
+      "json_tag": "modprobe_results",
+      "element_type": "ModprobeResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "CloudMetaResults",
+      "json_tag": "cloud_meta_results",
+      "element_type": "CloudMetaResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "VenvWrapResults",
+      "json_tag": "venv_wrap_results",
+      "element_type": "VenvWrapResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "SudoTokens",
+      "json_tag": "sudo_tokens",
+      "element_type": "SudoTokenResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": true,
+      "sarif_rule_ids": [
+        "TAL-SUDO-002"
+      ]
+    },
+    {
+      "field": "Wildcards",
+      "json_tag": "wildcards",
+      "element_type": "WildcardResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": true,
+      "sarif_rule_ids": [
+        "TAL-WILD-001"
+      ]
+    },
+    {
+      "field": "PythonHijack",
+      "json_tag": "python_hijack",
+      "element_type": "PythonHijackResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": true,
+      "sarif_rule_ids": [
+        "TAL-PYTH-001"
+      ]
+    },
+    {
+      "field": "SudoersDropin",
+      "json_tag": "sudoers_dropin",
+      "element_type": "SudoersDropinResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "ShellRC",
+      "json_tag": "shell_rc",
+      "element_type": "ShellRCResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "AtJobs",
+      "json_tag": "at_jobs",
+      "element_type": "AtJobResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "Fstab",
+      "json_tag": "fstab",
+      "element_type": "FstabResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "SnapAudit",
+      "json_tag": "snap_audit",
+      "element_type": "SnapAuditResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "GitHooks",
+      "json_tag": "git_hooks",
+      "element_type": "GitHookResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "Xinetd",
+      "json_tag": "xinetd",
+      "element_type": "XinetdResult",
+      "in_text_report": true,
+      "in_policy_counter": true,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": false
+    },
+    {
+      "field": "DockerSockets",
+      "json_tag": "docker_sockets",
+      "element_type": "DockerSocketResult",
+      "in_text_report": false,
+      "in_policy_counter": false,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": true,
+      "sarif_rule_ids": [
+        "TAL-DOCKER-001"
+      ]
+    },
+    {
+      "field": "TmpfilesD",
+      "json_tag": "tmpfiles_d",
+      "element_type": "TmpfilesResult",
+      "in_text_report": false,
+      "in_policy_counter": false,
+      "in_core_summary": true,
+      "in_graph_builder": true,
+      "sarif_emitted": true,
+      "sarif_rule_ids": [
+        "TAL-TMPF-001"
+      ]
+    }
+  ]
+}
