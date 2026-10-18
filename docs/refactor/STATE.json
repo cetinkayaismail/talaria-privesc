@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M01",
- "next_subpart": "M01: 3. Chain list + graph dump goldens.",
+ "next_subpart": "M01: 4. Registry + chain snapshots.",
  "status": {
   "M00": "done",
   "M01": "doing",

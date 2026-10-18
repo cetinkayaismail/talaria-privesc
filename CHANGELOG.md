@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #122 — M01.3 Attack-Chain List & Sorted Intelligence Graph Dump Goldens (`core/chain_graph_golden_test.go`, `testdata/golden/`)
+**Impact:** 🔧 Intelligence engine & graph baseline (`T0.2.7`, `T0.2.8`) — pins ordered attack-chain evaluations (`52` chains, `221` findings) and sorted graph topology (`53` nodes, `457` weighted edges) prior to M09 engine decomposition
+
+- **M01.3 — Attack-Chain & Graph Dump Goldens (`core/chain_graph_golden_test.go`, `testdata/golden/chains.golden.json`, `testdata/golden/graph.golden.json`):** Added `TestT0_2_7_GoldenAttackChainList` pinning chain evaluation order, `RiskLevel`, `TargetPath`, and `enrichTriggerAndMitre` (`TriggerType`, `MitreID`) across all 52 registered chains (with host-independent canonical evaluation for `PasswordReuseChain`), and `TestT0_2_8_GoldenGraphDump` pinning sorted node IDs/types, sorted weighted edge triples, and node/edge counts from `BuildIntelligenceGraph`, plus 20-run determinism checks (`T0.2.5`).
+
+**Files changed:** `core/chain_graph_golden_test.go` *(new)*, `testdata/golden/chains.golden.json` *(new)*, `testdata/golden/graph.golden.json` *(new)*, `docs/refactor/STATE.json`
+
+---
+
 ### #121 — M01.2 Separate Legacy Severity Counter Goldens (`cmd/counter_golden_test.go`, `testdata/golden/`)
 **Impact:** 🔧 F4 divergence baseline (`T0.2.4`) — records `cmd.countFindingsBySeverity` and `core.PrintSummary` totals and per-section counts in two distinct golden files prior to M03 reconciliation
 

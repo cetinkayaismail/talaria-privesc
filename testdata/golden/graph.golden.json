@@ -1,0 +1,2962 @@
+{
+  "node_count": 53,
+  "edge_count": 457,
+  "nodes": [
+    {
+      "id": "binary:/usr/lib/snapd/snap-confine",
+      "type": "Binary"
+    },
+    {
+      "id": "cmd:wildcard:tar:/etc/crontab",
+      "type": "Command"
+    },
+    {
+      "id": "container:PrivilegedContainer",
+      "type": "Container"
+    },
+    {
+      "id": "cve:DirtyPipe",
+      "type": "Vulnerability"
+    },
+    {
+      "id": "dbus:org.custom.Admin",
+      "type": "DBus"
+    },
+    {
+      "id": "exploit:/usr/local/bin/suid_Wrapper",
+      "type": "Exploit"
+    },
+    {
+      "id": "file:/etc/apt/apt.conf.d",
+      "type": "File"
+    },
+    {
+      "id": "file:/etc/cron.d",
+      "type": "File"
+    },
+    {
+      "id": "file:/etc/default/app",
+      "type": "File"
+    },
+    {
+      "id": "file:/etc/ld.so.conf.d/custom.conf",
+      "type": "File"
+    },
+    {
+      "id": "file:/etc/modprobe.d/custom.conf",
+      "type": "File"
+    },
+    {
+      "id": "file:/etc/pam.d/common-auth",
+      "type": "File"
+    },
+    {
+      "id": "file:/etc/polkit-1/rules.d/10-admin.rules",
+      "type": "File"
+    },
+    {
+      "id": "file:/etc/shadow",
+      "type": "File"
+    },
+    {
+      "id": "file:/etc/sudoers.d/90-cloud-init-users",
+      "type": "File"
+    },
+    {
+      "id": "file:/etc/systemd/system/ssh.service.d/override.conf",
+      "type": "File"
+    },
+    {
+      "id": "file:/etc/xinetd.d/backdoor",
+      "type": "File"
+    },
+    {
+      "id": "file:/opt/deploy/.git/hooks/post-merge",
+      "type": "File"
+    },
+    {
+      "id": "file:/opt/venv/bin/activate",
+      "type": "File"
+    },
+    {
+      "id": "file:/root/.bashrc",
+      "type": "File"
+    },
+    {
+      "id": "file:/root/.ssh/authorized_keys",
+      "type": "File"
+    },
+    {
+      "id": "file:/srv/nfs",
+      "type": "File"
+    },
+    {
+      "id": "file:/usr/bin/python3.10",
+      "type": "File"
+    },
+    {
+      "id": "file:/usr/lib/python3/dist-packages",
+      "type": "File"
+    },
+    {
+      "id": "file:/usr/local/bin/backup.sh",
+      "type": "File"
+    },
+    {
+      "id": "file:/usr/local/bin/custom_suid",
+      "type": "File"
+    },
+    {
+      "id": "file:/usr/local/bin/usb-hook.sh",
+      "type": "File"
+    },
+    {
+      "id": "file:/var/run/secrets/kubernetes.io/serviceaccount/token",
+      "type": "Credential"
+    },
+    {
+      "id": "file:/var/spool/cron/atjobs/a0000101",
+      "type": "File"
+    },
+    {
+      "id": "goal:docker_group",
+      "type": "Goal"
+    },
+    {
+      "id": "goal:root",
+      "type": "Goal"
+    },
+    {
+      "id": "goal:shadow",
+      "type": "Goal"
+    },
+    {
+      "id": "goal:sudo",
+      "type": "Goal"
+    },
+    {
+      "id": "group:docker",
+      "type": "Group"
+    },
+    {
+      "id": "logrotate:/etc/logrotate.d/app",
+      "type": "Logrotate"
+    },
+    {
+      "id": "mount:/dev/shm",
+      "type": "File"
+    },
+    {
+      "id": "mount:/mnt/shared",
+      "type": "Mount"
+    },
+    {
+      "id": "path:/usr/local/games",
+      "type": "File"
+    },
+    {
+      "id": "procenv:1042:AWS_SECRET_ACCESS_KEY",
+      "type": "Credential"
+    },
+    {
+      "id": "ptrace:scope0",
+      "type": "Process"
+    },
+    {
+      "id": "secret:history:12",
+      "type": "Credential"
+    },
+    {
+      "id": "session:/tmp/tmux-0/default",
+      "type": "File"
+    },
+    {
+      "id": "sgid:/usr/bin/wall",
+      "type": "Binary"
+    },
+    {
+      "id": "sock:docker.sock",
+      "type": "File"
+    },
+    {
+      "id": "subuid:subuid",
+      "type": "File"
+    },
+    {
+      "id": "suid:/usr/bin/find",
+      "type": "File"
+    },
+    {
+      "id": "sysctl:kernel.unprivileged_userns_clone",
+      "type": "File"
+    },
+    {
+      "id": "timer:/etc/systemd/system/cleanup.timer",
+      "type": "Timer"
+    },
+    {
+      "id": "tmpfile:/etc/tmpfiles.d/app.conf",
+      "type": "File"
+    },
+    {
+      "id": "token:/run/sudo/ts/tester",
+      "type": "Credential"
+    },
+    {
+      "id": "user:tester",
+      "type": "User"
+    },
+    {
+      "id": "userns:subuid",
+      "type": "Capability"
+    },
+    {
+      "id": "x11:root",
+      "type": "Session"
+    }
+  ],
+  "edges": [
+    {
+      "from": "binary:/usr/lib/snapd/snap-confine",
+      "to": "goal:root",
+      "description": "Exploiting vulnerable snapd/flatpak SUID binary yields root",
+      "weight": 10
+    },
+    {
+      "from": "binary:/usr/lib/snapd/snap-confine",
+      "to": "goal:root",
+      "description": "Exploiting vulnerable snapd/flatpak SUID binary yields root",
+      "weight": 10
+    },
+    {
+      "from": "binary:/usr/lib/snapd/snap-confine",
+      "to": "goal:root",
+      "description": "Exploiting vulnerable snapd/flatpak SUID binary yields root",
+      "weight": 10
+    },
+    {
+      "from": "binary:/usr/lib/snapd/snap-confine",
+      "to": "goal:root",
+      "description": "Exploiting vulnerable snapd/flatpak SUID binary yields root",
+      "weight": 10
+    },
+    {
+      "from": "binary:/usr/lib/snapd/snap-confine",
+      "to": "goal:root",
+      "description": "Exploiting vulnerable snapd/flatpak SUID binary yields root",
+      "weight": 10
+    },
+    {
+      "from": "binary:/usr/lib/snapd/snap-confine",
+      "to": "goal:root",
+      "description": "Exploiting vulnerable snapd/flatpak SUID binary yields root",
+      "weight": 10
+    },
+    {
+      "from": "cmd:wildcard:tar:/etc/crontab",
+      "to": "goal:root",
+      "description": "Wildcard injection in tar executes arbitrary commands as root",
+      "weight": 10
+    },
+    {
+      "from": "cmd:wildcard:tar:/etc/crontab",
+      "to": "goal:root",
+      "description": "Wildcard injection in tar executes arbitrary commands as root",
+      "weight": 10
+    },
+    {
+      "from": "cmd:wildcard:tar:/etc/crontab",
+      "to": "goal:root",
+      "description": "Wildcard injection in tar executes arbitrary commands as root",
+      "weight": 10
+    },
+    {
+      "from": "cmd:wildcard:tar:/etc/crontab",
+      "to": "goal:root",
+      "description": "Wildcard injection in tar executes arbitrary commands as root",
+      "weight": 10
+    },
+    {
+      "from": "cmd:wildcard:tar:/etc/crontab",
+      "to": "goal:root",
+      "description": "Wildcard injection in tar executes arbitrary commands as root",
+      "weight": 10
+    },
+    {
+      "from": "cmd:wildcard:tar:/etc/crontab",
+      "to": "goal:root",
+      "description": "Wildcard injection in tar executes arbitrary commands as root",
+      "weight": 10
+    },
+    {
+      "from": "container:PrivilegedContainer",
+      "to": "goal:root",
+      "description": "Container escape yields host root execution",
+      "weight": 10
+    },
+    {
+      "from": "cve:DirtyPipe",
+      "to": "goal:root",
+      "description": "Exploiting DirtyPipe yields immediate root privileges",
+      "weight": 10
+    },
+    {
+      "from": "dbus:org.custom.Admin",
+      "to": "goal:root",
+      "description": "Invoking privileged D-Bus method enables root code execution",
+      "weight": 9
+    },
+    {
+      "from": "dbus:org.custom.Admin",
+      "to": "goal:root",
+      "description": "Invoking privileged D-Bus method enables root code execution",
+      "weight": 9
+    },
+    {
+      "from": "dbus:org.custom.Admin",
+      "to": "goal:root",
+      "description": "Invoking privileged D-Bus method enables root code execution",
+      "weight": 9
+    },
+    {
+      "from": "dbus:org.custom.Admin",
+      "to": "goal:root",
+      "description": "Invoking privileged D-Bus method enables root code execution",
+      "weight": 9
+    },
+    {
+      "from": "dbus:org.custom.Admin",
+      "to": "goal:root",
+      "description": "Invoking privileged D-Bus method enables root code execution",
+      "weight": 9
+    },
+    {
+      "from": "dbus:org.custom.Admin",
+      "to": "goal:root",
+      "description": "Invoking privileged D-Bus method enables root code execution",
+      "weight": 9
+    },
+    {
+      "from": "exploit:/usr/local/bin/suid_Wrapper",
+      "to": "goal:root",
+      "description": "Execution of hijacked binary path yields root",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/apt/apt.conf.d",
+      "to": "goal:root",
+      "description": "Package manager apt-hook executes arbitrary root commands on package events",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/apt/apt.conf.d",
+      "to": "goal:root",
+      "description": "Package manager apt-hook executes arbitrary root commands on package events",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/apt/apt.conf.d",
+      "to": "goal:root",
+      "description": "Package manager apt-hook executes arbitrary root commands on package events",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/apt/apt.conf.d",
+      "to": "goal:root",
+      "description": "Package manager apt-hook executes arbitrary root commands on package events",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/apt/apt.conf.d",
+      "to": "goal:root",
+      "description": "Package manager apt-hook executes arbitrary root commands on package events",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/apt/apt.conf.d",
+      "to": "goal:root",
+      "description": "Package manager apt-hook executes arbitrary root commands on package events",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/cron.d",
+      "to": "goal:root",
+      "description": "Cron/task directory writability permits arbitrary root payload creation",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/cron.d",
+      "to": "goal:root",
+      "description": "Cron/task directory writability permits arbitrary root payload creation",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/cron.d",
+      "to": "goal:root",
+      "description": "Cron/task directory writability permits arbitrary root payload creation",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/cron.d",
+      "to": "goal:root",
+      "description": "Cron/task directory writability permits arbitrary root payload creation",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/cron.d",
+      "to": "goal:root",
+      "description": "Cron/task directory writability permits arbitrary root payload creation",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/cron.d",
+      "to": "goal:root",
+      "description": "Cron/task directory writability permits arbitrary root payload creation",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/default/app",
+      "to": "goal:root",
+      "description": "Service app.service executes LD_PRELOAD payload as root on restart",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/default/app",
+      "to": "goal:root",
+      "description": "Service app.service executes LD_PRELOAD payload as root on restart",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/default/app",
+      "to": "goal:root",
+      "description": "Service app.service executes LD_PRELOAD payload as root on restart",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/default/app",
+      "to": "goal:root",
+      "description": "Service app.service executes LD_PRELOAD payload as root on restart",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/default/app",
+      "to": "goal:root",
+      "description": "Service app.service executes LD_PRELOAD payload as root on restart",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/default/app",
+      "to": "goal:root",
+      "description": "Service app.service executes LD_PRELOAD payload as root on restart",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/ld.so.conf.d/custom.conf",
+      "to": "goal:root",
+      "description": "Shared library injection into dynamic linker yields root execution",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/ld.so.conf.d/custom.conf",
+      "to": "goal:root",
+      "description": "Shared library injection into dynamic linker yields root execution",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/ld.so.conf.d/custom.conf",
+      "to": "goal:root",
+      "description": "Shared library injection into dynamic linker yields root execution",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/ld.so.conf.d/custom.conf",
+      "to": "goal:root",
+      "description": "Shared library injection into dynamic linker yields root execution",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/ld.so.conf.d/custom.conf",
+      "to": "goal:root",
+      "description": "Shared library injection into dynamic linker yields root execution",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/ld.so.conf.d/custom.conf",
+      "to": "goal:root",
+      "description": "Shared library injection into dynamic linker yields root execution",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/modprobe.d/custom.conf",
+      "to": "goal:root",
+      "description": "Kernel module loading executes arbitrary root commands",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/modprobe.d/custom.conf",
+      "to": "goal:root",
+      "description": "Kernel module loading executes arbitrary root commands",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/modprobe.d/custom.conf",
+      "to": "goal:root",
+      "description": "Kernel module loading executes arbitrary root commands",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/modprobe.d/custom.conf",
+      "to": "goal:root",
+      "description": "Kernel module loading executes arbitrary root commands",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/modprobe.d/custom.conf",
+      "to": "goal:root",
+      "description": "Kernel module loading executes arbitrary root commands",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/modprobe.d/custom.conf",
+      "to": "goal:root",
+      "description": "Kernel module loading executes arbitrary root commands",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/pam.d/common-auth",
+      "to": "goal:root",
+      "description": "PAM pam_exec permits authentication bypass / root code execution",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/pam.d/common-auth",
+      "to": "goal:root",
+      "description": "PAM pam_exec permits authentication bypass / root code execution",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/pam.d/common-auth",
+      "to": "goal:root",
+      "description": "PAM pam_exec permits authentication bypass / root code execution",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/pam.d/common-auth",
+      "to": "goal:root",
+      "description": "PAM pam_exec permits authentication bypass / root code execution",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/pam.d/common-auth",
+      "to": "goal:root",
+      "description": "PAM pam_exec permits authentication bypass / root code execution",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/pam.d/common-auth",
+      "to": "goal:root",
+      "description": "PAM pam_exec permits authentication bypass / root code execution",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/polkit-1/rules.d/10-admin.rules",
+      "to": "goal:root",
+      "description": "Rule grants passwordless authorization for *",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/shadow",
+      "to": "goal:root",
+      "description": "Writable shadow allows changing root password",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/sudoers.d/90-cloud-init-users",
+      "to": "goal:root",
+      "description": "Writable sudoers drop-in grants arbitrary NOPASSWD root privileges",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/sudoers.d/90-cloud-init-users",
+      "to": "goal:root",
+      "description": "Writable sudoers drop-in grants arbitrary NOPASSWD root privileges",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/sudoers.d/90-cloud-init-users",
+      "to": "goal:root",
+      "description": "Writable sudoers drop-in grants arbitrary NOPASSWD root privileges",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/sudoers.d/90-cloud-init-users",
+      "to": "goal:root",
+      "description": "Writable sudoers drop-in grants arbitrary NOPASSWD root privileges",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/sudoers.d/90-cloud-init-users",
+      "to": "goal:root",
+      "description": "Writable sudoers drop-in grants arbitrary NOPASSWD root privileges",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/sudoers.d/90-cloud-init-users",
+      "to": "goal:root",
+      "description": "Writable sudoers drop-in grants arbitrary NOPASSWD root privileges",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/systemd/system/ssh.service.d/override.conf",
+      "to": "goal:root",
+      "description": "Systemd override for service ssh.service grants root code execution",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/systemd/system/ssh.service.d/override.conf",
+      "to": "goal:root",
+      "description": "Systemd override for service ssh.service grants root code execution",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/systemd/system/ssh.service.d/override.conf",
+      "to": "goal:root",
+      "description": "Systemd override for service ssh.service grants root code execution",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/systemd/system/ssh.service.d/override.conf",
+      "to": "goal:root",
+      "description": "Systemd override for service ssh.service grants root code execution",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/systemd/system/ssh.service.d/override.conf",
+      "to": "goal:root",
+      "description": "Systemd override for service ssh.service grants root code execution",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/systemd/system/ssh.service.d/override.conf",
+      "to": "goal:root",
+      "description": "Systemd override for service ssh.service grants root code execution",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/xinetd.d/backdoor",
+      "to": "goal:root",
+      "description": "Writable xinetd service configuration executes arbitrary command as root",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/xinetd.d/backdoor",
+      "to": "goal:root",
+      "description": "Writable xinetd service configuration executes arbitrary command as root",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/xinetd.d/backdoor",
+      "to": "goal:root",
+      "description": "Writable xinetd service configuration executes arbitrary command as root",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/xinetd.d/backdoor",
+      "to": "goal:root",
+      "description": "Writable xinetd service configuration executes arbitrary command as root",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/xinetd.d/backdoor",
+      "to": "goal:root",
+      "description": "Writable xinetd service configuration executes arbitrary command as root",
+      "weight": 10
+    },
+    {
+      "from": "file:/etc/xinetd.d/backdoor",
+      "to": "goal:root",
+      "description": "Writable xinetd service configuration executes arbitrary command as root",
+      "weight": 10
+    },
+    {
+      "from": "file:/opt/deploy/.git/hooks/post-merge",
+      "to": "goal:root",
+      "description": "Git hook executes as privileged repository owner during git operations",
+      "weight": 9
+    },
+    {
+      "from": "file:/opt/deploy/.git/hooks/post-merge",
+      "to": "goal:root",
+      "description": "Git hook executes as privileged repository owner during git operations",
+      "weight": 9
+    },
+    {
+      "from": "file:/opt/deploy/.git/hooks/post-merge",
+      "to": "goal:root",
+      "description": "Git hook executes as privileged repository owner during git operations",
+      "weight": 9
+    },
+    {
+      "from": "file:/opt/deploy/.git/hooks/post-merge",
+      "to": "goal:root",
+      "description": "Git hook executes as privileged repository owner during git operations",
+      "weight": 9
+    },
+    {
+      "from": "file:/opt/deploy/.git/hooks/post-merge",
+      "to": "goal:root",
+      "description": "Git hook executes as privileged repository owner during git operations",
+      "weight": 9
+    },
+    {
+      "from": "file:/opt/deploy/.git/hooks/post-merge",
+      "to": "goal:root",
+      "description": "Git hook executes as privileged repository owner during git operations",
+      "weight": 9
+    },
+    {
+      "from": "file:/opt/venv/bin/activate",
+      "to": "goal:root",
+      "description": "Execution of poisoned package or wrapper by root grants root",
+      "weight": 10
+    },
+    {
+      "from": "file:/opt/venv/bin/activate",
+      "to": "goal:root",
+      "description": "Execution of poisoned package or wrapper by root grants root",
+      "weight": 10
+    },
+    {
+      "from": "file:/opt/venv/bin/activate",
+      "to": "goal:root",
+      "description": "Execution of poisoned package or wrapper by root grants root",
+      "weight": 10
+    },
+    {
+      "from": "file:/opt/venv/bin/activate",
+      "to": "goal:root",
+      "description": "Execution of poisoned package or wrapper by root grants root",
+      "weight": 10
+    },
+    {
+      "from": "file:/opt/venv/bin/activate",
+      "to": "goal:root",
+      "description": "Execution of poisoned package or wrapper by root grants root",
+      "weight": 10
+    },
+    {
+      "from": "file:/opt/venv/bin/activate",
+      "to": "goal:root",
+      "description": "Execution of poisoned package or wrapper by root grants root",
+      "weight": 10
+    },
+    {
+      "from": "file:/root/.bashrc",
+      "to": "goal:root",
+      "description": "Shell initialization file poisoning executes commands on root session login",
+      "weight": 8
+    },
+    {
+      "from": "file:/root/.bashrc",
+      "to": "goal:root",
+      "description": "Shell initialization file poisoning executes commands on root session login",
+      "weight": 8
+    },
+    {
+      "from": "file:/root/.bashrc",
+      "to": "goal:root",
+      "description": "Shell initialization file poisoning executes commands on root session login",
+      "weight": 8
+    },
+    {
+      "from": "file:/root/.bashrc",
+      "to": "goal:root",
+      "description": "Shell initialization file poisoning executes commands on root session login",
+      "weight": 8
+    },
+    {
+      "from": "file:/root/.bashrc",
+      "to": "goal:root",
+      "description": "Shell initialization file poisoning executes commands on root session login",
+      "weight": 8
+    },
+    {
+      "from": "file:/root/.bashrc",
+      "to": "goal:root",
+      "description": "Shell initialization file poisoning executes commands on root session login",
+      "weight": 10
+    },
+    {
+      "from": "file:/root/.ssh/authorized_keys",
+      "to": "goal:root",
+      "description": "SSH access as root",
+      "weight": 10
+    },
+    {
+      "from": "file:/srv/nfs",
+      "to": "goal:root",
+      "description": "NFS export has no_root_squash (upload SUID binary)",
+      "weight": 10
+    },
+    {
+      "from": "file:/srv/nfs",
+      "to": "goal:root",
+      "description": "NFS export has no_root_squash (upload SUID binary)",
+      "weight": 10
+    },
+    {
+      "from": "file:/srv/nfs",
+      "to": "goal:root",
+      "description": "NFS export has no_root_squash (upload SUID binary)",
+      "weight": 10
+    },
+    {
+      "from": "file:/srv/nfs",
+      "to": "goal:root",
+      "description": "NFS export has no_root_squash (upload SUID binary)",
+      "weight": 10
+    },
+    {
+      "from": "file:/srv/nfs",
+      "to": "goal:root",
+      "description": "NFS export has no_root_squash (upload SUID binary)",
+      "weight": 10
+    },
+    {
+      "from": "file:/srv/nfs",
+      "to": "goal:root",
+      "description": "NFS export has no_root_squash (upload SUID binary)",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/bin/python3.10",
+      "to": "goal:root",
+      "description": "Binary has cap_setuid+ep",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/lib/python3/dist-packages",
+      "to": "goal:root",
+      "description": "Python module hijacking yields arbitrary root code execution",
+      "weight": 8
+    },
+    {
+      "from": "file:/usr/lib/python3/dist-packages",
+      "to": "goal:root",
+      "description": "Python module hijacking yields arbitrary root code execution",
+      "weight": 8
+    },
+    {
+      "from": "file:/usr/lib/python3/dist-packages",
+      "to": "goal:root",
+      "description": "Python module hijacking yields arbitrary root code execution",
+      "weight": 8
+    },
+    {
+      "from": "file:/usr/lib/python3/dist-packages",
+      "to": "goal:root",
+      "description": "Python module hijacking yields arbitrary root code execution",
+      "weight": 8
+    },
+    {
+      "from": "file:/usr/lib/python3/dist-packages",
+      "to": "goal:root",
+      "description": "Python module hijacking yields arbitrary root code execution",
+      "weight": 8
+    },
+    {
+      "from": "file:/usr/lib/python3/dist-packages",
+      "to": "goal:root",
+      "description": "Python module hijacking yields arbitrary root code execution",
+      "weight": 8
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/backup.sh",
+      "to": "goal:root",
+      "description": "Executed by root CronJob: /usr/local/bin/backup.sh",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/custom_suid",
+      "to": "goal:root",
+      "description": "Shared library hijacking on SUID binary yields root",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/custom_suid",
+      "to": "goal:root",
+      "description": "Shared library hijacking on SUID binary yields root",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/custom_suid",
+      "to": "goal:root",
+      "description": "Shared library hijacking on SUID binary yields root",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/custom_suid",
+      "to": "goal:root",
+      "description": "Shared library hijacking on SUID binary yields root",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/custom_suid",
+      "to": "goal:root",
+      "description": "Shared library hijacking on SUID binary yields root",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/custom_suid",
+      "to": "goal:root",
+      "description": "Shared library hijacking on SUID binary yields root",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/usb-hook.sh",
+      "to": "goal:root",
+      "description": "Udev event rule execution grants root code execution on device events",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/usb-hook.sh",
+      "to": "goal:root",
+      "description": "Udev event rule execution grants root code execution on device events",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/usb-hook.sh",
+      "to": "goal:root",
+      "description": "Udev event rule execution grants root code execution on device events",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/usb-hook.sh",
+      "to": "goal:root",
+      "description": "Udev event rule execution grants root code execution on device events",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/usb-hook.sh",
+      "to": "goal:root",
+      "description": "Udev event rule execution grants root code execution on device events",
+      "weight": 10
+    },
+    {
+      "from": "file:/usr/local/bin/usb-hook.sh",
+      "to": "goal:root",
+      "description": "Udev event rule execution grants root code execution on device events",
+      "weight": 10
+    },
+    {
+      "from": "file:/var/run/secrets/kubernetes.io/serviceaccount/token",
+      "to": "goal:root",
+      "description": "Kubernetes credential allows cluster/infrastructure privilege takeover",
+      "weight": 9
+    },
+    {
+      "from": "file:/var/run/secrets/kubernetes.io/serviceaccount/token",
+      "to": "goal:root",
+      "description": "Kubernetes credential allows cluster/infrastructure privilege takeover",
+      "weight": 9
+    },
+    {
+      "from": "file:/var/run/secrets/kubernetes.io/serviceaccount/token",
+      "to": "goal:root",
+      "description": "Kubernetes credential allows cluster/infrastructure privilege takeover",
+      "weight": 9
+    },
+    {
+      "from": "file:/var/run/secrets/kubernetes.io/serviceaccount/token",
+      "to": "goal:root",
+      "description": "Kubernetes credential allows cluster/infrastructure privilege takeover",
+      "weight": 9
+    },
+    {
+      "from": "file:/var/run/secrets/kubernetes.io/serviceaccount/token",
+      "to": "goal:root",
+      "description": "Kubernetes credential allows cluster/infrastructure privilege takeover",
+      "weight": 9
+    },
+    {
+      "from": "file:/var/run/secrets/kubernetes.io/serviceaccount/token",
+      "to": "goal:root",
+      "description": "Kubernetes credential allows cluster/infrastructure privilege takeover",
+      "weight": 9
+    },
+    {
+      "from": "file:/var/spool/cron/atjobs/a0000101",
+      "to": "goal:root",
+      "description": "at daemon job tampering grants scheduled root execution",
+      "weight": 10
+    },
+    {
+      "from": "file:/var/spool/cron/atjobs/a0000101",
+      "to": "goal:root",
+      "description": "at daemon job tampering grants scheduled root execution",
+      "weight": 10
+    },
+    {
+      "from": "file:/var/spool/cron/atjobs/a0000101",
+      "to": "goal:root",
+      "description": "at daemon job tampering grants scheduled root execution",
+      "weight": 10
+    },
+    {
+      "from": "file:/var/spool/cron/atjobs/a0000101",
+      "to": "goal:root",
+      "description": "at daemon job tampering grants scheduled root execution",
+      "weight": 10
+    },
+    {
+      "from": "file:/var/spool/cron/atjobs/a0000101",
+      "to": "goal:root",
+      "description": "at daemon job tampering grants scheduled root execution",
+      "weight": 10
+    },
+    {
+      "from": "file:/var/spool/cron/atjobs/a0000101",
+      "to": "goal:root",
+      "description": "at daemon job tampering grants scheduled root execution",
+      "weight": 10
+    },
+    {
+      "from": "group:docker",
+      "to": "goal:root",
+      "description": "Docker group provides trivial root access",
+      "weight": 10
+    },
+    {
+      "from": "logrotate:/etc/logrotate.d/app",
+      "to": "goal:root",
+      "description": "Logrotate daily/hourly execution triggers arbitrary command execution as root",
+      "weight": 9
+    },
+    {
+      "from": "logrotate:/etc/logrotate.d/app",
+      "to": "goal:root",
+      "description": "Logrotate daily/hourly execution triggers arbitrary command execution as root",
+      "weight": 9
+    },
+    {
+      "from": "logrotate:/etc/logrotate.d/app",
+      "to": "goal:root",
+      "description": "Logrotate daily/hourly execution triggers arbitrary command execution as root",
+      "weight": 9
+    },
+    {
+      "from": "logrotate:/etc/logrotate.d/app",
+      "to": "goal:root",
+      "description": "Logrotate daily/hourly execution triggers arbitrary command execution as root",
+      "weight": 9
+    },
+    {
+      "from": "logrotate:/etc/logrotate.d/app",
+      "to": "goal:root",
+      "description": "Logrotate daily/hourly execution triggers arbitrary command execution as root",
+      "weight": 9
+    },
+    {
+      "from": "logrotate:/etc/logrotate.d/app",
+      "to": "goal:root",
+      "description": "Logrotate daily/hourly execution triggers arbitrary command execution as root",
+      "weight": 9
+    },
+    {
+      "from": "mount:/dev/shm",
+      "to": "goal:root",
+      "description": "Executable mount /dev/shm permits binary payload execution",
+      "weight": 7
+    },
+    {
+      "from": "mount:/dev/shm",
+      "to": "goal:root",
+      "description": "Executable mount /dev/shm permits binary payload execution",
+      "weight": 7
+    },
+    {
+      "from": "mount:/dev/shm",
+      "to": "goal:root",
+      "description": "Executable mount /dev/shm permits binary payload execution",
+      "weight": 7
+    },
+    {
+      "from": "mount:/dev/shm",
+      "to": "goal:root",
+      "description": "Executable mount /dev/shm permits binary payload execution",
+      "weight": 7
+    },
+    {
+      "from": "mount:/dev/shm",
+      "to": "goal:root",
+      "description": "Executable mount /dev/shm permits binary payload execution",
+      "weight": 7
+    },
+    {
+      "from": "mount:/dev/shm",
+      "to": "goal:root",
+      "description": "Executable mount /dev/shm permits binary payload execution",
+      "weight": 7
+    },
+    {
+      "from": "mount:/dev/shm",
+      "to": "goal:root",
+      "description": "Mount /dev/shm without noexec,nosuid allows SUID binary delivery and execution",
+      "weight": 9
+    },
+    {
+      "from": "mount:/dev/shm",
+      "to": "goal:root",
+      "description": "Mount /dev/shm without noexec,nosuid allows SUID binary delivery and execution",
+      "weight": 9
+    },
+    {
+      "from": "mount:/dev/shm",
+      "to": "goal:root",
+      "description": "Mount /dev/shm without noexec,nosuid allows SUID binary delivery and execution",
+      "weight": 9
+    },
+    {
+      "from": "mount:/dev/shm",
+      "to": "goal:root",
+      "description": "Mount /dev/shm without noexec,nosuid allows SUID binary delivery and execution",
+      "weight": 9
+    },
+    {
+      "from": "mount:/dev/shm",
+      "to": "goal:root",
+      "description": "Mount /dev/shm without noexec,nosuid allows SUID binary delivery and execution",
+      "weight": 9
+    },
+    {
+      "from": "mount:/dev/shm",
+      "to": "goal:root",
+      "description": "Mount /dev/shm without noexec,nosuid allows SUID binary delivery and execution",
+      "weight": 9
+    },
+    {
+      "from": "mount:/mnt/shared",
+      "to": "goal:root",
+      "description": "User mount without nosuid permits mounting crafted SUID root binary",
+      "weight": 9
+    },
+    {
+      "from": "mount:/mnt/shared",
+      "to": "goal:root",
+      "description": "User mount without nosuid permits mounting crafted SUID root binary",
+      "weight": 9
+    },
+    {
+      "from": "mount:/mnt/shared",
+      "to": "goal:root",
+      "description": "User mount without nosuid permits mounting crafted SUID root binary",
+      "weight": 9
+    },
+    {
+      "from": "mount:/mnt/shared",
+      "to": "goal:root",
+      "description": "User mount without nosuid permits mounting crafted SUID root binary",
+      "weight": 9
+    },
+    {
+      "from": "mount:/mnt/shared",
+      "to": "goal:root",
+      "description": "User mount without nosuid permits mounting crafted SUID root binary",
+      "weight": 9
+    },
+    {
+      "from": "mount:/mnt/shared",
+      "to": "goal:root",
+      "description": "User mount without nosuid permits mounting crafted SUID root binary",
+      "weight": 9
+    },
+    {
+      "from": "path:/usr/local/games",
+      "to": "suid:/usr/bin/find",
+      "description": "Writable PATH can hijack SUID script",
+      "weight": 9
+    },
+    {
+      "from": "procenv:1042:AWS_SECRET_ACCESS_KEY",
+      "to": "goal:root",
+      "description": "Plaintext secret AWS_SECRET_ACCESS_KEY in /proc/1042/environ allows authentication / escalation",
+      "weight": 9
+    },
+    {
+      "from": "procenv:1042:AWS_SECRET_ACCESS_KEY",
+      "to": "goal:root",
+      "description": "Plaintext secret AWS_SECRET_ACCESS_KEY in /proc/1042/environ allows authentication / escalation",
+      "weight": 9
+    },
+    {
+      "from": "procenv:1042:AWS_SECRET_ACCESS_KEY",
+      "to": "goal:root",
+      "description": "Plaintext secret AWS_SECRET_ACCESS_KEY in /proc/1042/environ allows authentication / escalation",
+      "weight": 9
+    },
+    {
+      "from": "procenv:1042:AWS_SECRET_ACCESS_KEY",
+      "to": "goal:root",
+      "description": "Plaintext secret AWS_SECRET_ACCESS_KEY in /proc/1042/environ allows authentication / escalation",
+      "weight": 9
+    },
+    {
+      "from": "procenv:1042:AWS_SECRET_ACCESS_KEY",
+      "to": "goal:root",
+      "description": "Plaintext secret AWS_SECRET_ACCESS_KEY in /proc/1042/environ allows authentication / escalation",
+      "weight": 9
+    },
+    {
+      "from": "procenv:1042:AWS_SECRET_ACCESS_KEY",
+      "to": "goal:root",
+      "description": "Plaintext secret AWS_SECRET_ACCESS_KEY in /proc/1042/environ allows authentication / escalation",
+      "weight": 9
+    },
+    {
+      "from": "ptrace:scope0",
+      "to": "goal:root",
+      "description": "Process injection into running root service",
+      "weight": 9
+    },
+    {
+      "from": "secret:history:12",
+      "to": "goal:root",
+      "description": "Leaked root/sudo credential in shell history",
+      "weight": 9
+    },
+    {
+      "from": "session:/tmp/tmux-0/default",
+      "to": "goal:root",
+      "description": "root session hijack",
+      "weight": 10
+    },
+    {
+      "from": "sgid:/usr/bin/wall",
+      "to": "goal:shadow",
+      "description": "SGID shadow binary allows cracking password hashes",
+      "weight": 8
+    },
+    {
+      "from": "sock:docker.sock",
+      "to": "goal:root",
+      "description": "Container socket provides trivial root access",
+      "weight": 10
+    },
+    {
+      "from": "sock:docker.sock",
+      "to": "goal:root",
+      "description": "Container socket provides trivial root access",
+      "weight": 10
+    },
+    {
+      "from": "sock:docker.sock",
+      "to": "goal:root",
+      "description": "Container socket provides trivial root access",
+      "weight": 10
+    },
+    {
+      "from": "sock:docker.sock",
+      "to": "goal:root",
+      "description": "Container socket provides trivial root access",
+      "weight": 10
+    },
+    {
+      "from": "sock:docker.sock",
+      "to": "goal:root",
+      "description": "Container socket provides trivial root access",
+      "weight": 10
+    },
+    {
+      "from": "sock:docker.sock",
+      "to": "goal:root",
+      "description": "Container socket provides trivial root access",
+      "weight": 10
+    },
+    {
+      "from": "subuid:subuid",
+      "to": "goal:root",
+      "description": "User namespace creation enables unprivileged container root mapping",
+      "weight": 7
+    },
+    {
+      "from": "subuid:subuid",
+      "to": "goal:root",
+      "description": "User namespace creation enables unprivileged container root mapping",
+      "weight": 7
+    },
+    {
+      "from": "subuid:subuid",
+      "to": "goal:root",
+      "description": "User namespace creation enables unprivileged container root mapping",
+      "weight": 7
+    },
+    {
+      "from": "subuid:subuid",
+      "to": "goal:root",
+      "description": "User namespace creation enables unprivileged container root mapping",
+      "weight": 7
+    },
+    {
+      "from": "subuid:subuid",
+      "to": "goal:root",
+      "description": "User namespace creation enables unprivileged container root mapping",
+      "weight": 7
+    },
+    {
+      "from": "subuid:subuid",
+      "to": "goal:root",
+      "description": "User namespace creation enables unprivileged container root mapping",
+      "weight": 7
+    },
+    {
+      "from": "suid:/usr/bin/find",
+      "to": "goal:root",
+      "description": "SUID binary provides root",
+      "weight": 10
+    },
+    {
+      "from": "timer:/etc/systemd/system/cleanup.timer",
+      "to": "goal:root",
+      "description": "Systemd timer executes modified service unit as root",
+      "weight": 10
+    },
+    {
+      "from": "tmpfile:/etc/tmpfiles.d/app.conf",
+      "to": "goal:root",
+      "description": "systemd-tmpfiles executes as root creating or modifying system files",
+      "weight": 9
+    },
+    {
+      "from": "tmpfile:/etc/tmpfiles.d/app.conf",
+      "to": "goal:root",
+      "description": "systemd-tmpfiles executes as root creating or modifying system files",
+      "weight": 9
+    },
+    {
+      "from": "tmpfile:/etc/tmpfiles.d/app.conf",
+      "to": "goal:root",
+      "description": "systemd-tmpfiles executes as root creating or modifying system files",
+      "weight": 9
+    },
+    {
+      "from": "tmpfile:/etc/tmpfiles.d/app.conf",
+      "to": "goal:root",
+      "description": "systemd-tmpfiles executes as root creating or modifying system files",
+      "weight": 9
+    },
+    {
+      "from": "tmpfile:/etc/tmpfiles.d/app.conf",
+      "to": "goal:root",
+      "description": "systemd-tmpfiles executes as root creating or modifying system files",
+      "weight": 9
+    },
+    {
+      "from": "tmpfile:/etc/tmpfiles.d/app.conf",
+      "to": "goal:root",
+      "description": "systemd-tmpfiles executes as root creating or modifying system files",
+      "weight": 9
+    },
+    {
+      "from": "token:/run/sudo/ts/tester",
+      "to": "goal:root",
+      "description": "Active sudo session ticket allows passwordless root command execution",
+      "weight": 10
+    },
+    {
+      "from": "token:/run/sudo/ts/tester",
+      "to": "goal:root",
+      "description": "Active sudo session ticket allows passwordless root command execution",
+      "weight": 10
+    },
+    {
+      "from": "token:/run/sudo/ts/tester",
+      "to": "goal:root",
+      "description": "Active sudo session ticket allows passwordless root command execution",
+      "weight": 10
+    },
+    {
+      "from": "token:/run/sudo/ts/tester",
+      "to": "goal:root",
+      "description": "Active sudo session ticket allows passwordless root command execution",
+      "weight": 10
+    },
+    {
+      "from": "token:/run/sudo/ts/tester",
+      "to": "goal:root",
+      "description": "Active sudo session ticket allows passwordless root command execution",
+      "weight": 10
+    },
+    {
+      "from": "token:/run/sudo/ts/tester",
+      "to": "goal:root",
+      "description": "Active sudo session ticket allows passwordless root command execution",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "binary:/usr/lib/snapd/snap-confine",
+      "description": "Vulnerable SUID helper snap-confine (CVE-2021-44731)",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "binary:/usr/lib/snapd/snap-confine",
+      "description": "Vulnerable SUID helper snap-confine (CVE-2021-44731)",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "binary:/usr/lib/snapd/snap-confine",
+      "description": "Vulnerable SUID helper snap-confine (CVE-2021-44731)",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "binary:/usr/lib/snapd/snap-confine",
+      "description": "Vulnerable SUID helper snap-confine (CVE-2021-44731)",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "binary:/usr/lib/snapd/snap-confine",
+      "description": "Vulnerable SUID helper snap-confine (CVE-2021-44731)",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "binary:/usr/lib/snapd/snap-confine",
+      "description": "Vulnerable SUID helper snap-confine (CVE-2021-44731)",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "cmd:wildcard:tar:/etc/crontab",
+      "description": "Can plant wildcard files in writable dir /var/backups for tar",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "cmd:wildcard:tar:/etc/crontab",
+      "description": "Can plant wildcard files in writable dir /var/backups for tar",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "cmd:wildcard:tar:/etc/crontab",
+      "description": "Can plant wildcard files in writable dir /var/backups for tar",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "cmd:wildcard:tar:/etc/crontab",
+      "description": "Can plant wildcard files in writable dir /var/backups for tar",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "cmd:wildcard:tar:/etc/crontab",
+      "description": "Can plant wildcard files in writable dir /var/backups for tar",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "cmd:wildcard:tar:/etc/crontab",
+      "description": "Can plant wildcard files in writable dir /var/backups for tar",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "container:PrivilegedContainer",
+      "description": "Container breakout vector: Container running with CAP_SYS_ADMIN and host /dev",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "cve:DirtyPipe",
+      "description": "High-reliability exploit: DirtyPipe (Arbitrary pipe page overwrite)",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "dbus:org.custom.Admin",
+      "description": "Unauthenticated D-Bus service: org.custom.Admin",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "dbus:org.custom.Admin",
+      "description": "Unauthenticated D-Bus service: org.custom.Admin",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "dbus:org.custom.Admin",
+      "description": "Unauthenticated D-Bus service: org.custom.Admin",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "dbus:org.custom.Admin",
+      "description": "Unauthenticated D-Bus service: org.custom.Admin",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "dbus:org.custom.Admin",
+      "description": "Unauthenticated D-Bus service: org.custom.Admin",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "dbus:org.custom.Admin",
+      "description": "Unauthenticated D-Bus service: org.custom.Admin",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "exploit:/usr/local/bin/suid_Wrapper",
+      "description": "Relative binary/script hijack: /usr/local/bin/suid_Wrapper",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/apt/apt.conf.d",
+      "description": "Can write to package manager apt-hook configuration/hook (/etc/apt/apt.conf.d)",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/apt/apt.conf.d",
+      "description": "Can write to package manager apt-hook configuration/hook (/etc/apt/apt.conf.d)",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/apt/apt.conf.d",
+      "description": "Can write to package manager apt-hook configuration/hook (/etc/apt/apt.conf.d)",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/apt/apt.conf.d",
+      "description": "Can write to package manager apt-hook configuration/hook (/etc/apt/apt.conf.d)",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/apt/apt.conf.d",
+      "description": "Can write to package manager apt-hook configuration/hook (/etc/apt/apt.conf.d)",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/apt/apt.conf.d",
+      "description": "Can write to package manager apt-hook configuration/hook (/etc/apt/apt.conf.d)",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/cron.d",
+      "description": "Can write to system task directory /etc/cron.d",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/cron.d",
+      "description": "Can write to system task directory /etc/cron.d",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/cron.d",
+      "description": "Can write to system task directory /etc/cron.d",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/cron.d",
+      "description": "Can write to system task directory /etc/cron.d",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/cron.d",
+      "description": "Can write to system task directory /etc/cron.d",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/cron.d",
+      "description": "Can write to system task directory /etc/cron.d",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/default/app",
+      "description": "Can write to Systemd EnvironmentFile /etc/default/app",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/default/app",
+      "description": "Can write to Systemd EnvironmentFile /etc/default/app",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/default/app",
+      "description": "Can write to Systemd EnvironmentFile /etc/default/app",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/default/app",
+      "description": "Can write to Systemd EnvironmentFile /etc/default/app",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/default/app",
+      "description": "Can write to Systemd EnvironmentFile /etc/default/app",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/default/app",
+      "description": "Can write to Systemd EnvironmentFile /etc/default/app",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/ld.so.conf.d/custom.conf",
+      "description": "Can write to dynamic linker / NSS path /etc/ld.so.conf.d/custom.conf",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/ld.so.conf.d/custom.conf",
+      "description": "Can write to dynamic linker / NSS path /etc/ld.so.conf.d/custom.conf",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/ld.so.conf.d/custom.conf",
+      "description": "Can write to dynamic linker / NSS path /etc/ld.so.conf.d/custom.conf",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/ld.so.conf.d/custom.conf",
+      "description": "Can write to dynamic linker / NSS path /etc/ld.so.conf.d/custom.conf",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/ld.so.conf.d/custom.conf",
+      "description": "Can write to dynamic linker / NSS path /etc/ld.so.conf.d/custom.conf",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/ld.so.conf.d/custom.conf",
+      "description": "Can write to dynamic linker / NSS path /etc/ld.so.conf.d/custom.conf",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/modprobe.d/custom.conf",
+      "description": "Can write to modprobe configuration / target /etc/modprobe.d/custom.conf",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/modprobe.d/custom.conf",
+      "description": "Can write to modprobe configuration / target /etc/modprobe.d/custom.conf",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/modprobe.d/custom.conf",
+      "description": "Can write to modprobe configuration / target /etc/modprobe.d/custom.conf",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/modprobe.d/custom.conf",
+      "description": "Can write to modprobe configuration / target /etc/modprobe.d/custom.conf",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/modprobe.d/custom.conf",
+      "description": "Can write to modprobe configuration / target /etc/modprobe.d/custom.conf",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/modprobe.d/custom.conf",
+      "description": "Can write to modprobe configuration / target /etc/modprobe.d/custom.conf",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/pam.d/common-auth",
+      "description": "Can access writable PAM asset /etc/pam.d/common-auth (pam_exec)",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/pam.d/common-auth",
+      "description": "Can access writable PAM asset /etc/pam.d/common-auth (pam_exec)",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/pam.d/common-auth",
+      "description": "Can access writable PAM asset /etc/pam.d/common-auth (pam_exec)",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/pam.d/common-auth",
+      "description": "Can access writable PAM asset /etc/pam.d/common-auth (pam_exec)",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/pam.d/common-auth",
+      "description": "Can access writable PAM asset /etc/pam.d/common-auth (pam_exec)",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/pam.d/common-auth",
+      "description": "Can access writable PAM asset /etc/pam.d/common-auth (pam_exec)",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/polkit-1/rules.d/10-admin.rules",
+      "description": "Subject to custom Polkit rule in /etc/polkit-1/rules.d/10-admin.rules",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/shadow",
+      "description": "Can write to /etc/shadow",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/sudoers.d/90-cloud-init-users",
+      "description": "Can write to sudoers drop-in /etc/sudoers.d/90-cloud-init-users",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/sudoers.d/90-cloud-init-users",
+      "description": "Can write to sudoers drop-in /etc/sudoers.d/90-cloud-init-users",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/sudoers.d/90-cloud-init-users",
+      "description": "Can write to sudoers drop-in /etc/sudoers.d/90-cloud-init-users",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/sudoers.d/90-cloud-init-users",
+      "description": "Can write to sudoers drop-in /etc/sudoers.d/90-cloud-init-users",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/sudoers.d/90-cloud-init-users",
+      "description": "Can write to sudoers drop-in /etc/sudoers.d/90-cloud-init-users",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/sudoers.d/90-cloud-init-users",
+      "description": "Can write to sudoers drop-in /etc/sudoers.d/90-cloud-init-users",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/systemd/system/ssh.service.d/override.conf",
+      "description": "Can access Systemd override /etc/systemd/system/ssh.service.d/override.conf (WritableDropIn)",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/systemd/system/ssh.service.d/override.conf",
+      "description": "Can access Systemd override /etc/systemd/system/ssh.service.d/override.conf (WritableDropIn)",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/systemd/system/ssh.service.d/override.conf",
+      "description": "Can access Systemd override /etc/systemd/system/ssh.service.d/override.conf (WritableDropIn)",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/systemd/system/ssh.service.d/override.conf",
+      "description": "Can access Systemd override /etc/systemd/system/ssh.service.d/override.conf (WritableDropIn)",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/systemd/system/ssh.service.d/override.conf",
+      "description": "Can access Systemd override /etc/systemd/system/ssh.service.d/override.conf (WritableDropIn)",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/systemd/system/ssh.service.d/override.conf",
+      "description": "Can access Systemd override /etc/systemd/system/ssh.service.d/override.conf (WritableDropIn)",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/xinetd.d/backdoor",
+      "description": "Can hijack xinetd service backdoor",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/xinetd.d/backdoor",
+      "description": "Can hijack xinetd service backdoor",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/xinetd.d/backdoor",
+      "description": "Can hijack xinetd service backdoor",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/xinetd.d/backdoor",
+      "description": "Can hijack xinetd service backdoor",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/xinetd.d/backdoor",
+      "description": "Can hijack xinetd service backdoor",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/etc/xinetd.d/backdoor",
+      "description": "Can hijack xinetd service backdoor",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/opt/deploy/.git/hooks/post-merge",
+      "description": "Can inject Git hook in shared repo /opt/deploy/.git",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/opt/deploy/.git/hooks/post-merge",
+      "description": "Can inject Git hook in shared repo /opt/deploy/.git",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/opt/deploy/.git/hooks/post-merge",
+      "description": "Can inject Git hook in shared repo /opt/deploy/.git",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/opt/deploy/.git/hooks/post-merge",
+      "description": "Can inject Git hook in shared repo /opt/deploy/.git",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/opt/deploy/.git/hooks/post-merge",
+      "description": "Can inject Git hook in shared repo /opt/deploy/.git",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/opt/deploy/.git/hooks/post-merge",
+      "description": "Can inject Git hook in shared repo /opt/deploy/.git",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/opt/venv/bin/activate",
+      "description": "Can write to VirtualEnv /opt/venv/bin/activate",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/opt/venv/bin/activate",
+      "description": "Can write to VirtualEnv /opt/venv/bin/activate",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/opt/venv/bin/activate",
+      "description": "Can write to VirtualEnv /opt/venv/bin/activate",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/opt/venv/bin/activate",
+      "description": "Can write to VirtualEnv /opt/venv/bin/activate",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/opt/venv/bin/activate",
+      "description": "Can write to VirtualEnv /opt/venv/bin/activate",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/opt/venv/bin/activate",
+      "description": "Can write to VirtualEnv /opt/venv/bin/activate",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/root/.bashrc",
+      "description": "Can poison shell startup script /root/.bashrc",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/root/.bashrc",
+      "description": "Can poison shell startup script /root/.bashrc",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/root/.bashrc",
+      "description": "Can poison shell startup script /root/.bashrc",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/root/.bashrc",
+      "description": "Can poison shell startup script /root/.bashrc",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/root/.bashrc",
+      "description": "Can poison shell startup script /root/.bashrc",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/root/.bashrc",
+      "description": "Can poison shell startup script /root/.bashrc",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/root/.ssh/authorized_keys",
+      "description": "Can access WritableAuthorizedKeys for root",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/srv/nfs",
+      "description": "Can write to NFS export /srv/nfs",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/srv/nfs",
+      "description": "Can write to NFS export /srv/nfs",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/srv/nfs",
+      "description": "Can write to NFS export /srv/nfs",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/srv/nfs",
+      "description": "Can write to NFS export /srv/nfs",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/srv/nfs",
+      "description": "Can write to NFS export /srv/nfs",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/srv/nfs",
+      "description": "Can write to NFS export /srv/nfs",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/usr/bin/python3.10",
+      "description": "Can execute capability binary /usr/bin/python3.10",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/usr/lib/python3/dist-packages",
+      "description": "Can plant hijacking module in /usr/lib/python3/dist-packages (WritableSysPath)",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/usr/lib/python3/dist-packages",
+      "description": "Can plant hijacking module in /usr/lib/python3/dist-packages (WritableSysPath)",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/usr/lib/python3/dist-packages",
+      "description": "Can plant hijacking module in /usr/lib/python3/dist-packages (WritableSysPath)",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/usr/lib/python3/dist-packages",
+      "description": "Can plant hijacking module in /usr/lib/python3/dist-packages (WritableSysPath)",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/usr/lib/python3/dist-packages",
+      "description": "Can plant hijacking module in /usr/lib/python3/dist-packages (WritableSysPath)",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/usr/lib/python3/dist-packages",
+      "description": "Can plant hijacking module in /usr/lib/python3/dist-packages (WritableSysPath)",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/usr/local/bin/backup.sh",
+      "description": "Can write to",
+      "weight": 5
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/usr/local/bin/backup.sh",
+      "description": "Can write to",
+      "weight": 5
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/usr/local/bin/backup.sh",
+      "description": "Can write to",
+      "weight": 5
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/usr/local/bin/backup.sh",
+      "description": "Can write to",
+      "weight": 5
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/usr/local/bin/backup.sh",
+      "description": "Can write to",
+      "weight": 5
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/usr/local/bin/backup.sh",
+      "description": "Can write to",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/usr/local/bin/custom_suid",
+      "description": "Can hijack SUID binary /usr/local/bin/custom_suid via RPATH /tmp/lib",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/usr/local/bin/custom_suid",
+      "description": "Can hijack SUID binary /usr/local/bin/custom_suid via RPATH /tmp/lib",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/usr/local/bin/custom_suid",
+      "description": "Can hijack SUID binary /usr/local/bin/custom_suid via RPATH /tmp/lib",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/usr/local/bin/custom_suid",
+      "description": "Can hijack SUID binary /usr/local/bin/custom_suid via RPATH /tmp/lib",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/usr/local/bin/custom_suid",
+      "description": "Can hijack SUID binary /usr/local/bin/custom_suid via RPATH /tmp/lib",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/usr/local/bin/custom_suid",
+      "description": "Can hijack SUID binary /usr/local/bin/custom_suid via RPATH /tmp/lib",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/usr/local/bin/usb-hook.sh",
+      "description": "Can write to udev rule / target /usr/local/bin/usb-hook.sh (RUN+=\"/usr/local/bin/usb-hook.sh\")",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/usr/local/bin/usb-hook.sh",
+      "description": "Can write to udev rule / target /usr/local/bin/usb-hook.sh (RUN+=\"/usr/local/bin/usb-hook.sh\")",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/usr/local/bin/usb-hook.sh",
+      "description": "Can write to udev rule / target /usr/local/bin/usb-hook.sh (RUN+=\"/usr/local/bin/usb-hook.sh\")",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/usr/local/bin/usb-hook.sh",
+      "description": "Can write to udev rule / target /usr/local/bin/usb-hook.sh (RUN+=\"/usr/local/bin/usb-hook.sh\")",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/usr/local/bin/usb-hook.sh",
+      "description": "Can write to udev rule / target /usr/local/bin/usb-hook.sh (RUN+=\"/usr/local/bin/usb-hook.sh\")",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/usr/local/bin/usb-hook.sh",
+      "description": "Can write to udev rule / target /usr/local/bin/usb-hook.sh (RUN+=\"/usr/local/bin/usb-hook.sh\")",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/var/run/secrets/kubernetes.io/serviceaccount/token",
+      "description": "Exposed Kubernetes credential token / metadata endpoint",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/var/run/secrets/kubernetes.io/serviceaccount/token",
+      "description": "Exposed Kubernetes credential token / metadata endpoint",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/var/run/secrets/kubernetes.io/serviceaccount/token",
+      "description": "Exposed Kubernetes credential token / metadata endpoint",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/var/run/secrets/kubernetes.io/serviceaccount/token",
+      "description": "Exposed Kubernetes credential token / metadata endpoint",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/var/run/secrets/kubernetes.io/serviceaccount/token",
+      "description": "Exposed Kubernetes credential token / metadata endpoint",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/var/run/secrets/kubernetes.io/serviceaccount/token",
+      "description": "Exposed Kubernetes credential token / metadata endpoint",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/var/spool/cron/atjobs/a0000101",
+      "description": "Can modify at job / spool path /var/spool/cron/atjobs/a0000101",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/var/spool/cron/atjobs/a0000101",
+      "description": "Can modify at job / spool path /var/spool/cron/atjobs/a0000101",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/var/spool/cron/atjobs/a0000101",
+      "description": "Can modify at job / spool path /var/spool/cron/atjobs/a0000101",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/var/spool/cron/atjobs/a0000101",
+      "description": "Can modify at job / spool path /var/spool/cron/atjobs/a0000101",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/var/spool/cron/atjobs/a0000101",
+      "description": "Can modify at job / spool path /var/spool/cron/atjobs/a0000101",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "file:/var/spool/cron/atjobs/a0000101",
+      "description": "Can modify at job / spool path /var/spool/cron/atjobs/a0000101",
+      "weight": 10
+    },
+    {
+      "from": "user:tester",
+      "to": "goal:root",
+      "description": "NOPASSWD sudo ALL as root",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "goal:root",
+      "description": "NOPASSWD sudo ALL as root",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "goal:root",
+      "description": "NOPASSWD sudo ALL as root",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "goal:root",
+      "description": "NOPASSWD sudo ALL as root",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "goal:root",
+      "description": "NOPASSWD sudo ALL as root",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "goal:root",
+      "description": "NOPASSWD sudo ALL as root",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "group:docker",
+      "description": "Member of group",
+      "weight": 3
+    },
+    {
+      "from": "user:tester",
+      "to": "logrotate:/etc/logrotate.d/app",
+      "description": "Writable logrotate entry: /etc/logrotate.d/app",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "logrotate:/etc/logrotate.d/app",
+      "description": "Writable logrotate entry: /etc/logrotate.d/app",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "logrotate:/etc/logrotate.d/app",
+      "description": "Writable logrotate entry: /etc/logrotate.d/app",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "logrotate:/etc/logrotate.d/app",
+      "description": "Writable logrotate entry: /etc/logrotate.d/app",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "logrotate:/etc/logrotate.d/app",
+      "description": "Writable logrotate entry: /etc/logrotate.d/app",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "logrotate:/etc/logrotate.d/app",
+      "description": "Writable logrotate entry: /etc/logrotate.d/app",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "mount:/dev/shm",
+      "description": "Can write to executable temp mount /dev/shm (missing noexec,nosuid)",
+      "weight": 6
+    },
+    {
+      "from": "user:tester",
+      "to": "mount:/dev/shm",
+      "description": "Can write to executable temp mount /dev/shm (missing noexec,nosuid)",
+      "weight": 6
+    },
+    {
+      "from": "user:tester",
+      "to": "mount:/dev/shm",
+      "description": "Can write to executable temp mount /dev/shm (missing noexec,nosuid)",
+      "weight": 6
+    },
+    {
+      "from": "user:tester",
+      "to": "mount:/dev/shm",
+      "description": "Can write to executable temp mount /dev/shm (missing noexec,nosuid)",
+      "weight": 6
+    },
+    {
+      "from": "user:tester",
+      "to": "mount:/dev/shm",
+      "description": "Can write to executable temp mount /dev/shm (missing noexec,nosuid)",
+      "weight": 6
+    },
+    {
+      "from": "user:tester",
+      "to": "mount:/dev/shm",
+      "description": "Can write to executable temp mount /dev/shm (missing noexec,nosuid)",
+      "weight": 6
+    },
+    {
+      "from": "user:tester",
+      "to": "mount:/dev/shm",
+      "description": "Insecure mount /dev/shm missing noexec,nosuid",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "mount:/dev/shm",
+      "description": "Insecure mount /dev/shm missing noexec,nosuid",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "mount:/dev/shm",
+      "description": "Insecure mount /dev/shm missing noexec,nosuid",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "mount:/dev/shm",
+      "description": "Insecure mount /dev/shm missing noexec,nosuid",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "mount:/dev/shm",
+      "description": "Insecure mount /dev/shm missing noexec,nosuid",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "mount:/dev/shm",
+      "description": "Insecure mount /dev/shm missing noexec,nosuid",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "mount:/mnt/shared",
+      "description": "Insecure fstab mount /mnt/shared",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "mount:/mnt/shared",
+      "description": "Insecure fstab mount /mnt/shared",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "mount:/mnt/shared",
+      "description": "Insecure fstab mount /mnt/shared",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "mount:/mnt/shared",
+      "description": "Insecure fstab mount /mnt/shared",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "mount:/mnt/shared",
+      "description": "Insecure fstab mount /mnt/shared",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "mount:/mnt/shared",
+      "description": "Insecure fstab mount /mnt/shared",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "path:/usr/local/games",
+      "description": "Writable PATH entry",
+      "weight": 6
+    },
+    {
+      "from": "user:tester",
+      "to": "procenv:1042:AWS_SECRET_ACCESS_KEY",
+      "description": "Exposed environment secret AWS_SECRET_ACCESS_KEY in process backup.sh (PID 1042)",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "procenv:1042:AWS_SECRET_ACCESS_KEY",
+      "description": "Exposed environment secret AWS_SECRET_ACCESS_KEY in process backup.sh (PID 1042)",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "procenv:1042:AWS_SECRET_ACCESS_KEY",
+      "description": "Exposed environment secret AWS_SECRET_ACCESS_KEY in process backup.sh (PID 1042)",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "procenv:1042:AWS_SECRET_ACCESS_KEY",
+      "description": "Exposed environment secret AWS_SECRET_ACCESS_KEY in process backup.sh (PID 1042)",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "procenv:1042:AWS_SECRET_ACCESS_KEY",
+      "description": "Exposed environment secret AWS_SECRET_ACCESS_KEY in process backup.sh (PID 1042)",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "procenv:1042:AWS_SECRET_ACCESS_KEY",
+      "description": "Exposed environment secret AWS_SECRET_ACCESS_KEY in process backup.sh (PID 1042)",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "ptrace:scope0",
+      "description": "ptrace_scope=0 allows cross-process shellcode injection",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "secret:history:12",
+      "description": "Discovered credential in /home/tester/.bash_history",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "session:/tmp/tmux-0/default",
+      "description": "Can hijack terminal session",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "sgid:/usr/bin/wall",
+      "description": "SGID binary /usr/bin/wall",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "sock:docker.sock",
+      "description": "Can access host container daemon socket",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "sock:docker.sock",
+      "description": "Can access host container daemon socket",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "sock:docker.sock",
+      "description": "Can access host container daemon socket",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "sock:docker.sock",
+      "description": "Can access host container daemon socket",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "sock:docker.sock",
+      "description": "Can access host container daemon socket",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "sock:docker.sock",
+      "description": "Can access host container daemon socket",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "subuid:subuid",
+      "description": "Has subuid (tester)",
+      "weight": 6
+    },
+    {
+      "from": "user:tester",
+      "to": "subuid:subuid",
+      "description": "Has subuid (tester)",
+      "weight": 6
+    },
+    {
+      "from": "user:tester",
+      "to": "subuid:subuid",
+      "description": "Has subuid (tester)",
+      "weight": 6
+    },
+    {
+      "from": "user:tester",
+      "to": "subuid:subuid",
+      "description": "Has subuid (tester)",
+      "weight": 6
+    },
+    {
+      "from": "user:tester",
+      "to": "subuid:subuid",
+      "description": "Has subuid (tester)",
+      "weight": 6
+    },
+    {
+      "from": "user:tester",
+      "to": "subuid:subuid",
+      "description": "Has subuid (tester)",
+      "weight": 6
+    },
+    {
+      "from": "user:tester",
+      "to": "sysctl:kernel.unprivileged_userns_clone",
+      "description": "Unprotected sysctl kernel.unprivileged_userns_clone = 1",
+      "weight": 7
+    },
+    {
+      "from": "user:tester",
+      "to": "sysctl:kernel.unprivileged_userns_clone",
+      "description": "Unprotected sysctl kernel.unprivileged_userns_clone = 1",
+      "weight": 7
+    },
+    {
+      "from": "user:tester",
+      "to": "sysctl:kernel.unprivileged_userns_clone",
+      "description": "Unprotected sysctl kernel.unprivileged_userns_clone = 1",
+      "weight": 7
+    },
+    {
+      "from": "user:tester",
+      "to": "sysctl:kernel.unprivileged_userns_clone",
+      "description": "Unprotected sysctl kernel.unprivileged_userns_clone = 1",
+      "weight": 7
+    },
+    {
+      "from": "user:tester",
+      "to": "sysctl:kernel.unprivileged_userns_clone",
+      "description": "Unprotected sysctl kernel.unprivileged_userns_clone = 1",
+      "weight": 7
+    },
+    {
+      "from": "user:tester",
+      "to": "sysctl:kernel.unprivileged_userns_clone",
+      "description": "Unprotected sysctl kernel.unprivileged_userns_clone = 1",
+      "weight": 7
+    },
+    {
+      "from": "user:tester",
+      "to": "timer:/etc/systemd/system/cleanup.timer",
+      "description": "Writable systemd timer/service: cleanup.service",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "tmpfile:/etc/tmpfiles.d/app.conf",
+      "description": "Can abuse systemd-tmpfiles (WritableConfig)",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "tmpfile:/etc/tmpfiles.d/app.conf",
+      "description": "Can abuse systemd-tmpfiles (WritableConfig)",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "tmpfile:/etc/tmpfiles.d/app.conf",
+      "description": "Can abuse systemd-tmpfiles (WritableConfig)",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "tmpfile:/etc/tmpfiles.d/app.conf",
+      "description": "Can abuse systemd-tmpfiles (WritableConfig)",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "tmpfile:/etc/tmpfiles.d/app.conf",
+      "description": "Can abuse systemd-tmpfiles (WritableConfig)",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "tmpfile:/etc/tmpfiles.d/app.conf",
+      "description": "Can abuse systemd-tmpfiles (WritableConfig)",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "token:/run/sudo/ts/tester",
+      "description": "Active sudo credential or TTY injection: PtraceTTY",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "token:/run/sudo/ts/tester",
+      "description": "Active sudo credential or TTY injection: PtraceTTY",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "token:/run/sudo/ts/tester",
+      "description": "Active sudo credential or TTY injection: PtraceTTY",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "token:/run/sudo/ts/tester",
+      "description": "Active sudo credential or TTY injection: PtraceTTY",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "token:/run/sudo/ts/tester",
+      "description": "Active sudo credential or TTY injection: PtraceTTY",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "token:/run/sudo/ts/tester",
+      "description": "Active sudo credential or TTY injection: PtraceTTY",
+      "weight": 9
+    },
+    {
+      "from": "user:tester",
+      "to": "userns:subuid",
+      "description": "Unprivileged user namespace capability (Subordinate UID range delegated to user)",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "userns:subuid",
+      "description": "Unprivileged user namespace capability (Subordinate UID range delegated to user)",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "userns:subuid",
+      "description": "Unprivileged user namespace capability (Subordinate UID range delegated to user)",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "userns:subuid",
+      "description": "Unprivileged user namespace capability (Subordinate UID range delegated to user)",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "userns:subuid",
+      "description": "Unprivileged user namespace capability (Subordinate UID range delegated to user)",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "userns:subuid",
+      "description": "Unprivileged user namespace capability (Subordinate UID range delegated to user)",
+      "weight": 8
+    },
+    {
+      "from": "user:tester",
+      "to": "x11:root",
+      "description": "Readable .Xauthority for user root",
+      "weight": 8
+    },
+    {
+      "from": "userns:subuid",
+      "to": "goal:root",
+      "description": "User namespace creation enables container escape \u0026 kernel LPE exploits",
+      "weight": 9
+    },
+    {
+      "from": "userns:subuid",
+      "to": "goal:root",
+      "description": "User namespace creation enables container escape \u0026 kernel LPE exploits",
+      "weight": 9
+    },
+    {
+      "from": "userns:subuid",
+      "to": "goal:root",
+      "description": "User namespace creation enables container escape \u0026 kernel LPE exploits",
+      "weight": 9
+    },
+    {
+      "from": "userns:subuid",
+      "to": "goal:root",
+      "description": "User namespace creation enables container escape \u0026 kernel LPE exploits",
+      "weight": 9
+    },
+    {
+      "from": "userns:subuid",
+      "to": "goal:root",
+      "description": "User namespace creation enables container escape \u0026 kernel LPE exploits",
+      "weight": 9
+    },
+    {
+      "from": "userns:subuid",
+      "to": "goal:root",
+      "description": "User namespace creation enables container escape \u0026 kernel LPE exploits",
+      "weight": 9
+    },
+    {
+      "from": "x11:root",
+      "to": "goal:root",
+      "description": "X11 session hijacking enables keystroke injection and command execution as target user",
+      "weight": 9
+    }
+  ]
+}
