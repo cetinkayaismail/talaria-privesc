@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #129 — M03.1 57-Section Severity Counter Reconciliation Diff Table & Completeness Meta-Test (`docs/refactor/M03-diff-table.md`, `cmd/diff_table_completeness_test.go`)
+**Impact:** 🔧 Decision D1 reconciliation blueprint & reflection guard (`T1.0.9`) — documents all 57 `ScanReport` sections across `cmd.countFindingsBySeverity`, `core.PrintSummary`, and the canonical D1 rule, with live reflection/tally verification (`no code behavior change`)
+
+- **M03.1 — 57-Section Severity Reconciliation Diff Table (`docs/refactor/M03-diff-table.md`):** Documented every `models.ScanReport` finding section (`#1`–`#57`) with its legacy `cmd/report.go:countFindingsBySeverity` rule, legacy `core/reporting.go:PrintSummary` rule, canonical **Decision D1** rule, live fixture tallies (`97/72/3` in `cmd` vs `100/41/3` in `core` → **`101/76/3`** canonical in CTF; `96/72/3` vs `99/41/3` → **`100/76/3`** in Audit), and divergence classification (`F4-MISSING-CMD` on `DockerSockets`/`TmpfilesD`, `F4-GUARD` on `Writeable`/`KernelConfig`/`SudoTokens`, `F4-VULN-GUARD` on `Vulnerabilities`, `F4-BRANCH` on `FilePermissions`/`SudoPrivileges`, and `D1-STRING-NORM` on 33 `RiskLevel` sections).
+- **M03.1 — Diff-Table Completeness & Live Tally Meta-Test (`cmd/diff_table_completeness_test.go`):** Added `TestT1_0_9_DiffTableCompleteness` using reflection over `models.ScanReport` to verify that every finding section appears in `docs/refactor/M03-diff-table.md` with non-empty legacy and canonical rules and that each row's documented `cmd` and `core` fixture tallies match live execution on `NewDeterministicReport()`.
+
+**Files changed:** `docs/refactor/M03-diff-table.md` *(new)*, `cmd/diff_table_completeness_test.go` *(new)*, `docs/refactor/M03-severity-reconciliation.md`, `docs/refactor/STATE.json`, `refactoring_plan.md`, `CHANGELOG.md`
+
+---
+
 ### #128 — M02.4 CI Tier Wiring, Docker Isolation Guard (`T0.7.7`) & Tier-3 Nightly Lab E2E Workflow (`.github/workflows/lab-e2e-nightly.yml`, `internal/testutil/lab_e2e_test.go`)
 **Impact:** 🔧 Decision D4 three-tier CI separation & `M02` completion (`T0.7.4`–`T0.7.7`) — enforces Docker-free Tier-1 test execution (`go test -race -count=5 ./...`) and adds the scheduled Tier-3 nightly lab E2E workflow
 

@@ -1,12 +1,12 @@
 {
  "schema": 1,
  "current": "M03",
- "next_subpart": "M03: 1. Diff table document (no code behavior change).",
+ "next_subpart": "M03: 2. NormalizeSeverity + its table tests (unused yet).",
  "status": {
   "M00": "done",
   "M01": "done",
   "M02": "done",
-  "M03": "todo",
+  "M03": "doing",
   "M04": "todo",
   "M05": "todo",
   "M06": "todo",
@@ -22,7 +22,8 @@
  "base": {
   "M00": "388fc0b",
   "M01": "e5c1523",
-  "M02": "58a882c"
+  "M02": "58a882c",
+  "M03": "dcaac39"
  },
  "merge": {
   "M00": "8ce3c28",

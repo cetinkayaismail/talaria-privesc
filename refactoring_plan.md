@@ -160,7 +160,7 @@ Recommendation: proceed ONLY after M00–M02 exit criteria are green
 | M00 | Test harness (fixture, normalizer, golden helper) | Phase 0 §0.1 | — | S | none | ☑ | [M00](docs/refactor/M00-test-harness.md) |
 | M01 | Reporting goldens, snapshots, completeness meta-tests | Phase 0 §0.2–0.4 | M00 | M | none | ☑ | [M01](docs/refactor/M01-reporting-goldens.md) |
 | M02 | Baselines, benchmarks, scripted lab E2E, CI tiers | Phase 0 §0.6–0.7 | M00 | M | none | ☑ | [M02](docs/refactor/M02-baselines-and-lab.md) |
-| M03 | Severity counter reconciliation (**D1**) | Phase 1 §1.0 | M01 | S | **YES (only one)** | ☐ | [M03](docs/refactor/M03-severity-reconciliation.md) |
+| M03 | Severity counter reconciliation (**D1**) | Phase 1 §1.0 | M01 | S | **YES (only one)** | ◐ | [M03](docs/refactor/M03-severity-reconciliation.md) |
 | M04 | Move result types to `models/` + permanent aliases (**D2**) | Phase 1 §1.1 | M01, M03 | M | none | ☐ | [M04](docs/refactor/M04-models-move.md) |
 | M05 | Reporting contract + self-registering section registry | Phase 1 §1.2 | M04 | M | none | ☐ | [M05](docs/refactor/M05-reporting-contract.md) |
 | M06 | Strangler I: severity counts + SARIF (**D3**) | Phase 1 §1.3 (1–2) | M05, M02 | M | none | ☐ | [M06](docs/refactor/M06-counts-and-sarif-migration.md) |
