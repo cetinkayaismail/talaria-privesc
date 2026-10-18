@@ -1,0 +1,61 @@
+{
+  "go_version": "go1.26.4",
+  "metrics": {
+    "T0.6.2_JSONReport50k": {
+      "name": "T0.6.2_JSONReport50k",
+      "runs": 11,
+      "iterations_per_run": 1,
+      "median_ns_per_op": 61983819,
+      "median_bytes_per_op": 34580240,
+      "median_allocs_per_op": 4
+    },
+    "T0.6.2_PolicyCounter50k": {
+      "name": "T0.6.2_PolicyCounter50k",
+      "runs": 11,
+      "iterations_per_run": 5,
+      "median_ns_per_op": 351272.2,
+      "median_bytes_per_op": 0,
+      "median_allocs_per_op": 0
+    },
+    "T0.6.2_SARIFReport50k": {
+      "name": "T0.6.2_SARIFReport50k",
+      "runs": 11,
+      "iterations_per_run": 1,
+      "median_ns_per_op": 74401631,
+      "median_bytes_per_op": 54549584,
+      "median_allocs_per_op": 408457
+    },
+    "T0.6.2_TextReport50k": {
+      "name": "T0.6.2_TextReport50k",
+      "runs": 11,
+      "iterations_per_run": 1,
+      "median_ns_per_op": 13471155,
+      "median_bytes_per_op": 22289848,
+      "median_allocs_per_op": 156788
+    },
+    "T0.6.3_ChainsFixture": {
+      "name": "T0.6.3_ChainsFixture",
+      "runs": 11,
+      "iterations_per_run": 5,
+      "median_ns_per_op": 657616.2,
+      "median_bytes_per_op": 219856,
+      "median_allocs_per_op": 2046
+    },
+    "T0.6.3_GraphAndChains50k": {
+      "name": "T0.6.3_GraphAndChains50k",
+      "runs": 11,
+      "iterations_per_run": 1,
+      "median_ns_per_op": 3475368,
+      "median_bytes_per_op": 3085464,
+      "median_allocs_per_op": 50157
+    },
+    "T0.6.3_GraphBuildFixture": {
+      "name": "T0.6.3_GraphBuildFixture",
+      "runs": 11,
+      "iterations_per_run": 5,
+      "median_ns_per_op": 257471.6,
+      "median_bytes_per_op": 100265,
+      "median_allocs_per_op": 1564
+    }
+  }
+}

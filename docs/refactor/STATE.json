@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M02",
- "next_subpart": "M02: 2. Benchmarks + noise check + gate dry-run.",
+ "next_subpart": "M02: 3. Lab E2E script + baselines.",
  "status": {
   "M00": "done",
   "M01": "done",

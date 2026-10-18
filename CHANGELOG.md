@@ -7,6 +7,23 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #126 — M02.2 Report & Intelligence Benchmark Baselines, Noise Check & D5 Perf Gate (`internal/testutil/`, `cmd/`, `core/`, `testdata/benchmarks_baseline.json`)
+**Impact:** ⚡ Performance budget baseline & Decision D5 regression gate (`T0.6.2`, `T0.6.3`, `T0.6.6`, `T0.6.7`) — records 11-run median ns/op, B/op, and allocs/op baselines across 50,000-finding synthetic reports and verifies the +10% regression gate trips on artificial slowdowns
+
+- **M02.2 — Report Generation & Intelligence/Graph Benchmark Baselines (`cmd/bench_baseline_test.go`, `core/bench_baseline_test.go`, `testdata/benchmarks_baseline.json`):** Added `BenchmarkT0_6_2_*`, `TestT0_6_2_ReportGenerationBenchmarkBaseline`, `BenchmarkT0_6_3_*`, and `TestT0_6_3_IntelligenceAndGraphBenchmarkBaseline` over deterministic 50,000-finding synthetic reports (`NewLargeSyntheticReport(50000)`) and the full 57-section fixture (`NewDeterministicReport()`). Recorded `go1.26.4` 11-run median baselines in `testdata/benchmarks_baseline.json`:
+  - `T0.6.2_TextReport50k`: `13,471,155 ns/op` (`13.47 ms`), `22,289,848 B/op`, `156,788 allocs/op`
+  - `T0.6.2_JSONReport50k`: `61,983,819 ns/op` (`61.98 ms`), `34,580,240 B/op`, `4 allocs/op`
+  - `T0.6.2_SARIFReport50k`: `74,401,631 ns/op` (`74.40 ms`), `54,549,584 B/op`, `408,457 allocs/op`
+  - `T0.6.2_PolicyCounter50k`: `351,272.2 ns/op` (`0.35 ms`), `0 B/op`, `0 allocs/op`
+  - `T0.6.3_ChainsFixture`: `657,616.2 ns/op` (`0.66 ms`), `219,856 B/op`, `2,046 allocs/op`
+  - `T0.6.3_GraphBuildFixture`: `257,471.6 ns/op` (`0.26 ms`), `100,265 B/op`, `1,564 allocs/op`
+  - `T0.6.3_GraphAndChains50k`: `3,475,368 ns/op` (`3.48 ms`), `3,085,464 B/op`, `50,157 allocs/op`
+- **M02.2 — Benchmark Noise Calibration & Decision D5 Gate Dry-Run (`internal/testutil/perf_gate.go`, `internal/testutil/perf_gate_test.go`):** Added `MeasureBenchmarkMedians` (`>= 10` runs per Decision D5), `CalibrateBackToBackNoise` (`TestT0_6_6_BenchmarkNoiseCheck` verifying back-to-back allocation medians within `±3%`), and `CheckPerfBudget` (`TestT0_6_7_PerfGateDryRunTripsOn10PercentRegression` verifying that an artificially slowed code path and independent `+12%` time, `+15%` B/op, and `+20%` allocs/op regressions trip the `+10%` D5 gate).
+
+**Files changed:** `internal/testutil/perf_gate.go` *(new)*, `internal/testutil/perf_gate_test.go` *(new)*, `cmd/bench_baseline_test.go` *(new)*, `core/bench_baseline_test.go` *(new)*, `testdata/benchmarks_baseline.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #125 — M02.1 Function-Length Inventory & Package Import-Graph Baseline (`scripts/length_baseline.txt`, `internal/testutil/`, `testdata/`)
 **Impact:** 🔧 Structural baseline allowlist (`T0.6.1`, `T0.6.5`) — machine-generated AST inventory of all 50 production functions `> 80` lines and package import-graph snapshot documenting the pre-M04 `talaria/models -> talaria/scanners` dependency
 
