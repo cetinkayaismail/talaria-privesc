@@ -29,7 +29,7 @@ var (
 	boxDurRe        = regexp.MustCompile(`(\|\s*Execution Time\s*:\s*)(\S+)(\s*\|)`)
 	ephemeralRootRe = regexp.MustCompile(`(?i)(?:/[^\s"'\x00|]+)?/\.git/talaria-(?:empty|fixture)-root-[A-Za-z0-9_-]+|/tmp/Test[A-Za-z0-9_-]+/\d+`)
 	textPIDRe       = regexp.MustCompile(`\b(PID:\s*)\d+\b`)
-	jsonPIDRe       = regexp.MustCompile(`("pid"\s*:\s*)\d+`)
+	jsonPIDRe       = regexp.MustCompile(`(?i)("pid"\s*:\s*)\d+`)
 	procPIDRe       = regexp.MustCompile(`/proc/\d+\b`)
 )
 
@@ -93,32 +93,46 @@ func normalizeStringValue(s string, cfg NormalizeOptions, includeSummaryDur bool
 		clean := filepath.Clean(root)
 		s = strings.ReplaceAll(s, clean, NormalizedTempRoot)
 	}
-	s = ephemeralRootRe.ReplaceAllString(s, NormalizedTempRoot)
-	s = rfc3339Re.ReplaceAllString(s, NormalizedScanTime)
+	if strings.Contains(s, "talaria-") || strings.Contains(s, "TALARIA-") || strings.Contains(s, "/tmp/Test") {
+		s = ephemeralRootRe.ReplaceAllString(s, NormalizedTempRoot)
+	}
+	if strings.Contains(s, "T") && strings.Contains(s, ":") {
+		s = rfc3339Re.ReplaceAllString(s, NormalizedScanTime)
+	}
 
 	if includeSummaryDur {
-		s = streamDurRe.ReplaceAllString(s, "${1}"+NormalizedDuration)
-		s = boxDurRe.ReplaceAllStringFunc(s, func(m string) string {
-			sub := boxDurRe.FindStringSubmatch(m)
-			if len(sub) != 4 {
-				return m
-			}
-			totalFieldWidth := len(sub[2]) + len(sub[3]) - 1
-			pad := totalFieldWidth - len(NormalizedDuration)
-			if pad < 1 {
-				pad = 1
-			}
-			return sub[1] + NormalizedDuration + strings.Repeat(" ", pad) + "|"
-		})
+		if strings.Contains(s, "Scan completed in ") {
+			s = streamDurRe.ReplaceAllString(s, "${1}"+NormalizedDuration)
+		}
+		if strings.Contains(s, "Execution Time") {
+			s = boxDurRe.ReplaceAllStringFunc(s, func(m string) string {
+				sub := boxDurRe.FindStringSubmatch(m)
+				if len(sub) != 4 {
+					return m
+				}
+				totalFieldWidth := len(sub[2]) + len(sub[3]) - 1
+				pad := totalFieldWidth - len(NormalizedDuration)
+				if pad < 1 {
+					pad = 1
+				}
+				return sub[1] + NormalizedDuration + strings.Repeat(" ", pad) + "|"
+			})
+		}
 	}
 
 	for _, host := range cfg.Hostnames {
 		s = strings.ReplaceAll(s, host, NormalizedHostname)
 	}
 	if cfg.NormalizePIDs {
-		s = textPIDRe.ReplaceAllString(s, "${1}0")
-		s = jsonPIDRe.ReplaceAllString(s, "${1}0")
-		s = procPIDRe.ReplaceAllString(s, "/proc/<PID>")
+		if strings.Contains(s, "PID:") {
+			s = textPIDRe.ReplaceAllString(s, "${1}0")
+		}
+		if strings.Contains(s, "pid") || strings.Contains(s, "PID") {
+			s = jsonPIDRe.ReplaceAllString(s, "${1}0")
+		}
+		if strings.Contains(s, "/proc/") {
+			s = procPIDRe.ReplaceAllString(s, "/proc/<PID>")
+		}
 	}
 	return s
 }

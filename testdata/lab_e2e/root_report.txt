@@ -1,0 +1,827 @@
+Talaria Scan Report
+===================
+Scan Time: 2026-01-01T00:00:00Z
+Target: root @ /
+
+=== Secrets ===
+[CRITICAL] /etc/gshadow
+  Type: Critical File (gshadow)
+[CRITICAL] /etc/gshadow-
+  Type: Critical File (gshadow-)
+[CRITICAL] /etc/shadow
+  Type: Critical File (shadow)
+[CRITICAL] /etc/shadow-
+  Type: Critical File (shadow-)
+[CRITICAL] /etc/sudoers
+  Type: Critical File (sudoers)
+[CRITICAL] /home/alice/.ssh/id_rsa
+  Type: Critical File (id_rsa)
+[CRITICAL] /home/dba/.bash_history
+  Type: Critical File (.bash_history)
+[CRITICAL] /home/developer/.bash_history
+  Type: Critical File (.bash_history)
+[CRITICAL] /home/devops/.bash_history
+  Type: Critical File (.bash_history)
+[CRITICAL] /home/tester/.aws/credentials
+  Type: Critical File (credentials)
+[CRITICAL] /home/tester/.bash_history
+  Type: Critical File (.bash_history)
+[CRITICAL] /home/tester/.ssh/id_rsa
+  Type: Critical File (id_rsa)
+[CRITICAL] /home/webadmin/.bash_history
+  Type: Critical File (.bash_history)
+[CRITICAL] /tmp/.backups/alice_id_rsa
+  Type: Critical File (id_rsa)
+[HIGH] /etc/lab_config/app.conf
+  Type: Content Match
+[HIGH] /etc/sudoers.d/developer_nopasswd
+  Type: Content Match
+[HIGH] /etc/sudoers.d/developer_root
+  Type: Content Match
+
+=== Sudo Privileges ===
+[CRITICAL] ALL
+  Reason: Direct shell escape or SETENV privilege
+
+=== Sudo Tokens & TTY Hijack ===
+[CRITICAL] Active Sudo Session Token
+  Reason: Current user has an active, valid sudo timestamp token. Commands can be run with root privileges without entering a password!
+[CRITICAL] Writable /etc/sudoers.d Directory
+  Reason: The /etc/sudoers.d directory is writable — dropping a new sudoers file grants instant passwordless root
+
+=== Capabilities ===
+[CRITICAL] /usr/local/bin/python_cap
+  Caps: cap_setuid=ep
+
+=== Writable Files ===
+[CRITICAL] /etc/init.d/cron
+  Reason: SysV init script is writable. Modify to execute code as root on service restart or system boot.
+[CRITICAL] /etc/init.d/hwclock.sh
+  Reason: SysV init script is writable. Modify to execute code as root on service restart or system boot.
+[CRITICAL] /etc/init.d/procps
+  Reason: SysV init script is writable. Modify to execute code as root on service restart or system boot.
+[CRITICAL] /etc/init.d/screen-cleanup
+  Reason: SysV init script is writable. Modify to execute code as root on service restart or system boot.
+[CRITICAL] /etc/init.d/sudo
+  Reason: SysV init script is writable. Modify to execute code as root on service restart or system boot.
+[CRITICAL] /etc/profile
+  Reason: The /etc/profile file is writable. Attackers can append malicious commands to execute when any user logs in.
+[CRITICAL] /etc/profile.d
+  Reason: The profile.d directory is writable. Attackers can plant a new script to execute automatically when any user logs in.
+[CRITICAL] /etc/rc0.d/K01hwclock.sh
+  Reason: SysV init script is writable. Modify to execute code as root on service restart or system boot.
+[CRITICAL] /etc/rc2.d/S01cron
+  Reason: SysV init script is writable. Modify to execute code as root on service restart or system boot.
+[CRITICAL] /etc/rc2.d/S01sudo
+  Reason: SysV init script is writable. Modify to execute code as root on service restart or system boot.
+[CRITICAL] /etc/rc3.d/S01cron
+  Reason: SysV init script is writable. Modify to execute code as root on service restart or system boot.
+[CRITICAL] /etc/rc3.d/S01sudo
+  Reason: SysV init script is writable. Modify to execute code as root on service restart or system boot.
+[CRITICAL] /etc/rc4.d/S01cron
+  Reason: SysV init script is writable. Modify to execute code as root on service restart or system boot.
+[CRITICAL] /etc/rc4.d/S01sudo
+  Reason: SysV init script is writable. Modify to execute code as root on service restart or system boot.
+[CRITICAL] /etc/rc5.d/S01cron
+  Reason: SysV init script is writable. Modify to execute code as root on service restart or system boot.
+[CRITICAL] /etc/rc5.d/S01sudo
+  Reason: SysV init script is writable. Modify to execute code as root on service restart or system boot.
+[CRITICAL] /etc/rc6.d/K01hwclock.sh
+  Reason: SysV init script is writable. Modify to execute code as root on service restart or system boot.
+[CRITICAL] /etc/rcS.d/S01hwclock.sh
+  Reason: SysV init script is writable. Modify to execute code as root on service restart or system boot.
+[CRITICAL] /etc/rcS.d/S01procps
+  Reason: SysV init script is writable. Modify to execute code as root on service restart or system boot.
+[CRITICAL] /etc/rcS.d/S01screen-cleanup
+  Reason: SysV init script is writable. Modify to execute code as root on service restart or system boot.
+[CRITICAL] /etc/systemd/system/lab-dummy.service
+  Reason: Systemd service unit file is writable. Modify ExecStart to execute code as root on restart.
+[CRITICAL] /etc/update-motd.d
+  Reason: The update-motd.d directory is writable. Attackers can plant a new script to execute automatically as root on login.
+[CRITICAL] /etc/update-motd.d/00-header
+  Reason: An update-motd.d script is writable. Attackers can modify it to execute malicious commands as root on login.
+[CRITICAL] /etc/update-motd.d/10-uname
+  Reason: An update-motd.d script is writable. Attackers can modify it to execute malicious commands as root on login.
+[CRITICAL] /usr/bin/chfn
+  Reason: SUID binary is writable. Attackers can overwrite it to gain immediate root access.
+[CRITICAL] /usr/bin/chsh
+  Reason: SUID binary is writable. Attackers can overwrite it to gain immediate root access.
+[CRITICAL] /usr/bin/gpasswd
+  Reason: SUID binary is writable. Attackers can overwrite it to gain immediate root access.
+[CRITICAL] /usr/bin/mount
+  Reason: SUID binary is writable. Attackers can overwrite it to gain immediate root access.
+[CRITICAL] /usr/bin/newgrp
+  Reason: SUID binary is writable. Attackers can overwrite it to gain immediate root access.
+[CRITICAL] /usr/bin/passwd
+  Reason: SUID binary is writable. Attackers can overwrite it to gain immediate root access.
+[CRITICAL] /usr/bin/su
+  Reason: SUID binary is writable. Attackers can overwrite it to gain immediate root access.
+[CRITICAL] /usr/bin/sudo
+  Reason: SUID binary is writable. Attackers can overwrite it to gain immediate root access.
+[CRITICAL] /usr/bin/umount
+  Reason: SUID binary is writable. Attackers can overwrite it to gain immediate root access.
+[CRITICAL] /usr/local/bin/find_suid
+  Reason: SUID binary is writable. Attackers can overwrite it to gain immediate root access.
+[HIGH] /home/alice/.bash_logout
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/alice/.bashrc
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/analyst/.bash_logout
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/analyst/.bashrc
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/backup_svc/.bash_logout
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/backup_svc/.bashrc
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/bob/.bash_logout
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/bob/.bashrc
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/charlie/.bash_logout
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/charlie/.bashrc
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/ci_runner/.bash_logout
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/ci_runner/.bashrc
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/dave/.bash_logout
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/dave/.bashrc
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/dba/.bash_history
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/dba/.bash_logout
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/dba/.bashrc
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/deployer/.bash_logout
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/deployer/.bashrc
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/developer/.bash_history
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/developer/.bash_logout
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/developer/.bashrc
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/devops/.bash_history
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/devops/.bash_logout
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/devops/.bashrc
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/eve/.bash_logout
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/eve/.bashrc
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/intern/.bash_logout
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/intern/.bashrc
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/jenkins/.bash_logout
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/jenkins/.bashrc
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/lead_dev/.bash_logout
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/lead_dev/.bashrc
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/monitoring/.bash_logout
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/monitoring/.bashrc
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/postgres/.bash_logout
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/postgres/.bashrc
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/redis/.bash_logout
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/redis/.bashrc
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/secops/.bash_logout
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/secops/.bashrc
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/sre_eng/.bash_logout
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/sre_eng/.bashrc
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/sysadmin/.bash_logout
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/sysadmin/.bashrc
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/tester/.bash_history
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/tester/.bash_logout
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/tester/.bashrc
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/tester/linpeas.sh
+  Reason: Writable executable owned by another user. High risk of lateral movement.
+[HIGH] /home/webadmin/.bash_history
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/webadmin/.bash_logout
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /home/webadmin/.bashrc
+  Reason: Writable file owned by another user. Can be modified for lateral movement.
+[HIGH] /opt/developer/build.sh
+  Reason: Writable executable owned by another user. High risk of lateral movement.
+[HIGH] /opt/devops/sync.sh
+  Reason: Writable executable owned by another user. High risk of lateral movement.
+[HIGH] /opt/projects/app_launcher.sh
+  Reason: Writable executable owned by another user. High risk of lateral movement.
+
+=== Cron Jobs ===
+[CRITICAL] /opt/devops/sync.sh
+  Reason: Cron executes a WRITABLE target: /opt/devops/sync.sh
+[CRITICAL] /opt/lab/backup.sh
+  Reason: Cron executes a WRITABLE target: /opt/lab/backup.sh
+[CRITICAL] PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+  Reason: Writable crontab sets dangerous env var PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin — can hijack root job execution
+[CRITICAL] SHELL=/bin/sh
+  Reason: Writable crontab sets dangerous env var SHELL=/bin/sh — can hijack root job execution
+
+=== Systemd Timers ===
+[CRITICAL] /etc/systemd/system/lab-dummy.service
+  Reason: Service executes a writable script/binary: /bin/true (owner-writeable)
+[CRITICAL] /etc/systemd/system/lab-dummy.service
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /etc/systemd/system/multi-user.target.wants/cron.service
+  Reason: Service executes a writable script/binary: /usr/sbin/cron (owner-writeable)
+[CRITICAL] /etc/systemd/system/multi-user.target.wants/cron.service
+  Reason: Systemd symlink target is writable: /usr/lib/systemd/system/cron.service (owner-writeable)
+[CRITICAL] /etc/systemd/system/multi-user.target.wants/e2scrub_reap.service
+  Reason: Service executes a writable script/binary: /sbin/e2scrub_all (owner-writeable)
+[CRITICAL] /etc/systemd/system/multi-user.target.wants/e2scrub_reap.service
+  Reason: Systemd symlink target is writable: /usr/lib/systemd/system/e2scrub_reap.service (owner-writeable)
+[CRITICAL] /etc/systemd/system/timers.target.wants/apt-daily-upgrade.timer
+  Reason: Systemd symlink target is writable: /usr/lib/systemd/system/apt-daily-upgrade.timer (owner-writeable)
+[CRITICAL] /etc/systemd/system/timers.target.wants/apt-daily.timer
+  Reason: Systemd symlink target is writable: /usr/lib/systemd/system/apt-daily.timer (owner-writeable)
+[CRITICAL] /etc/systemd/system/timers.target.wants/dpkg-db-backup.timer
+  Reason: Systemd symlink target is writable: /usr/lib/systemd/system/dpkg-db-backup.timer (owner-writeable)
+[CRITICAL] /etc/systemd/system/timers.target.wants/e2scrub_all.timer
+  Reason: Systemd symlink target is writable: /usr/lib/systemd/system/e2scrub_all.timer (owner-writeable)
+[CRITICAL] /etc/systemd/system/timers.target.wants/fstrim.timer
+  Reason: Systemd symlink target is writable: /usr/lib/systemd/system/fstrim.timer (owner-writeable)
+[CRITICAL] /etc/systemd/system/timers.target.wants/logrotate.timer
+  Reason: Systemd symlink target is writable: /usr/lib/systemd/system/logrotate.timer (owner-writeable)
+[CRITICAL] /lib/systemd/system/apt-daily-upgrade.service
+  Reason: Service executes a writable script/binary: /usr/lib/apt/apt-helper (owner-writeable)
+[CRITICAL] /lib/systemd/system/apt-daily-upgrade.service
+  Reason: Service executes a writable script/binary: /usr/lib/apt/apt.systemd.daily (owner-writeable)
+[CRITICAL] /lib/systemd/system/apt-daily-upgrade.service
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /lib/systemd/system/apt-daily-upgrade.timer
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /lib/systemd/system/apt-daily.service
+  Reason: Service executes a writable script/binary: /usr/lib/apt/apt-helper (owner-writeable)
+[CRITICAL] /lib/systemd/system/apt-daily.service
+  Reason: Service executes a writable script/binary: /usr/lib/apt/apt.systemd.daily (owner-writeable)
+[CRITICAL] /lib/systemd/system/apt-daily.service
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /lib/systemd/system/apt-daily.timer
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /lib/systemd/system/cron.service
+  Reason: Service executes a writable script/binary: /usr/sbin/cron (owner-writeable)
+[CRITICAL] /lib/systemd/system/cron.service
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /lib/systemd/system/dpkg-db-backup.service
+  Reason: Service executes a writable script/binary: /usr/libexec/dpkg/dpkg-db-backup (owner-writeable)
+[CRITICAL] /lib/systemd/system/dpkg-db-backup.service
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /lib/systemd/system/dpkg-db-backup.timer
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /lib/systemd/system/e2scrub@.service
+  Reason: Service executes a writable script/binary: /sbin/e2scrub (owner-writeable)
+[CRITICAL] /lib/systemd/system/e2scrub@.service
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /lib/systemd/system/e2scrub_all.service
+  Reason: Service executes a writable script/binary: /sbin/e2scrub_all (owner-writeable)
+[CRITICAL] /lib/systemd/system/e2scrub_all.service
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /lib/systemd/system/e2scrub_all.timer
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /lib/systemd/system/e2scrub_fail@.service
+  Reason: Service executes a writable script/binary: /usr/lib/x86_64-linux-gnu/e2fsprogs/e2scrub_fail (owner-writeable)
+[CRITICAL] /lib/systemd/system/e2scrub_fail@.service
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /lib/systemd/system/e2scrub_reap.service
+  Reason: Service executes a writable script/binary: /sbin/e2scrub_all (owner-writeable)
+[CRITICAL] /lib/systemd/system/e2scrub_reap.service
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /lib/systemd/system/fstrim.service
+  Reason: Service executes a writable script/binary: /sbin/fstrim (owner-writeable)
+[CRITICAL] /lib/systemd/system/fstrim.service
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /lib/systemd/system/fstrim.timer
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /lib/systemd/system/logrotate.service
+  Reason: Service executes a writable script/binary: /usr/sbin/logrotate (owner-writeable)
+[CRITICAL] /lib/systemd/system/logrotate.service
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /lib/systemd/system/logrotate.timer
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /lib/systemd/system/pam_namespace.service
+  Reason: Service executes a writable script/binary: /sbin/pam_namespace_helper (owner-writeable)
+[CRITICAL] /lib/systemd/system/pam_namespace.service
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/apt-daily-upgrade.service
+  Reason: Service executes a writable script/binary: /usr/lib/apt/apt-helper (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/apt-daily-upgrade.service
+  Reason: Service executes a writable script/binary: /usr/lib/apt/apt.systemd.daily (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/apt-daily-upgrade.service
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/apt-daily-upgrade.timer
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/apt-daily.service
+  Reason: Service executes a writable script/binary: /usr/lib/apt/apt-helper (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/apt-daily.service
+  Reason: Service executes a writable script/binary: /usr/lib/apt/apt.systemd.daily (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/apt-daily.service
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/apt-daily.timer
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/cron.service
+  Reason: Service executes a writable script/binary: /usr/sbin/cron (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/cron.service
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/dpkg-db-backup.service
+  Reason: Service executes a writable script/binary: /usr/libexec/dpkg/dpkg-db-backup (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/dpkg-db-backup.service
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/dpkg-db-backup.timer
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/e2scrub@.service
+  Reason: Service executes a writable script/binary: /sbin/e2scrub (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/e2scrub@.service
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/e2scrub_all.service
+  Reason: Service executes a writable script/binary: /sbin/e2scrub_all (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/e2scrub_all.service
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/e2scrub_all.timer
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/e2scrub_fail@.service
+  Reason: Service executes a writable script/binary: /usr/lib/x86_64-linux-gnu/e2fsprogs/e2scrub_fail (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/e2scrub_fail@.service
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/e2scrub_reap.service
+  Reason: Service executes a writable script/binary: /sbin/e2scrub_all (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/e2scrub_reap.service
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/fstrim.service
+  Reason: Service executes a writable script/binary: /sbin/fstrim (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/fstrim.service
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/fstrim.timer
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/logrotate.service
+  Reason: Service executes a writable script/binary: /usr/sbin/logrotate (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/logrotate.service
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/logrotate.timer
+  Reason: Writable systemd unit file (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/pam_namespace.service
+  Reason: Service executes a writable script/binary: /sbin/pam_namespace_helper (owner-writeable)
+[CRITICAL] /usr/lib/systemd/system/pam_namespace.service
+  Reason: Writable systemd unit file (owner-writeable)
+
+=== File Permissions ===
+[CRITICAL] /etc/ld.so.conf.d/lab_custom.conf (0644)
+  Issue: Writable ld.so.conf.d entry: inject a malicious shared library path to hijack privileged binary loads
+[CRITICAL] /etc/ld.so.conf.d/libc.conf (0644)
+  Issue: Writable ld.so.conf.d entry: inject a malicious shared library path to hijack privileged binary loads
+[CRITICAL] /etc/ld.so.conf.d/x86_64-linux-gnu.conf (0644)
+  Issue: Writable ld.so.conf.d entry: inject a malicious shared library path to hijack privileged binary loads
+[CRITICAL] /etc/logrotate.d/alternatives (0644)
+  Issue: Writable logrotate config: /etc/logrotate.d/alternatives — inject 'postrotate' commands to execute as root during log rotation
+[CRITICAL] /etc/logrotate.d/apt (0644)
+  Issue: Writable logrotate config: /etc/logrotate.d/apt — inject 'postrotate' commands to execute as root during log rotation
+[CRITICAL] /etc/logrotate.d/btmp (0644)
+  Issue: Writable logrotate config: /etc/logrotate.d/btmp — inject 'postrotate' commands to execute as root during log rotation
+[CRITICAL] /etc/logrotate.d/dpkg (0644)
+  Issue: Writable logrotate config: /etc/logrotate.d/dpkg — inject 'postrotate' commands to execute as root during log rotation
+[CRITICAL] /etc/logrotate.d/lab_app (0644)
+  Issue: Writable logrotate config: /etc/logrotate.d/lab_app — inject 'postrotate' commands to execute as root during log rotation
+[CRITICAL] /etc/logrotate.d/wtmp (0644)
+  Issue: Writable logrotate config: /etc/logrotate.d/wtmp — inject 'postrotate' commands to execute as root during log rotation
+[CRITICAL] /etc/shadow (readable)
+  Issue: CONFIRMED: /etc/shadow is readable by current user — extract and crack hashes offline
+[CRITICAL] /etc/sudoers.d/README (0440)
+  Issue: Writable sudoers drop-in: /etc/sudoers.d/README — add 'ALL=(ALL) NOPASSWD: ALL' to gain instant root
+[CRITICAL] /etc/sudoers.d/custom_app_rules (0666)
+  Issue: Writable sudoers drop-in: /etc/sudoers.d/custom_app_rules — add 'ALL=(ALL) NOPASSWD: ALL' to gain instant root
+[CRITICAL] /etc/sudoers.d/developer_nopasswd (0440)
+  Issue: Writable sudoers drop-in: /etc/sudoers.d/developer_nopasswd — add 'ALL=(ALL) NOPASSWD: ALL' to gain instant root
+[CRITICAL] /etc/sudoers.d/developer_root (0440)
+  Issue: Writable sudoers drop-in: /etc/sudoers.d/developer_root — add 'ALL=(ALL) NOPASSWD: ALL' to gain instant root
+
+=== File Permissions Exploit ===
+[CRITICAL] /usr/local/bin/find_suid — PATH Hijacking (Binary Strings)
+[CRITICAL] /usr/local/bin/wall_sgid — PATH Hijacking (Binary Strings)
+
+=== Privileged Groups ===
+[CRITICAL] root
+  Reason: Is the root group.
+
+=== PATH Hijacking ===
+[CRITICAL] /usr/local/bin
+  Reason: Directory in $PATH is writeable and takes precedence over secure system directories (HIGH risk of binary hijacking)
+[CRITICAL] /usr/local/sbin
+  Reason: Directory in $PATH is writeable and takes precedence over secure system directories (HIGH risk of binary hijacking)
+
+=== SSH Keys ===
+[CRITICAL] /home/alice/.ssh/id_rsa (private_key)
+  Reason: Readable private key belonging to 'alice' → copy to attacker: chmod 400 id_rsa && ssh -i id_rsa alice@<target>
+[CRITICAL] /home/tester/.ssh/id_rsa (private_key)
+  Reason: Readable private key belonging to 'tester' → copy to attacker: chmod 400 id_rsa && ssh -i id_rsa tester@<target>
+
+=== Ptrace Scope ===
+[CRITICAL] Scope: 0
+  Reason: ptrace_scope=0: unrestricted — any process can ptrace any other process. Allows for cross-process memory injection.
+
+=== Package Managers ===
+[CRITICAL] apt
+  Reason: APT configuration & hook directory is writable. Dropping an APT config allows arbitrary command execution as root during package operations.
+[CRITICAL] doas
+  Reason: /etc/doas.conf is writable by current user. Arbitrary nopass commands can be injected.
+[CRITICAL] dpkg
+  Reason: DPKG hook configuration directory is writable. Adding a post-invoke/pre-invoke directive executes arbitrary commands as root during package installations.
+[HIGH] apt
+  Reason: APT sources.list.d repository directory is writable. An unprivileged user can inject malicious package repositories.
+[HIGH] apt
+  Reason: APT trusted GPG keyring directory is writable. An unprivileged user can drop rogue signing keys.
+
+=== System Vulnerabilities ===
+[INFO] CVE-2026-23111 — nf_tables Use-After-Free (Kernel 6.12.94+deb13-amd64) [Running inside container/CI — kernel is managed by underlying host infrastructure, skipping pipeline block]
+[INFO] CVE-2026-31431 — Copy Fail (Kernel 6.12.94+deb13-amd64) [Running inside container/CI — kernel is managed by underlying host infrastructure, skipping pipeline block]
+[INFO] CVE-2026-31673 — AF_UNIX Diagnostic Race (Kernel 6.12.94+deb13-amd64) [Running inside container/CI — kernel is managed by underlying host infrastructure, skipping pipeline block]
+[INFO] CVE-2026-43284 — Dirty Frag (Kernel 6.12.94+deb13-amd64) [Running inside container/CI — kernel is managed by underlying host infrastructure, skipping pipeline block]
+[INFO] CVE-2026-43494 — PinTheft (Kernel 6.12.94+deb13-amd64) [Running inside container/CI — kernel is managed by underlying host infrastructure, skipping pipeline block]
+[INFO] CVE-2026-43503 — DirtyClone (Kernel 6.12.94+deb13-amd64) [Running inside container/CI — kernel is managed by underlying host infrastructure, skipping pipeline block]
+[INFO] CVE-2026-46243 — CIFSwitch (Kernel 6.12.94+deb13-amd64) [Running inside container/CI — kernel is managed by underlying host infrastructure, skipping pipeline block]
+[INFO] CVE-2026-46300 — Fragnesia (Kernel 6.12.94+deb13-amd64) [Running inside container/CI — kernel is managed by underlying host infrastructure, skipping pipeline block]
+[INFO] CVE-2026-46331 — pedit COW (Kernel 6.12.94+deb13-amd64) [Running inside container/CI — kernel is managed by underlying host infrastructure, skipping pipeline block]
+[INFO] CVE-2026-46333 — ptrace Path Flaw (Kernel 6.12.94+deb13-amd64) [Running inside container/CI — kernel is managed by underlying host infrastructure, skipping pipeline block]
+
+=== Session Hijack ===
+[CRITICAL] /tmp/tmux-1004/default (owner: webadmin)
+  Reason: Tmux socket writable — can hijack session of user webadmin
+
+=== Polkit Rules ===
+[CRITICAL] /etc/polkit-1/rules.d/50-lab.rules — org.freedesktop.policykit.exec (Any User)
+
+=== Shell History Secrets ===
+[CRITICAL] /home/dba/.bash_history:1
+  Cmd: mysql -u root -p'Sup********' -h db.production.internal
+[CRITICAL] /home/dba/.bash_history:3
+  Cmd: mysqldump -u admin -p'DbD********' enterprise_db > /tmp/backup.sql
+[CRITICAL] /home/developer/.bash_history:2
+  Cmd: curl -H "Authorization: Bearer ghp********" https://api.github.internal/user
+[CRITICAL] /home/developer/.bash_history:3
+  Cmd: npm login --registry=https://npm.internal --password='Npm********'
+[CRITICAL] /home/devops/.bash_history:2
+  Cmd: sshpass -p 'Dev********' ssh admin@cluster.internal
+[CRITICAL] /home/tester/.bash_history:2
+  Cmd: mysql -u dbuser -p'Sec********' -h 127.0.0.1
+[CRITICAL] /home/webadmin/.bash_history:2
+  Cmd: mysql -u wp_user -p'Wor********' wordpress_live
+
+=== Logrotate ===
+[CRITICAL] /etc/logrotate.conf
+  Reason: Logrotate config '/etc/logrotate.conf' is writable. Injecting 'postrotate' commands causes them to execute as root during the next log rotation.
+[CRITICAL] /etc/logrotate.d/alternatives
+  Reason: Logrotate config '/etc/logrotate.d/alternatives' is writable. Injecting 'postrotate' commands causes them to execute as root during the next log rotation.
+[CRITICAL] /etc/logrotate.d/apt
+  Reason: Logrotate config '/etc/logrotate.d/apt' is writable. Injecting 'postrotate' commands causes them to execute as root during the next log rotation.
+[CRITICAL] /etc/logrotate.d/btmp
+  Reason: Logrotate config '/etc/logrotate.d/btmp' is writable. Injecting 'postrotate' commands causes them to execute as root during the next log rotation.
+[CRITICAL] /etc/logrotate.d/dpkg
+  Reason: Logrotate config '/etc/logrotate.d/dpkg' is writable. Injecting 'postrotate' commands causes them to execute as root during the next log rotation.
+[CRITICAL] /etc/logrotate.d/lab_app
+  Reason: Logrotate config '/etc/logrotate.d/lab_app' is writable. Injecting 'postrotate' commands causes them to execute as root during the next log rotation. Existing postrotate scripts: /opt/lab/postrotate_hook.sh
+[CRITICAL] /etc/logrotate.d/wtmp
+  Reason: Logrotate config '/etc/logrotate.d/wtmp' is writable. Injecting 'postrotate' commands causes them to execute as root during the next log rotation.
+
+=== Systemd EnvironmentFile ===
+[HIGH] /etc/systemd/system/lab-dummy.service → /etc/default/lab_service
+  Reason: EnvironmentFile '/etc/default/lab_service' referenced by systemd service '/etc/systemd/system/lab-dummy.service' is writable by the current user. The file already contains PATH= — modify it to prepend a writable directory with a malicious binary that executes as root on service restart. (Note: /etc/default/ files are sometimes intentionally writable as user-override configs — verify this is unintentional.)
+[HIGH] /lib/systemd/system/cron.service → /etc/default/cron
+  Reason: EnvironmentFile '/etc/default/cron' referenced by systemd service '/lib/systemd/system/cron.service' is writable by the current user. Inject 'LD_PRELOAD=/tmp/evil.so' or 'PATH=/tmp:$PATH' into this file to execute arbitrary code as root the next time the service is restarted. (Note: /etc/default/ files are sometimes intentionally writable as user-override configs — verify this is unintentional.)
+[HIGH] /usr/lib/systemd/system/cron.service → /etc/default/cron
+  Reason: EnvironmentFile '/etc/default/cron' referenced by systemd service '/usr/lib/systemd/system/cron.service' is writable by the current user. Inject 'LD_PRELOAD=/tmp/evil.so' or 'PATH=/tmp:$PATH' into this file to execute arbitrary code as root the next time the service is restarted. (Note: /etc/default/ files are sometimes intentionally writable as user-override configs — verify this is unintentional.)
+
+=== PAM Security Policies ===
+[CRITICAL] /etc/pam.d/chfn
+  Reason: PAM configuration file is writable by current user (authentication bypass vector)
+[CRITICAL] /etc/pam.d/chpasswd
+  Reason: PAM configuration file is writable by current user (authentication bypass vector)
+[CRITICAL] /etc/pam.d/chsh
+  Reason: PAM configuration file is writable by current user (authentication bypass vector)
+[CRITICAL] /etc/pam.d/common-account
+  Reason: PAM configuration file is writable by current user (authentication bypass vector)
+[CRITICAL] /etc/pam.d/common-auth
+  Reason: PAM configuration file is writable by current user (authentication bypass vector)
+[CRITICAL] /etc/pam.d/common-password
+  Reason: PAM configuration file is writable by current user (authentication bypass vector)
+[CRITICAL] /etc/pam.d/common-session
+  Reason: PAM configuration file is writable by current user (authentication bypass vector)
+[CRITICAL] /etc/pam.d/common-session-noninteractive
+  Reason: PAM configuration file is writable by current user (authentication bypass vector)
+[CRITICAL] /etc/pam.d/cron
+  Reason: PAM configuration file is writable by current user (authentication bypass vector)
+[CRITICAL] /etc/pam.d/lab_test_auth
+  Reason: PAM configuration file is writable by current user (authentication bypass vector)
+[CRITICAL] /etc/pam.d/login
+  Reason: PAM configuration file is writable by current user (authentication bypass vector)
+[CRITICAL] /etc/pam.d/newusers
+  Reason: PAM configuration file is writable by current user (authentication bypass vector)
+[CRITICAL] /etc/pam.d/other
+  Reason: PAM configuration file is writable by current user (authentication bypass vector)
+[CRITICAL] /etc/pam.d/passwd
+  Reason: PAM configuration file is writable by current user (authentication bypass vector)
+[CRITICAL] /etc/pam.d/runuser
+  Reason: PAM configuration file is writable by current user (authentication bypass vector)
+[CRITICAL] /etc/pam.d/runuser-l
+  Reason: PAM configuration file is writable by current user (authentication bypass vector)
+[CRITICAL] /etc/pam.d/su
+  Reason: PAM configuration file is writable by current user (authentication bypass vector)
+[CRITICAL] /etc/pam.d/su-l
+  Reason: PAM configuration file is writable by current user (authentication bypass vector)
+[CRITICAL] /etc/pam.d/sudo
+  Reason: PAM configuration file is writable by current user (authentication bypass vector)
+[CRITICAL] /etc/pam.d/sudo-i
+  Reason: PAM configuration file is writable by current user (authentication bypass vector)
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_deny.so
+  Reason: PAM module pam_deny.so referenced in common-account is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_deny.so
+  Reason: PAM module pam_deny.so referenced in common-auth is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_deny.so
+  Reason: PAM module pam_deny.so referenced in common-password is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_deny.so
+  Reason: PAM module pam_deny.so referenced in common-session is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_deny.so
+  Reason: PAM module pam_deny.so referenced in common-session-noninteractive is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_env.so
+  Reason: PAM module pam_env.so referenced in cron is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_env.so
+  Reason: PAM module pam_env.so referenced in cron is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_env.so
+  Reason: PAM module pam_env.so referenced in login is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_env.so
+  Reason: PAM module pam_env.so referenced in login is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_env.so
+  Reason: PAM module pam_env.so referenced in su is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_env.so
+  Reason: PAM module pam_env.so referenced in su is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_exec.so
+  Reason: PAM module pam_exec.so referenced in lab_test_auth is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_faildelay.so
+  Reason: PAM module pam_faildelay.so referenced in login is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_group.so
+  Reason: PAM module pam_group.so referenced in login is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_keyinit.so
+  Reason: PAM module pam_keyinit.so referenced in login is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_keyinit.so
+  Reason: PAM module pam_keyinit.so referenced in runuser is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_keyinit.so
+  Reason: PAM module pam_keyinit.so referenced in runuser-l is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_keyinit.so
+  Reason: PAM module pam_keyinit.so referenced in su-l is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_lastlog.so
+  Reason: PAM module pam_lastlog.so referenced in login is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_limits.so
+  Reason: PAM module pam_limits.so referenced in cron is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_limits.so
+  Reason: PAM module pam_limits.so referenced in login is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_limits.so
+  Reason: PAM module pam_limits.so referenced in runuser is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_limits.so
+  Reason: PAM module pam_limits.so referenced in su is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_limits.so
+  Reason: PAM module pam_limits.so referenced in sudo is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_limits.so
+  Reason: PAM module pam_limits.so referenced in sudo-i is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_loginuid.so
+  Reason: PAM module pam_loginuid.so referenced in cron is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_loginuid.so
+  Reason: PAM module pam_loginuid.so referenced in login is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_mail.so
+  Reason: PAM module pam_mail.so referenced in login is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_mail.so
+  Reason: PAM module pam_mail.so referenced in su is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_motd.so
+  Reason: PAM module pam_motd.so referenced in login is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_motd.so
+  Reason: PAM module pam_motd.so referenced in login is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_nologin.so
+  Reason: PAM module pam_nologin.so referenced in login is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_permit.so
+  Reason: PAM module pam_permit.so referenced in common-account is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_permit.so
+  Reason: PAM module pam_permit.so referenced in common-auth is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_permit.so
+  Reason: PAM module pam_permit.so referenced in common-password is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_permit.so
+  Reason: PAM module pam_permit.so referenced in common-session is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_permit.so
+  Reason: PAM module pam_permit.so referenced in common-session is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_permit.so
+  Reason: PAM module pam_permit.so referenced in common-session-noninteractive is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_permit.so
+  Reason: PAM module pam_permit.so referenced in common-session-noninteractive is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_rootok.so
+  Reason: PAM module pam_rootok.so referenced in chfn is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_rootok.so
+  Reason: PAM module pam_rootok.so referenced in chsh is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_rootok.so
+  Reason: PAM module pam_rootok.so referenced in runuser is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_rootok.so
+  Reason: PAM module pam_rootok.so referenced in su is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_selinux.so
+  Reason: PAM module pam_selinux.so referenced in login is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_selinux.so
+  Reason: PAM module pam_selinux.so referenced in login is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_shells.so
+  Reason: PAM module pam_shells.so referenced in chsh is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_unix.so
+  Reason: PAM module pam_unix.so referenced in common-account is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_unix.so
+  Reason: PAM module pam_unix.so referenced in common-auth is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_unix.so
+  Reason: PAM module pam_unix.so referenced in common-password is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_unix.so
+  Reason: PAM module pam_unix.so referenced in common-session is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_unix.so
+  Reason: PAM module pam_unix.so referenced in common-session-noninteractive is writable
+[CRITICAL] /lib/x86_64-linux-gnu/security/pam_unix.so
+  Reason: PAM module pam_unix.so referenced in runuser is writable
+[CRITICAL] /opt/lab/pam_helper.sh
+  Reason: Script executed by pam_exec in lab_test_auth is writable
+
+=== Kernel Sysctl Hardening ===
+[CRITICAL] kernel.yama.ptrace_scope = 0 (expected 1 or 2 or 3)
+  Reason: Ptrace scope unrestricted (0) — unprivileged processes can inject memory into same-UID processes
+[HIGH] /proc/kcore = writable (expected no-access)
+  Reason: Kernel core memory dump '/proc/kcore' is writable by current user — permits direct raw kernel/physical memory manipulation
+[MEDIUM] kernel.kptr_restrict = 0 (expected 1 or 2)
+  Reason: Kernel pointers exposed in /proc — aids kernel exploit ROP/payload alignment
+
+=== Systemd Unit Overrides ===
+[CRITICAL] /etc/systemd/system/cron.service.d (cron)
+  Reason: Systemd override directory '/etc/systemd/system/cron.service.d' for service 'cron' is writable by current user
+[CRITICAL] /etc/systemd/system/cron.service.d/10-custom.conf (cron)
+  Reason: Systemd drop-in override file '/etc/systemd/system/cron.service.d/10-custom.conf' (service 'cron') is writable by current user
+[CRITICAL] /etc/systemd/system/lab-dummy.service.d (lab-dummy)
+  Reason: Systemd override directory '/etc/systemd/system/lab-dummy.service.d' for service 'lab-dummy' is writable by current user
+[CRITICAL] /etc/systemd/system/lab-dummy.service.d/override.conf (lab-dummy)
+  Reason: Systemd drop-in override file '/etc/systemd/system/lab-dummy.service.d/override.conf' (service 'lab-dummy') is writable by current user
+[CRITICAL] /opt/lab/backup.sh (lab-dummy)
+  Reason: Executable '/opt/lab/backup.sh' referenced in systemd override '/etc/systemd/system/lab-dummy.service.d/override.conf' is writable by current user
+[CRITICAL] /opt/lab/cron_override.sh (cron)
+  Reason: Executable '/opt/lab/cron_override.sh' referenced in systemd override '/etc/systemd/system/cron.service.d/10-custom.conf' is writable by current user
+
+=== Unprivileged Namespaces & SubUID ===
+[MEDIUM] userns_unprivileged_enabled (all)
+  Reason: Unprivileged user namespaces enabled (kernel.unprivileged_userns_clone=1) — expands kernel attack surface for namespace-based LPEs
+
+=== Udev Event Rules ===
+[CRITICAL] /lib/udev/rules.d/85-hwclock.rules (RUN+=)
+  Reason: Executable '/usr/lib/udev/hwclock-set' referenced in udev rule '/lib/udev/rules.d/85-hwclock.rules' (RUN+=) is writable by current user — executes as root on kernel device events
+[CRITICAL] /lib/udev/rules.d/85-hwclock.rules (file_permissions)
+  Reason: Udev rule file '/lib/udev/rules.d/85-hwclock.rules' is writable by current user — allows adding arbitrary 'RUN+="/path/payload"' for root code execution on kernel device events
+[CRITICAL] /lib/udev/rules.d/96-e2scrub.rules (file_permissions)
+  Reason: Udev rule file '/lib/udev/rules.d/96-e2scrub.rules' is writable by current user — allows adding arbitrary 'RUN+="/path/payload"' for root code execution on kernel device events
+[CRITICAL] /usr/lib/udev/rules.d/85-hwclock.rules (RUN+=)
+  Reason: Executable '/usr/lib/udev/hwclock-set' referenced in udev rule '/usr/lib/udev/rules.d/85-hwclock.rules' (RUN+=) is writable by current user — executes as root on kernel device events
+[CRITICAL] /usr/lib/udev/rules.d/85-hwclock.rules (file_permissions)
+  Reason: Udev rule file '/usr/lib/udev/rules.d/85-hwclock.rules' is writable by current user — allows adding arbitrary 'RUN+="/path/payload"' for root code execution on kernel device events
+[CRITICAL] /usr/lib/udev/rules.d/96-e2scrub.rules (file_permissions)
+  Reason: Udev rule file '/usr/lib/udev/rules.d/96-e2scrub.rules' is writable by current user — allows adding arbitrary 'RUN+="/path/payload"' for root code execution on kernel device events
+
+=== Cron & Timer Directory Permissions ===
+[CRITICAL] /etc/cron.d
+  Reason: Directory '/etc/cron.d' is writable by current user — unprivileged user can drop new crontab or systemd unit files to execute arbitrary commands as root
+[CRITICAL] /etc/cron.daily
+  Reason: Directory '/etc/cron.daily' is writable by current user — unprivileged user can drop new crontab or systemd unit files to execute arbitrary commands as root
+[CRITICAL] /etc/cron.hourly
+  Reason: Directory '/etc/cron.hourly' is writable by current user — unprivileged user can drop new crontab or systemd unit files to execute arbitrary commands as root
+[CRITICAL] /etc/cron.monthly
+  Reason: Directory '/etc/cron.monthly' is writable by current user — unprivileged user can drop new crontab or systemd unit files to execute arbitrary commands as root
+[CRITICAL] /etc/cron.weekly
+  Reason: Directory '/etc/cron.weekly' is writable by current user — unprivileged user can drop new crontab or systemd unit files to execute arbitrary commands as root
+[CRITICAL] /etc/crontab
+  Reason: Directory '/etc/crontab' is writable by current user — unprivileged user can drop new crontab or systemd unit files to execute arbitrary commands as root
+[CRITICAL] /etc/systemd/system
+  Reason: Directory '/etc/systemd/system' is writable by current user — unprivileged user can drop new crontab or systemd unit files to execute arbitrary commands as root
+[CRITICAL] /var/spool/cron
+  Reason: Directory '/var/spool/cron' is writable by current user — unprivileged user can drop new crontab or systemd unit files to execute arbitrary commands as root
+[CRITICAL] /var/spool/cron/crontabs
+  Reason: Directory '/var/spool/cron/crontabs' is writable by current user — unprivileged user can drop new crontab or systemd unit files to execute arbitrary commands as root
+
+=== Dynamic Linker & NSS ===
+[CRITICAL] /etc/ld.so.conf
+  Reason: /etc/ld.so.conf is writable by current user — appending a writable library directory allows global shared library injection
+[CRITICAL] /etc/ld.so.conf.d
+  Reason: /etc/ld.so.conf.d directory is writable by current user — dropping a custom .conf file hijacks shared library loading for all system binaries
+[CRITICAL] /etc/nsswitch.conf
+  Reason: /etc/nsswitch.conf is writable by current user — modifying NSS service mappings allows redirecting password/group lookups to custom libraries
+[CRITICAL] /lib/x86_64-linux-gnu
+  Reason: Dynamic linker search directory '/lib/x86_64-linux-gnu' is writable by current user — planting a malicious shared library (.so) hijacks privileged binaries
+[CRITICAL] /opt/lab/libs
+  Reason: Dynamic linker search directory '/opt/lab/libs' is writable by current user — planting a malicious shared library (.so) hijacks privileged binaries
+[CRITICAL] /usr/lib/x86_64-linux-gnu
+  Reason: Dynamic linker search directory '/usr/lib/x86_64-linux-gnu' is writable by current user — planting a malicious shared library (.so) hijacks privileged binaries
+[CRITICAL] /usr/local/lib
+  Reason: Dynamic linker search directory '/usr/local/lib' is writable by current user — planting a malicious shared library (.so) hijacks privileged binaries
+
+=== Modprobe Kernel Module Rules ===
+[CRITICAL] /etc/modprobe.d
+  Reason: Modprobe directory '/etc/modprobe.d' is writable by current user — dropping a custom config with 'install <module> <cmd>' grants root code execution upon socket/module trigger
+[CRITICAL] /etc/modprobe.d/lab_hook.conf
+  Reason: Modprobe configuration file '/etc/modprobe.d/lab_hook.conf' is writable by current user
+[CRITICAL] /opt/lab/mod_hook.sh
+  Reason: Modprobe install command target '/opt/lab/mod_hook.sh' (referenced in /etc/modprobe.d/lab_hook.conf) is writable by current user
+
+=== Cloud Metadata & Kubernetes ===
+[CRITICAL] Kubernetes — Kubernetes in-cluster ServiceAccount token is mounted and readable — permits cluster API interaction via kubectl or curl
+
+=== Python VirtualEnvs & Wrappers ===
+[CRITICAL] /usr/local/bin/entrypoint.sh (WrapperScript)
+  Reason: Wrapper executable '/usr/local/bin/entrypoint.sh' is writable by current user — if executed by root or admin users, grants code execution
+[CRITICAL] /usr/local/bin/find_suid (WrapperScript)
+  Reason: Wrapper executable '/usr/local/bin/find_suid' is writable by current user — if executed by root or admin users, grants code execution
+[CRITICAL] /usr/local/bin/linpeas.sh (WrapperScript)
+  Reason: Wrapper executable '/usr/local/bin/linpeas.sh' is writable by current user — if executed by root or admin users, grants code execution
+[CRITICAL] /usr/local/bin/python_cap (WrapperScript)
+  Reason: Wrapper executable '/usr/local/bin/python_cap' is writable by current user — if executed by root or admin users, grants code execution
+[CRITICAL] /usr/local/bin/setup_mock_env.sh (WrapperScript)
+  Reason: Wrapper executable '/usr/local/bin/setup_mock_env.sh' is writable by current user — if executed by root or admin users, grants code execution
+[CRITICAL] /usr/local/bin/talaria (WrapperScript)
+  Reason: Wrapper executable '/usr/local/bin/talaria' is writable by current user — if executed by root or admin users, grants code execution
+[CRITICAL] /usr/local/bin/wall_sgid (WrapperScript)
+  Reason: Wrapper executable '/usr/local/bin/wall_sgid' is writable by current user — if executed by root or admin users, grants code execution
+
+=== Python Library Hijacking ===
+[HIGH] Writable Search Path ()
+  Path: /usr/lib/python3/dist-packages
+  Reason: System-wide Python module path '/usr/lib/python3/dist-packages' is writable by unprivileged user
+  Exploit: Plant a malicious 'requests.py' in /usr/lib/python3/dist-packages: echo 'import os; os.setuid(0); os.system("/bin/bash")' > /usr/lib/python3/dist-packages/requests.py
+[HIGH] Writable Search Path ()
+  Path: /usr/local/lib/python3.11/dist-packages
+  Reason: System-wide Python module path '/usr/local/lib/python3.11/dist-packages' is writable by unprivileged user
+  Exploit: Plant a malicious 'requests.py' in /usr/local/lib/python3.11/dist-packages: echo 'import os; os.setuid(0); os.system("/bin/bash")' > /usr/local/lib/python3.11/dist-packages/requests.py
+[HIGH] Writable Search Path ()
+  Path: /var/lib/python
+  Reason: System-wide Python module path '/var/lib/python' is writable by unprivileged user
+  Exploit: Plant a malicious 'requests.py' in /var/lib/python: echo 'import os; os.setuid(0); os.system("/bin/bash")' > /var/lib/python/requests.py
+
+=== Sudoers Drop-In Files ===
+[CRITICAL] /etc/sudoers.d
+  Reason: Directory '/etc/sudoers.d' is writable by current user — unprivileged user can drop custom sudoers rules granting passwordless root access
+  Remediation: chown root:root /etc/sudoers.d && chmod 0750 /etc/sudoers.d
+[CRITICAL] /etc/sudoers.d/custom_app_rules
+  Reason: Sudoers drop-in file '/etc/sudoers.d/custom_app_rules' is writable by current user — rules can be appended/modified to grant passwordless root
+  Remediation: chown root:root /etc/sudoers.d/custom_app_rules && chmod 0440 /etc/sudoers.d/custom_app_rules
+
+=== Shell Startup & Environment Files ===
+[HIGH] /etc/environment
+  Reason: System-wide /etc/environment file is writable — can inject malicious environment variables (e.g., PATH manipulation or LD_PRELOAD) during login
+  Remediation: chown root:root /etc/environment && chmod 0644 /etc/environment
+
+=== Persistent Fstab Mount Configuration ===
+[CRITICAL] /mnt/lab_usb (ext4, opts: user,exec)
+  Reason: Partition '/mnt/lab_usb' permits unprivileged user mounting WITHOUT 'nosuid' — attacker can mount custom image containing SUID root shell
+  Remediation: Add 'nosuid,nodev,noexec' to options in /etc/fstab for /mnt/lab_usb
+
+=== Snap & Flatpak SUID Confinement ===
+[MEDIUM] mockapp ( )
+  Reason: Snap package 'mockapp' is configured with 'confinement: devmode' — runs with full host system access and bypasses AppArmor sandboxing
+  Remediation: Reinstall snap 'mockapp' in strict mode: snap refresh mockapp --jailmode
+
+=== xinetd Service Configurations ===
+[CRITICAL] lab_svc (Config: /etc/xinetd.d/lab_svc, Binary: /opt/lab/bin/xinetd_server)
+  Reason: Target server binary '/opt/lab/bin/xinetd_server' configured in xinetd service 'lab_svc' is writable by current user — replacing binary achieves root execution upon service trigger
+  Remediation: chown root:root /opt/lab/bin/xinetd_server && chmod 0755 /opt/lab/bin/xinetd_server
+[CRITICAL] lab_svc (Config: /etc/xinetd.d/lab_svc, Binary: /opt/lab/bin/xinetd_server)
+  Reason: xinetd service configuration file '/etc/xinetd.d/lab_svc' is writable by current user — attacker can modify 'server' directive to execute arbitrary root commands on network connection
+  Remediation: chown root:root /etc/xinetd.d/lab_svc && chmod 0644 /etc/xinetd.d/lab_svc
+
+
+Summary Counts:
+Secrets: 17 | SUID: 1 | SGID: 5 | Sudo: 1 | Sudo Tokens: 2
+Capabilities: 1 | CronJobs: 4 | Timers: 72 | Writeable: 8116
+Network: 3 | NFS: 0 | Processes: 3 | Sockets: 0
+FilePerms: 21 | FilePermsExploit: 2 | Groups: 1 | PATH Hijack: 6
+SSH Keys: 2 | Container: 1 | D-Bus: 0 | Services: 0 | Packages: 5
+Vulnerabilities: 2 | Sessions: 1 | KernelConfig: 0 | Polkit: 1
+History: 7 | XAuth: 0 | Logrotate: 7 | EnvFile: 3
+PAM: 73 | Sysctl: 3 | SystemdOverrides: 6 | SubUID: 6
+Mounts: 0 | ELF RPATH: 0 | Auditd: 0 | Udev: 6
+CronDirs: 9 | ProcEnv: 0 | LD/NSS: 7 | Modprobe: 3
+CloudMeta: 1 | VenvWrap: 7 | Wildcards: 0 | PythonHijack: 3
+SudoersDropin: 2 | ShellRC: 1 | AtJobs: 0 | Fstab: 1
+SnapAudit: 1 | GitHooks: 0 | Xinetd: 2

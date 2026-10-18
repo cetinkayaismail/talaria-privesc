@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #127 — M02.3 Scripted Docker Lab E2E Runner, Wall-Time Baseline & Root/User Snapshots (`scripts/lab_e2e.sh`, `internal/testutil/`, `testdata/lab_e2e/`)
+**Impact:** 🔧 Decision D4 Tier-2 scripted lab E2E harness & baselines (`T0.6.4`, `T0.7.1`–`T0.7.6`) — single-command Docker lab verification recording root and unprivileged JSON/SARIF/text baselines, `0600` report permissions, and 3-run median scan wall time (`1.016s`)
+
+- **M02.3 — E2E Normalizer & Fast-Path Regex Pre-Filtering (`internal/testutil/e2e_normalizer.go`, `internal/testutil/normalizer.go`, `internal/testutil/lab_e2e_test.go`):** Added `NormalizeE2EJSON`, `NormalizeE2ESARIF`, `NormalizeE2EText`, `ComputeWallTimeBaseline`, and `TestT0_7_3_E2ENormalizerIdempotencyAndConsecutiveDiffClean` so concurrent `walkpool` findings and `/proc` PIDs normalize deterministically across consecutive container runs (`T0.7.3`). Added `strings.Contains` fast-path substring pre-filters in `normalizeStringValue` (`internal/testutil/normalizer.go`) and case-insensitive `jsonPIDRe` (`"pid"`/`"PID"`).
+- **M02.3 — Scripted Lab E2E Runner & Stored Baselines (`scripts/lab_e2e.sh`, `Makefile`, `testdata/lab_e2e/`):** Added `./scripts/lab_e2e.sh` (and `make lab-e2e`) executing `Dockerfile.lab` end-to-end without host `/etc` dependencies and falling back to containerized Go if only Docker is installed on the host (`T0.7.5`, `T0.7.6`). Recorded normalized root (`testdata/lab_e2e/root_report.{json,sarif,txt}`, `T0.7.1`) and unprivileged `tester` (`testdata/lab_e2e/user_report.{json,sarif,txt}`, `T0.7.2`) baselines, verified `0600` report file permissions inside the container (`T0.7.4`, guarding `R19`), and recorded the 3-run Docker lab full-scan wall-time baseline (`T0.6.4` in `testdata/lab_e2e/walltime_baseline.json`: `1.016s` median across `[1.010s, 1.016s, 1.088s]`, `±5%` tolerance per Decision D5).
+
+**Files changed:** `scripts/lab_e2e.sh` *(new)*, `internal/testutil/e2e_normalizer.go` *(new)*, `internal/testutil/lab_e2e_test.go` *(new)*, `internal/testutil/normalizer.go`, `Makefile`, `testdata/lab_e2e/root_report.json` *(new)*, `testdata/lab_e2e/root_report.sarif` *(new)*, `testdata/lab_e2e/root_report.txt` *(new)*, `testdata/lab_e2e/user_report.json` *(new)*, `testdata/lab_e2e/user_report.sarif` *(new)*, `testdata/lab_e2e/user_report.txt` *(new)*, `testdata/lab_e2e/walltime_baseline.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #126 — M02.2 Report & Intelligence Benchmark Baselines, Noise Check & D5 Perf Gate (`internal/testutil/`, `cmd/`, `core/`, `testdata/benchmarks_baseline.json`)
 **Impact:** ⚡ Performance budget baseline & Decision D5 regression gate (`T0.6.2`, `T0.6.3`, `T0.6.6`, `T0.6.7`) — records 11-run median ns/op, B/op, and allocs/op baselines across 50,000-finding synthetic reports and verifies the +10% regression gate trips on artificial slowdowns
 

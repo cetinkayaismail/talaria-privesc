@@ -1,0 +1,249 @@
+Talaria Scan Report
+===================
+Scan Time: 2026-01-01T00:00:00Z
+Target: tester @ /
+
+=== Secrets ===
+[CRITICAL] /home/alice/.ssh/id_rsa
+  Type: Critical File (id_rsa)
+[CRITICAL] /home/dba/.bash_history
+  Type: Critical File (.bash_history)
+[CRITICAL] /home/developer/.bash_history
+  Type: Critical File (.bash_history)
+[CRITICAL] /home/devops/.bash_history
+  Type: Critical File (.bash_history)
+[CRITICAL] /home/tester/.aws/credentials
+  Type: Critical File (credentials)
+[CRITICAL] /home/tester/.bash_history
+  Type: Critical File (.bash_history)
+[CRITICAL] /home/tester/.ssh/id_rsa
+  Type: Critical File (id_rsa)
+[CRITICAL] /home/webadmin/.bash_history
+  Type: Critical File (.bash_history)
+[CRITICAL] /tmp/.backups/alice_id_rsa
+  Type: Critical File (id_rsa)
+[HIGH] /etc/lab_config/app.conf
+  Type: Content Match
+
+=== Sudo Tokens & TTY Hijack ===
+[CRITICAL] Writable /etc/sudoers.d Directory
+  Reason: The /etc/sudoers.d directory is writable — dropping a new sudoers file grants instant passwordless root
+
+=== Capabilities ===
+[CRITICAL] /usr/local/bin/python_cap
+  Caps: cap_setuid=ep
+
+=== Writable Files ===
+[CRITICAL] /etc/sudoers.d/custom_app_rules
+  Reason: Critical system file is world-writable. High risk of system compromise.
+[CRITICAL] /etc/update-motd.d/00-header
+  Reason: An update-motd.d script is writable. Attackers can modify it to execute malicious commands as root on login.
+[CRITICAL] /etc/update-motd.d/00-header
+  Reason: Root-owned executable is writable. Critical privilege escalation vector.
+[CRITICAL] /opt/deploy_repo/.git/hooks/post-merge
+  Reason: Root-owned executable is writable. Critical privilege escalation vector.
+[CRITICAL] /opt/lab/backup.sh
+  Reason: Root-owned executable is writable. Critical privilege escalation vector.
+[CRITICAL] /opt/lab/mod_hook.sh
+  Reason: Root-owned executable is writable. Critical privilege escalation vector.
+[CRITICAL] /opt/lab/pam_helper.sh
+  Reason: Root-owned executable is writable. Critical privilege escalation vector.
+[CRITICAL] /opt/lab/postrotate_hook.sh
+  Reason: Root-owned executable is writable. Critical privilege escalation vector.
+[HIGH] /opt/devops/sync.sh
+  Reason: Writable executable owned by another user. High risk of lateral movement.
+[HIGH] /opt/projects/app_launcher.sh
+  Reason: Writable executable owned by another user. High risk of lateral movement.
+
+=== Cron Jobs ===
+[CRITICAL] /opt/devops/sync.sh
+  Reason: Cron executes a WRITABLE target: /opt/devops/sync.sh
+[CRITICAL] /opt/lab/backup.sh
+  Reason: Cron executes a WRITABLE target: /opt/lab/backup.sh
+
+=== Processes ===
+[CRITICAL] PID 10 (root) — runuser -u dba -- env DB_PASSWORD=SuperSecretDatabasePass2026! MYSQL_PWD=db_master_pass_99 DATABASE_URL=postgres://dba:ClusterSecret2026@127.0.0.1:5432/production python3 -c import time; time.sleep(86400)
+[CRITICAL] PID 12 (root) — runuser -u tester -- env DB_PASSWORD=TesterInternalDatabasePass! GITHUB_TOKEN=ghp_testertoken1234567890 VAULT_TOKEN=s.mockvaulttoken999 python3 -c import time; time.sleep(86400)
+[CRITICAL] PID 14 (root) — runuser -u developer -- env GITHUB_TOKEN=ghp_mocktoken1234567890abcdef AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY VAULT_TOKEN=s.mockvaulttoken999 python3 -c import time; time.sleep(86400)
+[CRITICAL] PID 16 (root) — python3 -c import time; time.sleep(86400) --admin-key=MasterRootKey2026! --token=tok_live_privesc999 --database=mysql://root:RootPassWord2026@localhost/sys
+
+=== File Permissions ===
+[CRITICAL] /etc/sudoers.d/custom_app_rules (0666)
+  Issue: Writable sudoers drop-in: /etc/sudoers.d/custom_app_rules — add 'ALL=(ALL) NOPASSWD: ALL' to gain instant root
+
+=== File Permissions Exploit ===
+[CRITICAL] /usr/local/bin/find_suid — PATH Hijacking (Binary Strings)
+[CRITICAL] /usr/local/bin/wall_sgid — PATH Hijacking (Binary Strings)
+
+=== SSH Keys ===
+[CRITICAL] /home/alice/.ssh/id_rsa (private_key)
+  Reason: Readable private key belonging to 'alice' → copy to attacker: chmod 400 id_rsa && ssh -i id_rsa alice@<target>
+
+=== Ptrace Scope ===
+[CRITICAL] Scope: 0
+  Reason: ptrace_scope=0: unrestricted — any process can ptrace any other process. Allows for cross-process memory injection.
+
+=== Package Managers ===
+[CRITICAL] apt
+  Reason: Existing package configuration file '/etc/apt/apt.conf.d/99lab-update' is writable by unprivileged user.
+[CRITICAL] doas
+  Reason: /etc/doas.conf is writable by current user. Arbitrary nopass commands can be injected.
+[CRITICAL] dpkg
+  Reason: DPKG hook configuration directory is writable. Adding a post-invoke/pre-invoke directive executes arbitrary commands as root during package installations.
+[HIGH] apt
+  Reason: APT sources.list.d repository directory is writable. An unprivileged user can inject malicious package repositories.
+[HIGH] apt
+  Reason: APT trusted GPG keyring directory is writable. An unprivileged user can drop rogue signing keys.
+
+=== System Vulnerabilities ===
+[INFO] CVE-2026-23111 — nf_tables Use-After-Free (Kernel 6.12.94+deb13-amd64) [Running inside container/CI — kernel is managed by underlying host infrastructure, skipping pipeline block]
+[INFO] CVE-2026-31431 — Copy Fail (Kernel 6.12.94+deb13-amd64) [Running inside container/CI — kernel is managed by underlying host infrastructure, skipping pipeline block]
+[INFO] CVE-2026-31673 — AF_UNIX Diagnostic Race (Kernel 6.12.94+deb13-amd64) [Running inside container/CI — kernel is managed by underlying host infrastructure, skipping pipeline block]
+[INFO] CVE-2026-43284 — Dirty Frag (Kernel 6.12.94+deb13-amd64) [Running inside container/CI — kernel is managed by underlying host infrastructure, skipping pipeline block]
+[INFO] CVE-2026-43494 — PinTheft (Kernel 6.12.94+deb13-amd64) [Running inside container/CI — kernel is managed by underlying host infrastructure, skipping pipeline block]
+[INFO] CVE-2026-43503 — DirtyClone (Kernel 6.12.94+deb13-amd64) [Running inside container/CI — kernel is managed by underlying host infrastructure, skipping pipeline block]
+[INFO] CVE-2026-46243 — CIFSwitch (Kernel 6.12.94+deb13-amd64) [Running inside container/CI — kernel is managed by underlying host infrastructure, skipping pipeline block]
+[INFO] CVE-2026-46300 — Fragnesia (Kernel 6.12.94+deb13-amd64) [Running inside container/CI — kernel is managed by underlying host infrastructure, skipping pipeline block]
+[INFO] CVE-2026-46331 — pedit COW (Kernel 6.12.94+deb13-amd64) [Running inside container/CI — kernel is managed by underlying host infrastructure, skipping pipeline block]
+[INFO] CVE-2026-46333 — ptrace Path Flaw (Kernel 6.12.94+deb13-amd64) [Running inside container/CI — kernel is managed by underlying host infrastructure, skipping pipeline block]
+
+=== Session Hijack ===
+[CRITICAL] /tmp/tmux-1004/default (owner: webadmin)
+  Reason: Tmux socket writable — can hijack session of user webadmin
+
+=== Polkit Rules ===
+[CRITICAL] /etc/polkit-1/rules.d/50-lab.rules — org.freedesktop.policykit.exec (Any User)
+
+=== Shell History Secrets ===
+[CRITICAL] /home/dba/.bash_history:1
+  Cmd: mysql -u root -p'Sup********' -h db.production.internal
+[CRITICAL] /home/dba/.bash_history:3
+  Cmd: mysqldump -u admin -p'DbD********' enterprise_db > /tmp/backup.sql
+[CRITICAL] /home/developer/.bash_history:2
+  Cmd: curl -H "Authorization: Bearer ghp********" https://api.github.internal/user
+[CRITICAL] /home/developer/.bash_history:3
+  Cmd: npm login --registry=https://npm.internal --password='Npm********'
+[CRITICAL] /home/devops/.bash_history:2
+  Cmd: sshpass -p 'Dev********' ssh admin@cluster.internal
+[CRITICAL] /home/tester/.bash_history:2
+  Cmd: mysql -u dbuser -p'Sec********' -h 127.0.0.1
+[CRITICAL] /home/webadmin/.bash_history:2
+  Cmd: mysql -u wp_user -p'Wor********' wordpress_live
+
+=== Logrotate ===
+[HIGH] /etc/logrotate.d/lab_app
+  Reason: Logrotate config '/etc/logrotate.d/lab_app' references writable postrotate script(s): /opt/lab/postrotate_hook.sh — modifying them causes code execution as root during log rotation.
+
+=== Systemd EnvironmentFile ===
+[HIGH] /etc/systemd/system/lab-dummy.service → /etc/default/lab_service
+  Reason: EnvironmentFile '/etc/default/lab_service' referenced by systemd service '/etc/systemd/system/lab-dummy.service' is writable by the current user. The file already contains PATH= — modify it to prepend a writable directory with a malicious binary that executes as root on service restart. (Note: /etc/default/ files are sometimes intentionally writable as user-override configs — verify this is unintentional.)
+
+=== PAM Security Policies ===
+[CRITICAL] /etc/pam.d/lab_test_auth
+  Reason: PAM configuration file is writable by current user (authentication bypass vector)
+[CRITICAL] /opt/lab/pam_helper.sh
+  Reason: Script executed by pam_exec in lab_test_auth is writable
+
+=== Kernel Sysctl Hardening ===
+[CRITICAL] kernel.yama.ptrace_scope = 0 (expected 1 or 2 or 3)
+  Reason: Ptrace scope unrestricted (0) — unprivileged processes can inject memory into same-UID processes
+[HIGH] /proc/kcore = writable (expected no-access)
+  Reason: Kernel core memory dump '/proc/kcore' is writable by current user — permits direct raw kernel/physical memory manipulation
+[MEDIUM] kernel.kptr_restrict = 0 (expected 1 or 2)
+  Reason: Kernel pointers exposed in /proc — aids kernel exploit ROP/payload alignment
+
+=== Systemd Unit Overrides ===
+[CRITICAL] /etc/systemd/system/cron.service.d (cron)
+  Reason: Systemd override directory '/etc/systemd/system/cron.service.d' for service 'cron' is writable by current user
+[CRITICAL] /etc/systemd/system/cron.service.d/10-custom.conf (cron)
+  Reason: Systemd drop-in override file '/etc/systemd/system/cron.service.d/10-custom.conf' (service 'cron') is writable by current user
+[CRITICAL] /etc/systemd/system/lab-dummy.service.d (lab-dummy)
+  Reason: Systemd override directory '/etc/systemd/system/lab-dummy.service.d' for service 'lab-dummy' is writable by current user
+[CRITICAL] /etc/systemd/system/lab-dummy.service.d/override.conf (lab-dummy)
+  Reason: Systemd drop-in override file '/etc/systemd/system/lab-dummy.service.d/override.conf' (service 'lab-dummy') is writable by current user
+[CRITICAL] /opt/lab/backup.sh (lab-dummy)
+  Reason: Executable '/opt/lab/backup.sh' referenced in systemd override '/etc/systemd/system/lab-dummy.service.d/override.conf' is writable by current user
+[CRITICAL] /opt/lab/cron_override.sh (cron)
+  Reason: Executable '/opt/lab/cron_override.sh' referenced in systemd override '/etc/systemd/system/cron.service.d/10-custom.conf' is writable by current user
+
+=== Unprivileged Namespaces & SubUID ===
+[MEDIUM] subgid_allocation (tester)
+  Reason: Current user 'tester' possesses subgid range allocation (65536 IDs starting at 100000) — enables rootless container mapping
+[MEDIUM] subuid_allocation (tester)
+  Reason: Current user 'tester' possesses subuid range allocation (65536 IDs starting at 100000) — enables rootless container mapping
+[MEDIUM] userns_unprivileged_enabled (all)
+  Reason: Unprivileged user namespaces enabled (kernel.unprivileged_userns_clone=1) — expands kernel attack surface for namespace-based LPEs
+
+=== Exposed Process Environment Secrets ===
+[CRITICAL] PID 18 (python3 -c import time; time.sleep(86400)) — Key: DB_PASSWORD (Preview: Test********)
+  Reason: Process 'python3 -c import time; time.sleep(86400)' (PID 18) exposes sensitive environment variable 'DB_PASSWORD' in /proc/<PID>/environ
+[CRITICAL] PID 18 (python3 -c import time; time.sleep(86400)) — Key: GITHUB_TOKEN (Preview: ghp_********)
+  Reason: Process 'python3 -c import time; time.sleep(86400)' (PID 18) exposes sensitive environment variable 'GITHUB_TOKEN' in /proc/<PID>/environ
+[CRITICAL] PID 18 (python3 -c import time; time.sleep(86400)) — Key: VAULT_TOKEN (Preview: s.mo********)
+  Reason: Process 'python3 -c import time; time.sleep(86400)' (PID 18) exposes sensitive environment variable 'VAULT_TOKEN' in /proc/<PID>/environ
+
+=== Dynamic Linker & NSS ===
+[CRITICAL] /opt/lab/libs
+  Reason: Dynamic linker search directory '/opt/lab/libs' is writable by current user — planting a malicious shared library (.so) hijacks privileged binaries
+
+=== Modprobe Kernel Module Rules ===
+[CRITICAL] /opt/lab/mod_hook.sh
+  Reason: Modprobe install command target '/opt/lab/mod_hook.sh' (referenced in /etc/modprobe.d/lab_hook.conf) is writable by current user
+
+=== Cloud Metadata & Kubernetes ===
+[CRITICAL] Kubernetes — Kubernetes in-cluster ServiceAccount token is mounted and readable — permits cluster API interaction via kubectl or curl
+
+=== Sudoers Drop-In Files ===
+[CRITICAL] /etc/sudoers.d
+  Reason: Directory '/etc/sudoers.d' is writable by current user — unprivileged user can drop custom sudoers rules granting passwordless root access
+  Remediation: chown root:root /etc/sudoers.d && chmod 0750 /etc/sudoers.d
+[CRITICAL] /etc/sudoers.d/custom_app_rules
+  Reason: Sudoers drop-in file '/etc/sudoers.d/custom_app_rules' is writable by current user — rules can be appended/modified to grant passwordless root
+  Remediation: chown root:root /etc/sudoers.d/custom_app_rules && chmod 0440 /etc/sudoers.d/custom_app_rules
+
+=== Shell Startup & Environment Files ===
+[HIGH] /etc/environment
+  Reason: System-wide /etc/environment file is writable — can inject malicious environment variables (e.g., PATH manipulation or LD_PRELOAD) during login
+  Remediation: chown root:root /etc/environment && chmod 0644 /etc/environment
+
+=== Persistent Fstab Mount Configuration ===
+[CRITICAL] /mnt/lab_usb (ext4, opts: user,exec)
+  Reason: Partition '/mnt/lab_usb' permits unprivileged user mounting WITHOUT 'nosuid' — attacker can mount custom image containing SUID root shell
+  Remediation: Add 'nosuid,nodev,noexec' to options in /etc/fstab for /mnt/lab_usb
+
+=== Snap & Flatpak SUID Confinement ===
+[MEDIUM] mockapp ( )
+  Reason: Snap package 'mockapp' is configured with 'confinement: devmode' — runs with full host system access and bypasses AppArmor sandboxing
+  Remediation: Reinstall snap 'mockapp' in strict mode: snap refresh mockapp --jailmode
+
+=== Shared Git Repository Hooks ===
+[CRITICAL] /opt/deploy_repo (Hook: post-merge, Owner UID: 0)
+  Reason: Git hook script '/opt/deploy_repo/.git/hooks/post-merge' in repository owned by UID 0 is writable by current user — arbitrary command execution when repository owner performs git commands
+  Remediation: chown root:root /opt/deploy_repo/.git/hooks/post-merge && chmod 0755 /opt/deploy_repo/.git/hooks/post-merge
+[HIGH] /opt/deploy_repo (Hook: (directory), Owner UID: 0)
+  Reason: Shared Git repository at '/opt/deploy_repo' is owned by UID 0 but has a writable hooks directory — attacker can create post-merge or pre-commit hooks that execute as owner during git operations
+  Remediation: chown -R root:root /opt/deploy_repo/.git/hooks && chmod 0755 /opt/deploy_repo/.git/hooks
+
+=== xinetd Service Configurations ===
+[CRITICAL] lab_svc (Config: /etc/xinetd.d/lab_svc, Binary: /opt/lab/bin/xinetd_server)
+  Reason: Target server binary '/opt/lab/bin/xinetd_server' configured in xinetd service 'lab_svc' is writable by current user — replacing binary achieves root execution upon service trigger
+  Remediation: chown root:root /opt/lab/bin/xinetd_server && chmod 0755 /opt/lab/bin/xinetd_server
+[CRITICAL] lab_svc (Config: /etc/xinetd.d/lab_svc, Binary: /opt/lab/bin/xinetd_server)
+  Reason: xinetd service configuration file '/etc/xinetd.d/lab_svc' is writable by current user — attacker can modify 'server' directive to execute arbitrary root commands on network connection
+  Remediation: chown root:root /etc/xinetd.d/lab_svc && chmod 0644 /etc/xinetd.d/lab_svc
+
+
+Summary Counts:
+Secrets: 10 | SUID: 1 | SGID: 5 | Sudo: 0 | Sudo Tokens: 1
+Capabilities: 1 | CronJobs: 2 | Timers: 0 | Writeable: 11
+Network: 3 | NFS: 0 | Processes: 9 | Sockets: 0
+FilePerms: 1 | FilePermsExploit: 2 | Groups: 2 | PATH Hijack: 0
+SSH Keys: 1 | Container: 1 | D-Bus: 0 | Services: 0 | Packages: 5
+Vulnerabilities: 2 | Sessions: 1 | KernelConfig: 0 | Polkit: 1
+History: 7 | XAuth: 0 | Logrotate: 1 | EnvFile: 1
+PAM: 2 | Sysctl: 3 | SystemdOverrides: 6 | SubUID: 6
+Mounts: 0 | ELF RPATH: 0 | Auditd: 0 | Udev: 0
+CronDirs: 0 | ProcEnv: 3 | LD/NSS: 1 | Modprobe: 1
+CloudMeta: 1 | VenvWrap: 0 | Wildcards: 0 | PythonHijack: 0
+SudoersDropin: 2 | ShellRC: 1 | AtJobs: 0 | Fstab: 1
+SnapAudit: 1 | GitHooks: 2 | Xinetd: 2

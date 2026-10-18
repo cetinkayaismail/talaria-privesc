@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M02",
- "next_subpart": "M02: 3. Lab E2E script + baselines.",
+ "next_subpart": "M02: 4. CI tier wiring (build tags/env guard); optional nightly workflow.",
  "status": {
   "M00": "done",
   "M01": "done",

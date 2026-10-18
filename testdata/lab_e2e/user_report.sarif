@@ -1,0 +1,1450 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Talaria",
+          "version": "2.0.0",
+          "informationUri": "https://github.com/cetinkaya\u003cHOSTNAME\u003e/talaria",
+          "rules": [
+            {
+              "id": "TAL-SEC-001",
+              "name": "ExposedSensitiveFile",
+              "shortDescription": {
+                "text": "Exposed sensitive credential or key file found"
+              },
+              "fullDescription": {
+                "text": "A sensitive file such as a private key, cloud credential, or password file is accessible."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "credentials",
+                  "secrets"
+                ]
+              }
+            },
+            {
+              "id": "TAL-SEC-002",
+              "name": "HardcodedSecretContent",
+              "shortDescription": {
+                "text": "Hardcoded secret content discovered in file"
+              },
+              "fullDescription": {
+                "text": "File contains inline cleartext passwords, API tokens, or credentials."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "credentials",
+                  "secrets"
+                ]
+              }
+            },
+            {
+              "id": "TAL-SUDO-002",
+              "name": "SudoTokenReuse",
+              "shortDescription": {
+                "text": "Active sudo ticket reuse or writable ticket directory"
+              },
+              "fullDescription": {
+                "text": "Unexpired sudo credential allows passwordless elevation or terminal session injection."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "privilege-escalation",
+                  "sudo"
+                ]
+              }
+            },
+            {
+              "id": "TAL-CAP-001",
+              "name": "DangerousFileCapability",
+              "shortDescription": {
+                "text": "Dangerous Linux capability granted to binary"
+              },
+              "fullDescription": {
+                "text": "Binary possesses elevated POSIX capabilities such as CAP_SETUID, CAP_DAC_OVERRIDE, or CAP_SYS_ADMIN."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "privilege-escalation",
+                  "capabilities"
+                ]
+              }
+            },
+            {
+              "id": "TAL-WRIT-001",
+              "name": "WritableSystemFile",
+              "shortDescription": {
+                "text": "Critical system file or script is user-writable"
+              },
+              "fullDescription": {
+                "text": "A privileged script, generator, or configuration file can be modified by unprivileged users."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "privilege-escalation",
+                  "writable-file"
+                ]
+              }
+            },
+            {
+              "id": "TAL-CRON-001",
+              "name": "VulnerableCronJob",
+              "shortDescription": {
+                "text": "Vulnerable or user-writable cron job discovered"
+              },
+              "fullDescription": {
+                "text": "Cron job executes unquoted binaries, writable scripts, or insecure relative paths as root."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "privilege-escalation",
+                  "cron"
+                ]
+              }
+            },
+            {
+              "id": "TAL-ENVF-001",
+              "name": "WritableEnvironmentFile",
+              "shortDescription": {
+                "text": "Systemd EnvironmentFile is user-writable"
+              },
+              "fullDescription": {
+                "text": "Modifying this environment file injects malicious LD_PRELOAD or PATH variables on service restart."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "privilege-escalation",
+                  "systemd"
+                ]
+              }
+            },
+            {
+              "id": "TAL-LOGR-001",
+              "name": "WritableLogrotateConfig",
+              "shortDescription": {
+                "text": "Logrotate configuration file is user-writable"
+              },
+              "fullDescription": {
+                "text": "Modifying this file allows arbitrary command execution via postrotate script directives."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "privilege-escalation",
+                  "logrotate"
+                ]
+              }
+            },
+            {
+              "id": "TAL-PROC-001",
+              "name": "ProcessEnvironmentSecret",
+              "shortDescription": {
+                "text": "Sensitive credential exposed in /proc/[pid]/environ"
+              },
+              "fullDescription": {
+                "text": "Process environment contains accessible passwords, API tokens, or secrets."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "credentials",
+                  "process"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "startTimeUtc": "2026-01-01T00:00:00Z",
+          "properties": {
+            "auditMode": true,
+            "criticalFindings": 24,
+            "highFindings": 15,
+            "lowFindings": 0,
+            "mediumFindings": 0,
+            "targetScanPath": "/",
+            "targetUser": "tester",
+            "totalFindings": 39
+          }
+        }
+      ],
+      "results": [
+        {
+          "ruleId": "TAL-CAP-001",
+          "ruleIndex": 3,
+          "level": "error",
+          "message": {
+            "text": "Dangerous Linux file capability 'cap_setuid=ep' on /usr/local/bin/python_cap"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///usr/local/bin/python_cap"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: setcap -r /usr/local/bin/python_cap"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.1.15 / NIST-AC-6(1)",
+            "remediation": "setcap -r /usr/local/bin/python_cap",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-CRON-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Vulnerable cron entry '/opt/devops/sync.sh' in /etc/cron.d/devops_sync: Cron executes a WRITABLE target: /opt/devops/sync.sh"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/cron.d/devops_sync"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/cron.d/devops_sync \u0026\u0026 chmod 0600 /etc/cron.d/devops_sync"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.2 / NIST-CM-6",
+            "remediation": "chown root:root /etc/cron.d/devops_sync \u0026\u0026 chmod 0600 /etc/cron.d/devops_sync",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-CRON-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Vulnerable cron entry '/opt/lab/backup.sh' in /etc/cron.d/lab_cron: Cron executes a WRITABLE target: /opt/lab/backup.sh"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/cron.d/lab_cron"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/cron.d/lab_cron \u0026\u0026 chmod 0600 /etc/cron.d/lab_cron"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.2 / NIST-CM-6",
+            "remediation": "chown root:root /etc/cron.d/lab_cron \u0026\u0026 chmod 0600 /etc/cron.d/lab_cron",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-ENVF-001",
+          "ruleIndex": 6,
+          "level": "error",
+          "message": {
+            "text": "Writable Systemd EnvironmentFile '/etc/default/lab_service' for service 'lab-dummy' (injection: PATH): EnvironmentFile '/etc/default/lab_service' referenced by systemd service '/etc/systemd/system/lab-dummy.service' is writable by the current user. The file already contains PATH= — modify it to prepend a writable directory with a malicious binary that executes as root on service restart. (Note: /etc/default/ files are sometimes intentionally writable as user-override configs — verify this is unintentional.)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/default/lab_service"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.8",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-LOGR-001",
+          "ruleIndex": 7,
+          "level": "error",
+          "message": {
+            "text": "Writable Logrotate configuration '/etc/logrotate.d/lab_app': Logrotate config '/etc/logrotate.d/lab_app' references writable postrotate script(s): /opt/lab/postrotate_hook.sh — modifying them causes code execution as root during log rotation."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/logrotate.d/lab_app"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /opt/lab/postrotate_hook.sh \u0026\u0026 chmod 0755 /opt/lab/postrotate_hook.sh"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-4.2.1 / NIST-SI-7",
+            "remediation": "chown root:root /opt/lab/postrotate_hook.sh \u0026\u0026 chmod 0755 /opt/lab/postrotate_hook.sh",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-PROC-001",
+          "ruleIndex": 8,
+          "level": "error",
+          "message": {
+            "text": "Exposed secret in PID 18 (python3 -c import time; time.sleep(86400)) environment variable 'DB_PASSWORD': Process 'python3 -c import time; time.sleep(86400)' (PID 18) exposes sensitive environment variable 'DB_PASSWORD' in /proc/\u003cPID\u003e/environ"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///proc/\u003cPID\u003e/environ"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: mount -o remount,hidepid=2 /proc (and avoid passing credentials in env variables)"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "NIST-SC-28 / DISA-STIG-V-230420",
+            "exploitHint": "cat /proc/\u003cPID\u003e/environ | tr '\\0' '\\n' | grep DB_PASSWORD",
+            "remediation": "mount -o remount,hidepid=2 /proc (and avoid passing credentials in env variables)",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-PROC-001",
+          "ruleIndex": 8,
+          "level": "error",
+          "message": {
+            "text": "Exposed secret in PID 18 (python3 -c import time; time.sleep(86400)) environment variable 'GITHUB_TOKEN': Process 'python3 -c import time; time.sleep(86400)' (PID 18) exposes sensitive environment variable 'GITHUB_TOKEN' in /proc/\u003cPID\u003e/environ"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///proc/\u003cPID\u003e/environ"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: mount -o remount,hidepid=2 /proc (and avoid passing credentials in env variables)"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "NIST-SC-28 / DISA-STIG-V-230420",
+            "exploitHint": "cat /proc/\u003cPID\u003e/environ | tr '\\0' '\\n' | grep GITHUB_TOKEN",
+            "remediation": "mount -o remount,hidepid=2 /proc (and avoid passing credentials in env variables)",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-PROC-001",
+          "ruleIndex": 8,
+          "level": "error",
+          "message": {
+            "text": "Exposed secret in PID 18 (python3 -c import time; time.sleep(86400)) environment variable 'VAULT_TOKEN': Process 'python3 -c import time; time.sleep(86400)' (PID 18) exposes sensitive environment variable 'VAULT_TOKEN' in /proc/\u003cPID\u003e/environ"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///proc/\u003cPID\u003e/environ"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: mount -o remount,hidepid=2 /proc (and avoid passing credentials in env variables)"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "NIST-SC-28 / DISA-STIG-V-230420",
+            "exploitHint": "cat /proc/\u003cPID\u003e/environ | tr '\\0' '\\n' | grep VAULT_TOKEN",
+            "remediation": "mount -o remount,hidepid=2 /proc (and avoid passing credentials in env variables)",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Exposed Content Match in /etc/lab_config/app.conf"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/lab_config/app.conf"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /etc/lab_config/app.conf"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-SC-28",
+            "remediation": "chmod 0600 /etc/lab_config/app.conf",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Exposed Critical File (.bash_history) in /home/dba/.bash_history"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/dba/.bash_history"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/dba/.bash_history"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/dba/.bash_history",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Exposed Critical File (.bash_history) in /home/developer/.bash_history"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/developer/.bash_history"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/developer/.bash_history"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/developer/.bash_history",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Exposed Critical File (.bash_history) in /home/devops/.bash_history"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/devops/.bash_history"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/devops/.bash_history"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/devops/.bash_history",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Exposed Critical File (.bash_history) in /home/tester/.bash_history"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/tester/.bash_history"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/tester/.bash_history"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/tester/.bash_history",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Exposed Critical File (.bash_history) in /home/webadmin/.bash_history"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/webadmin/.bash_history"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/webadmin/.bash_history"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/webadmin/.bash_history",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Exposed Critical File (credentials) in /home/tester/.aws/credentials"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/tester/.aws/credentials"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/tester/.aws/credentials"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/tester/.aws/credentials",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Exposed Critical File (id_rsa) in /home/alice/.ssh/id_rsa"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/alice/.ssh/id_rsa"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/alice/.ssh/id_rsa"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/alice/.ssh/id_rsa",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Exposed Critical File (id_rsa) in /home/tester/.ssh/id_rsa"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/tester/.ssh/id_rsa"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/tester/.ssh/id_rsa"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/tester/.ssh/id_rsa",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Exposed Critical File (id_rsa) in /tmp/.backups/alice_id_rsa"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///tmp/.backups/alice_id_rsa"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /tmp/.backups/alice_id_rsa"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /tmp/.backups/alice_id_rsa",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-002",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret snippet discovered in /etc/lab_config/app.conf: Credential in comment: Database credential user:admin \u0026 pass:SuperSecret2026!"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/lab_config/app.conf"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /etc/lab_config/app.conf"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /etc/lab_config/app.conf",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-002",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret snippet discovered in /home/alice/.ssh/id_rsa: Preview: -----BEGIN OPENSSH PRIVATE KEY-----"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/alice/.ssh/id_rsa"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/alice/.ssh/id_rsa"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/alice/.ssh/id_rsa",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-002",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret snippet discovered in /home/dba/.bash_history: Preview: mysql -u root -p'SuperSecretDatabaseMasterPass2026!' -h db.production.internal"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/dba/.bash_history"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/dba/.bash_history"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/dba/.bash_history",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-002",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret snippet discovered in /home/developer/.bash_history: Preview: git clone https://gitlab.internal/platform/core-api.git"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/developer/.bash_history"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/developer/.bash_history"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/developer/.bash_history",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-002",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret snippet discovered in /home/devops/.bash_history: Preview: aws configure set aws_secret_access_key 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/devops/.bash_history"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/devops/.bash_history"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/devops/.bash_history",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-002",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret snippet discovered in /home/tester/.aws/credentials: Preview: [default]"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/tester/.aws/credentials"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/tester/.aws/credentials"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/tester/.aws/credentials",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-002",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret snippet discovered in /home/tester/.bash_history: Preview: cd /var/www/html"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/tester/.bash_history"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/tester/.bash_history"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/tester/.bash_history",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-002",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret snippet discovered in /home/tester/.ssh/id_rsa: Preview: -----BEGIN OPENSSH PRIVATE KEY-----"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/tester/.ssh/id_rsa"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/tester/.ssh/id_rsa"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/tester/.ssh/id_rsa",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-002",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret snippet discovered in /home/webadmin/.bash_history: Preview: redis-cli -a 'RedisClusterProductionAuth2026!' keys \"*\""
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/webadmin/.bash_history"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/webadmin/.bash_history"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/webadmin/.bash_history",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-002",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret snippet discovered in /tmp/.backups/alice_id_rsa: Preview: -----BEGIN OPENSSH PRIVATE KEY-----"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///tmp/.backups/alice_id_rsa"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /tmp/.backups/alice_id_rsa"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /tmp/.backups/alice_id_rsa",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SUDO-002",
+          "ruleIndex": 2,
+          "level": "error",
+          "message": {
+            "text": "Active sudo ticket or writable timestamp vector: Writable /etc/sudoers.d Directory (The /etc/sudoers.d directory is writable — dropping a new sudoers file grants instant passwordless root)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/sudoers.d"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/sudoers.d \u0026\u0026 chmod 0750 /etc/sudoers.d"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.3.1 / NIST-AC-6",
+            "exploitHint": "echo 'tester ALL=(ALL) NOPASSWD:ALL' \u003e /etc/sudoers.d/99-pwn \u0026\u0026 sudo -l",
+            "remediation": "chown root:root /etc/sudoers.d \u0026\u0026 chmod 0750 /etc/sudoers.d",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 4,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/etc/sudoers.d/custom_app_rules' (Writable (Root)): Critical system file is world-writable. High risk of system compromise."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/sudoers.d/custom_app_rules"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /etc/sudoers.d/custom_app_rules \u0026\u0026 chown root:root /etc/sudoers.d/custom_app_rules"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-CM-6",
+            "remediation": "chmod o-w,g-w /etc/sudoers.d/custom_app_rules \u0026\u0026 chown root:root /etc/sudoers.d/custom_app_rules",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 4,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/etc/update-motd.d/00-header' (Writable (Root)): Root-owned executable is writable. Critical privilege escalation vector."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/update-motd.d/00-header"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /etc/update-motd.d/00-header \u0026\u0026 chown root:root /etc/update-motd.d/00-header"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-CM-6",
+            "remediation": "chmod o-w,g-w /etc/update-motd.d/00-header \u0026\u0026 chown root:root /etc/update-motd.d/00-header",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 4,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/etc/update-motd.d/00-header' (Writable update-motd.d Script): An update-motd.d script is writable. Attackers can modify it to execute malicious commands as root on login."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/update-motd.d/00-header"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 4,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/opt/deploy_repo/.git/hooks/post-merge' (Writable (Root)): Root-owned executable is writable. Critical privilege escalation vector."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///opt/deploy_repo/.git/hooks/post-merge"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /opt/deploy_repo/.git/hooks/post-merge \u0026\u0026 chown root:root /opt/deploy_repo/.git/hooks/post-merge"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-CM-6",
+            "remediation": "chmod o-w,g-w /opt/deploy_repo/.git/hooks/post-merge \u0026\u0026 chown root:root /opt/deploy_repo/.git/hooks/post-merge",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 4,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/opt/devops/sync.sh' (Writable (Other User)): Writable executable owned by another user. High risk of lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///opt/devops/sync.sh"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /opt/devops/sync.sh"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /opt/devops/sync.sh",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 4,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/opt/lab/backup.sh' (Writable (Root)): Root-owned executable is writable. Critical privilege escalation vector."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///opt/lab/backup.sh"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /opt/lab/backup.sh \u0026\u0026 chown root:root /opt/lab/backup.sh"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-CM-6",
+            "remediation": "chmod o-w,g-w /opt/lab/backup.sh \u0026\u0026 chown root:root /opt/lab/backup.sh",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 4,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/opt/lab/mod_hook.sh' (Writable (Root)): Root-owned executable is writable. Critical privilege escalation vector."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///opt/lab/mod_hook.sh"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /opt/lab/mod_hook.sh \u0026\u0026 chown root:root /opt/lab/mod_hook.sh"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-CM-6",
+            "remediation": "chmod o-w,g-w /opt/lab/mod_hook.sh \u0026\u0026 chown root:root /opt/lab/mod_hook.sh",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 4,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/opt/lab/pam_helper.sh' (Writable (Root)): Root-owned executable is writable. Critical privilege escalation vector."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///opt/lab/pam_helper.sh"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /opt/lab/pam_helper.sh \u0026\u0026 chown root:root /opt/lab/pam_helper.sh"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-CM-6",
+            "remediation": "chmod o-w,g-w /opt/lab/pam_helper.sh \u0026\u0026 chown root:root /opt/lab/pam_helper.sh",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 4,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/opt/lab/postrotate_hook.sh' (Writable (Root)): Root-owned executable is writable. Critical privilege escalation vector."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///opt/lab/postrotate_hook.sh"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /opt/lab/postrotate_hook.sh \u0026\u0026 chown root:root /opt/lab/postrotate_hook.sh"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-CM-6",
+            "remediation": "chmod o-w,g-w /opt/lab/postrotate_hook.sh \u0026\u0026 chown root:root /opt/lab/postrotate_hook.sh",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 4,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/opt/projects/app_launcher.sh' (Writable (Other User)): Writable executable owned by another user. High risk of lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///opt/projects/app_launcher.sh"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /opt/projects/app_launcher.sh"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /opt/projects/app_launcher.sh",
+            "riskLevel": "HIGH"
+          }
+        }
+      ]
+    }
+  ]
+}

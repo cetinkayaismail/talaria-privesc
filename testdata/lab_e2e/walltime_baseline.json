@@ -1,0 +1,10 @@
+{
+  "runs": 3,
+  "run_seconds": [
+    1.168,
+    1.221,
+    1.205
+  ],
+  "median_seconds": 1.205,
+  "tolerance_ratio": 0.05
+}

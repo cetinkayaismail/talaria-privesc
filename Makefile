@@ -1,4 +1,4 @@
-.PHONY: all help build build-static cross-compile test test-race test-coverage vet fmt verify clean run
+.PHONY: all help build build-static cross-compile test test-race test-coverage vet fmt verify clean run lab-e2e
 
 GO ?= $(shell which go 2>/dev/null || echo /usr/local/go/bin/go)
 BINARY_NAME=talaria
@@ -70,3 +70,6 @@ clean: ## Clean compiled binaries, test artifacts, and distribution packages
 
 run: build ## Compile and execute a local scan
 	./$(BINARY_NAME) --scan all
+
+lab-e2e: ## Execute Docker lab E2E verification against stored baselines (D4 Tier 2)
+	./scripts/lab_e2e.sh

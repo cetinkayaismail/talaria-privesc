@@ -1,0 +1,5264 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Talaria",
+          "version": "2.0.0",
+          "informationUri": "https://github.com/cetinkaya\u003cHOSTNAME\u003e/talaria",
+          "rules": [
+            {
+              "id": "TAL-SEC-001",
+              "name": "ExposedSensitiveFile",
+              "shortDescription": {
+                "text": "Exposed sensitive credential or key file found"
+              },
+              "fullDescription": {
+                "text": "A sensitive file such as a private key, cloud credential, or password file is accessible."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "credentials",
+                  "secrets"
+                ]
+              }
+            },
+            {
+              "id": "TAL-SEC-002",
+              "name": "HardcodedSecretContent",
+              "shortDescription": {
+                "text": "Hardcoded secret content discovered in file"
+              },
+              "fullDescription": {
+                "text": "File contains inline cleartext passwords, API tokens, or credentials."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "credentials",
+                  "secrets"
+                ]
+              }
+            },
+            {
+              "id": "TAL-SUDO-001",
+              "name": "InsecureSudoRule",
+              "shortDescription": {
+                "text": "Insecure or exploitable sudo rule"
+              },
+              "fullDescription": {
+                "text": "Sudoers configuration grants unprivileged users execution rights on exploitable commands."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "privilege-escalation",
+                  "sudo"
+                ]
+              }
+            },
+            {
+              "id": "TAL-SUDO-002",
+              "name": "SudoTokenReuse",
+              "shortDescription": {
+                "text": "Active sudo ticket reuse or writable ticket directory"
+              },
+              "fullDescription": {
+                "text": "Unexpired sudo credential allows passwordless elevation or terminal session injection."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "privilege-escalation",
+                  "sudo"
+                ]
+              }
+            },
+            {
+              "id": "TAL-CAP-001",
+              "name": "DangerousFileCapability",
+              "shortDescription": {
+                "text": "Dangerous Linux capability granted to binary"
+              },
+              "fullDescription": {
+                "text": "Binary possesses elevated POSIX capabilities such as CAP_SETUID, CAP_DAC_OVERRIDE, or CAP_SYS_ADMIN."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "privilege-escalation",
+                  "capabilities"
+                ]
+              }
+            },
+            {
+              "id": "TAL-WRIT-001",
+              "name": "WritableSystemFile",
+              "shortDescription": {
+                "text": "Critical system file or script is user-writable"
+              },
+              "fullDescription": {
+                "text": "A privileged script, generator, or configuration file can be modified by unprivileged users."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "privilege-escalation",
+                  "writable-file"
+                ]
+              }
+            },
+            {
+              "id": "TAL-CRON-001",
+              "name": "VulnerableCronJob",
+              "shortDescription": {
+                "text": "Vulnerable or user-writable cron job discovered"
+              },
+              "fullDescription": {
+                "text": "Cron job executes unquoted binaries, writable scripts, or insecure relative paths as root."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "privilege-escalation",
+                  "cron"
+                ]
+              }
+            },
+            {
+              "id": "TAL-CRON-002",
+              "name": "WritableCronDirectory",
+              "shortDescription": {
+                "text": "Cron drop-in directory is user-writable"
+              },
+              "fullDescription": {
+                "text": "Unprivileged users can inject new scheduled jobs into /etc/cron.* to execute code as root."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "privilege-escalation",
+                  "cron"
+                ]
+              }
+            },
+            {
+              "id": "TAL-PYTH-001",
+              "name": "PythonLibraryHijack",
+              "shortDescription": {
+                "text": "Python sys.path or standard library directory writable"
+              },
+              "fullDescription": {
+                "text": "Root-owned Python script or global site-packages directory allows library injection."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "privilege-escalation",
+                  "python"
+                ]
+              }
+            },
+            {
+              "id": "TAL-ENVF-001",
+              "name": "WritableEnvironmentFile",
+              "shortDescription": {
+                "text": "Systemd EnvironmentFile is user-writable"
+              },
+              "fullDescription": {
+                "text": "Modifying this environment file injects malicious LD_PRELOAD or PATH variables on service restart."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "privilege-escalation",
+                  "systemd"
+                ]
+              }
+            },
+            {
+              "id": "TAL-LOGR-001",
+              "name": "WritableLogrotateConfig",
+              "shortDescription": {
+                "text": "Logrotate configuration file is user-writable"
+              },
+              "fullDescription": {
+                "text": "Modifying this file allows arbitrary command execution via postrotate script directives."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "privilege-escalation",
+                  "logrotate"
+                ]
+              }
+            },
+            {
+              "id": "TAL-TMPF-001",
+              "name": "InsecureTmpfilesDropin",
+              "shortDescription": {
+                "text": "systemd-tmpfiles configuration allows root privilege escalation"
+              },
+              "fullDescription": {
+                "text": "A writable systemd-tmpfiles configuration or insecure directive allows an unprivileged user to modify root-owned system files."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "privilege-escalation",
+                  "systemd",
+                  "tmpfiles"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "startTimeUtc": "2026-01-01T00:00:00Z",
+          "properties": {
+            "auditMode": true,
+            "criticalFindings": 78,
+            "highFindings": 81,
+            "lowFindings": 0,
+            "mediumFindings": 0,
+            "targetScanPath": "/",
+            "targetUser": "root",
+            "totalFindings": 159
+          }
+        }
+      ],
+      "results": [
+        {
+          "ruleId": "TAL-CAP-001",
+          "ruleIndex": 4,
+          "level": "error",
+          "message": {
+            "text": "Dangerous Linux file capability 'cap_setuid=ep' on /usr/local/bin/python_cap"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///usr/local/bin/python_cap"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: setcap -r /usr/local/bin/python_cap"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.1.15 / NIST-AC-6(1)",
+            "remediation": "setcap -r /usr/local/bin/python_cap",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-CRON-001",
+          "ruleIndex": 6,
+          "level": "error",
+          "message": {
+            "text": "Vulnerable cron entry '/opt/devops/sync.sh' in /etc/cron.d/devops_sync: Cron executes a WRITABLE target: /opt/devops/sync.sh"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/cron.d/devops_sync"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/cron.d/devops_sync \u0026\u0026 chmod 0600 /etc/cron.d/devops_sync"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.2 / NIST-CM-6",
+            "remediation": "chown root:root /etc/cron.d/devops_sync \u0026\u0026 chmod 0600 /etc/cron.d/devops_sync",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-CRON-001",
+          "ruleIndex": 6,
+          "level": "error",
+          "message": {
+            "text": "Vulnerable cron entry '/opt/lab/backup.sh' in /etc/cron.d/lab_cron: Cron executes a WRITABLE target: /opt/lab/backup.sh"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/cron.d/lab_cron"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/cron.d/lab_cron \u0026\u0026 chmod 0600 /etc/cron.d/lab_cron"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.2 / NIST-CM-6",
+            "remediation": "chown root:root /etc/cron.d/lab_cron \u0026\u0026 chmod 0600 /etc/cron.d/lab_cron",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-CRON-001",
+          "ruleIndex": 6,
+          "level": "error",
+          "message": {
+            "text": "Vulnerable cron entry 'PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin' in /etc/crontab: Writable crontab sets dangerous env var PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin — can hijack root job execution"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/crontab"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-CRON-001",
+          "ruleIndex": 6,
+          "level": "error",
+          "message": {
+            "text": "Vulnerable cron entry 'SHELL=/bin/sh' in /etc/crontab: Writable crontab sets dangerous env var SHELL=/bin/sh — can hijack root job execution"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/crontab"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-CRON-002",
+          "ruleIndex": 7,
+          "level": "error",
+          "message": {
+            "text": "Writable cron directory '/etc/cron.d': Directory '/etc/cron.d' is writable by current user — unprivileged user can drop new crontab or systemd unit files to execute arbitrary commands as root"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/cron.d"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/cron.d \u0026\u0026 chmod 0700 /etc/cron.d"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.7 / DISA-STIG-V-230380",
+            "exploitHint": "echo '* * * * * root /tmp/rootshell' \u003e /etc/cron.d/evil_cron",
+            "remediation": "chown root:root /etc/cron.d \u0026\u0026 chmod 0700 /etc/cron.d",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-CRON-002",
+          "ruleIndex": 7,
+          "level": "error",
+          "message": {
+            "text": "Writable cron directory '/etc/cron.daily': Directory '/etc/cron.daily' is writable by current user — unprivileged user can drop new crontab or systemd unit files to execute arbitrary commands as root"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/cron.daily"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/cron.daily \u0026\u0026 chmod 0700 /etc/cron.daily"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.7 / DISA-STIG-V-230380",
+            "exploitHint": "echo '* * * * * root /tmp/rootshell' \u003e /etc/cron.daily/evil_cron",
+            "remediation": "chown root:root /etc/cron.daily \u0026\u0026 chmod 0700 /etc/cron.daily",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-CRON-002",
+          "ruleIndex": 7,
+          "level": "error",
+          "message": {
+            "text": "Writable cron directory '/etc/cron.hourly': Directory '/etc/cron.hourly' is writable by current user — unprivileged user can drop new crontab or systemd unit files to execute arbitrary commands as root"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/cron.hourly"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/cron.hourly \u0026\u0026 chmod 0700 /etc/cron.hourly"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.7 / DISA-STIG-V-230380",
+            "exploitHint": "echo '* * * * * root /tmp/rootshell' \u003e /etc/cron.hourly/evil_cron",
+            "remediation": "chown root:root /etc/cron.hourly \u0026\u0026 chmod 0700 /etc/cron.hourly",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-CRON-002",
+          "ruleIndex": 7,
+          "level": "error",
+          "message": {
+            "text": "Writable cron directory '/etc/cron.monthly': Directory '/etc/cron.monthly' is writable by current user — unprivileged user can drop new crontab or systemd unit files to execute arbitrary commands as root"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/cron.monthly"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/cron.monthly \u0026\u0026 chmod 0700 /etc/cron.monthly"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.7 / DISA-STIG-V-230380",
+            "exploitHint": "echo '* * * * * root /tmp/rootshell' \u003e /etc/cron.monthly/evil_cron",
+            "remediation": "chown root:root /etc/cron.monthly \u0026\u0026 chmod 0700 /etc/cron.monthly",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-CRON-002",
+          "ruleIndex": 7,
+          "level": "error",
+          "message": {
+            "text": "Writable cron directory '/etc/cron.weekly': Directory '/etc/cron.weekly' is writable by current user — unprivileged user can drop new crontab or systemd unit files to execute arbitrary commands as root"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/cron.weekly"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/cron.weekly \u0026\u0026 chmod 0700 /etc/cron.weekly"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.7 / DISA-STIG-V-230380",
+            "exploitHint": "echo '* * * * * root /tmp/rootshell' \u003e /etc/cron.weekly/evil_cron",
+            "remediation": "chown root:root /etc/cron.weekly \u0026\u0026 chmod 0700 /etc/cron.weekly",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-CRON-002",
+          "ruleIndex": 7,
+          "level": "error",
+          "message": {
+            "text": "Writable cron directory '/etc/crontab': Directory '/etc/crontab' is writable by current user — unprivileged user can drop new crontab or systemd unit files to execute arbitrary commands as root"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/crontab"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/crontab \u0026\u0026 chmod 0600 /etc/crontab"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.7 / DISA-STIG-V-230380",
+            "exploitHint": "echo '* * * * * root /tmp/rootshell' \u003e /etc/crontab/evil_cron",
+            "remediation": "chown root:root /etc/crontab \u0026\u0026 chmod 0600 /etc/crontab",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-CRON-002",
+          "ruleIndex": 7,
+          "level": "error",
+          "message": {
+            "text": "Writable cron directory '/etc/systemd/system': Directory '/etc/systemd/system' is writable by current user — unprivileged user can drop new crontab or systemd unit files to execute arbitrary commands as root"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/systemd/system"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/systemd/system \u0026\u0026 chmod 0755 /etc/systemd/system"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.7 / DISA-STIG-V-230380",
+            "exploitHint": "echo '* * * * * root /tmp/rootshell' \u003e /etc/systemd/system/evil_cron",
+            "remediation": "chown root:root /etc/systemd/system \u0026\u0026 chmod 0755 /etc/systemd/system",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-CRON-002",
+          "ruleIndex": 7,
+          "level": "error",
+          "message": {
+            "text": "Writable cron directory '/var/spool/cron': Directory '/var/spool/cron' is writable by current user — unprivileged user can drop new crontab or systemd unit files to execute arbitrary commands as root"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///var/spool/cron"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /var/spool/cron \u0026\u0026 chmod 0700 /var/spool/cron"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.7 / DISA-STIG-V-230380",
+            "exploitHint": "echo '* * * * * root /tmp/rootshell' \u003e /var/spool/cron/evil_cron",
+            "remediation": "chown root:root /var/spool/cron \u0026\u0026 chmod 0700 /var/spool/cron",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-CRON-002",
+          "ruleIndex": 7,
+          "level": "error",
+          "message": {
+            "text": "Writable cron directory '/var/spool/cron/crontabs': Directory '/var/spool/cron/crontabs' is writable by current user — unprivileged user can drop new crontab or systemd unit files to execute arbitrary commands as root"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///var/spool/cron/crontabs"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /var/spool/cron/crontabs \u0026\u0026 chmod 0700 /var/spool/cron/crontabs"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.7 / DISA-STIG-V-230380",
+            "exploitHint": "echo '* * * * * root /tmp/rootshell' \u003e /var/spool/cron/crontabs/evil_cron",
+            "remediation": "chown root:root /var/spool/cron/crontabs \u0026\u0026 chmod 0700 /var/spool/cron/crontabs",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-ENVF-001",
+          "ruleIndex": 9,
+          "level": "error",
+          "message": {
+            "text": "Writable Systemd EnvironmentFile '/etc/default/cron' for service 'cron' (injection: GENERIC): EnvironmentFile '/etc/default/cron' referenced by systemd service '/lib/systemd/system/cron.service' is writable by the current user. Inject 'LD_PRELOAD=/tmp/evil.so' or 'PATH=/tmp:$PATH' into this file to execute arbitrary code as root the next time the service is restarted. (Note: /etc/default/ files are sometimes intentionally writable as user-override configs — verify this is unintentional.)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/default/cron"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.8",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-ENVF-001",
+          "ruleIndex": 9,
+          "level": "error",
+          "message": {
+            "text": "Writable Systemd EnvironmentFile '/etc/default/cron' for service 'cron' (injection: GENERIC): EnvironmentFile '/etc/default/cron' referenced by systemd service '/usr/lib/systemd/system/cron.service' is writable by the current user. Inject 'LD_PRELOAD=/tmp/evil.so' or 'PATH=/tmp:$PATH' into this file to execute arbitrary code as root the next time the service is restarted. (Note: /etc/default/ files are sometimes intentionally writable as user-override configs — verify this is unintentional.)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/default/cron"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.8",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-ENVF-001",
+          "ruleIndex": 9,
+          "level": "error",
+          "message": {
+            "text": "Writable Systemd EnvironmentFile '/etc/default/lab_service' for service 'lab-dummy' (injection: PATH): EnvironmentFile '/etc/default/lab_service' referenced by systemd service '/etc/systemd/system/lab-dummy.service' is writable by the current user. The file already contains PATH= — modify it to prepend a writable directory with a malicious binary that executes as root on service restart. (Note: /etc/default/ files are sometimes intentionally writable as user-override configs — verify this is unintentional.)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/default/lab_service"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.8",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-LOGR-001",
+          "ruleIndex": 10,
+          "level": "error",
+          "message": {
+            "text": "Writable Logrotate configuration '/etc/logrotate.conf': Logrotate config '/etc/logrotate.conf' is writable. Injecting 'postrotate' commands causes them to execute as root during the next log rotation."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/logrotate.conf"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/logrotate.conf \u0026\u0026 chmod 0644 /etc/logrotate.conf"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-4.2.1 / NIST-AU-9",
+            "remediation": "chown root:root /etc/logrotate.conf \u0026\u0026 chmod 0644 /etc/logrotate.conf",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-LOGR-001",
+          "ruleIndex": 10,
+          "level": "error",
+          "message": {
+            "text": "Writable Logrotate configuration '/etc/logrotate.d/alternatives': Logrotate config '/etc/logrotate.d/alternatives' is writable. Injecting 'postrotate' commands causes them to execute as root during the next log rotation."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/logrotate.d/alternatives"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/logrotate.d/alternatives \u0026\u0026 chmod 0644 /etc/logrotate.d/alternatives"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-4.2.1 / NIST-AU-9",
+            "remediation": "chown root:root /etc/logrotate.d/alternatives \u0026\u0026 chmod 0644 /etc/logrotate.d/alternatives",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-LOGR-001",
+          "ruleIndex": 10,
+          "level": "error",
+          "message": {
+            "text": "Writable Logrotate configuration '/etc/logrotate.d/apt': Logrotate config '/etc/logrotate.d/apt' is writable. Injecting 'postrotate' commands causes them to execute as root during the next log rotation."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/logrotate.d/apt"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/logrotate.d/apt \u0026\u0026 chmod 0644 /etc/logrotate.d/apt"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-4.2.1 / NIST-AU-9",
+            "remediation": "chown root:root /etc/logrotate.d/apt \u0026\u0026 chmod 0644 /etc/logrotate.d/apt",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-LOGR-001",
+          "ruleIndex": 10,
+          "level": "error",
+          "message": {
+            "text": "Writable Logrotate configuration '/etc/logrotate.d/btmp': Logrotate config '/etc/logrotate.d/btmp' is writable. Injecting 'postrotate' commands causes them to execute as root during the next log rotation."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/logrotate.d/btmp"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/logrotate.d/btmp \u0026\u0026 chmod 0644 /etc/logrotate.d/btmp"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-4.2.1 / NIST-AU-9",
+            "remediation": "chown root:root /etc/logrotate.d/btmp \u0026\u0026 chmod 0644 /etc/logrotate.d/btmp",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-LOGR-001",
+          "ruleIndex": 10,
+          "level": "error",
+          "message": {
+            "text": "Writable Logrotate configuration '/etc/logrotate.d/dpkg': Logrotate config '/etc/logrotate.d/dpkg' is writable. Injecting 'postrotate' commands causes them to execute as root during the next log rotation."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/logrotate.d/dpkg"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/logrotate.d/dpkg \u0026\u0026 chmod 0644 /etc/logrotate.d/dpkg"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-4.2.1 / NIST-AU-9",
+            "remediation": "chown root:root /etc/logrotate.d/dpkg \u0026\u0026 chmod 0644 /etc/logrotate.d/dpkg",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-LOGR-001",
+          "ruleIndex": 10,
+          "level": "error",
+          "message": {
+            "text": "Writable Logrotate configuration '/etc/logrotate.d/lab_app': Logrotate config '/etc/logrotate.d/lab_app' is writable. Injecting 'postrotate' commands causes them to execute as root during the next log rotation. Existing postrotate scripts: /opt/lab/postrotate_hook.sh"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/logrotate.d/lab_app"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/logrotate.d/lab_app \u0026\u0026 chmod 0644 /etc/logrotate.d/lab_app"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-4.2.1 / NIST-AU-9",
+            "remediation": "chown root:root /etc/logrotate.d/lab_app \u0026\u0026 chmod 0644 /etc/logrotate.d/lab_app",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-LOGR-001",
+          "ruleIndex": 10,
+          "level": "error",
+          "message": {
+            "text": "Writable Logrotate configuration '/etc/logrotate.d/wtmp': Logrotate config '/etc/logrotate.d/wtmp' is writable. Injecting 'postrotate' commands causes them to execute as root during the next log rotation."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/logrotate.d/wtmp"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/logrotate.d/wtmp \u0026\u0026 chmod 0644 /etc/logrotate.d/wtmp"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-4.2.1 / NIST-AU-9",
+            "remediation": "chown root:root /etc/logrotate.d/wtmp \u0026\u0026 chmod 0644 /etc/logrotate.d/wtmp",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-PYTH-001",
+          "ruleIndex": 8,
+          "level": "error",
+          "message": {
+            "text": "Python search path hijacking on '/usr/lib/python3/dist-packages' (type: Writable Search Path): System-wide Python module path '/usr/lib/python3/dist-packages' is writable by unprivileged user"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///usr/lib/python3/dist-packages"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /usr/lib/python3/dist-packages \u0026\u0026 chmod 0755 /usr/lib/python3/dist-packages"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.8 / NIST-AC-6",
+            "exploitHint": "Plant a malicious 'requests.py' in /usr/lib/python3/dist-packages: echo 'import os; os.setuid(0); os.system(\"/bin/bash\")' \u003e /usr/lib/python3/dist-packages/requests.py",
+            "remediation": "chown root:root /usr/lib/python3/dist-packages \u0026\u0026 chmod 0755 /usr/lib/python3/dist-packages",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-PYTH-001",
+          "ruleIndex": 8,
+          "level": "error",
+          "message": {
+            "text": "Python search path hijacking on '/usr/local/lib/python3.11/dist-packages' (type: Writable Search Path): System-wide Python module path '/usr/local/lib/python3.11/dist-packages' is writable by unprivileged user"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///usr/local/lib/python3.11/dist-packages"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /usr/local/lib/python3.11/dist-packages \u0026\u0026 chmod 0755 /usr/local/lib/python3.11/dist-packages"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.8 / NIST-AC-6",
+            "exploitHint": "Plant a malicious 'requests.py' in /usr/local/lib/python3.11/dist-packages: echo 'import os; os.setuid(0); os.system(\"/bin/bash\")' \u003e /usr/local/lib/python3.11/dist-packages/requests.py",
+            "remediation": "chown root:root /usr/local/lib/python3.11/dist-packages \u0026\u0026 chmod 0755 /usr/local/lib/python3.11/dist-packages",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-PYTH-001",
+          "ruleIndex": 8,
+          "level": "error",
+          "message": {
+            "text": "Python search path hijacking on '/var/lib/python' (type: Writable Search Path): System-wide Python module path '/var/lib/python' is writable by unprivileged user"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///var/lib/python"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /var/lib/python \u0026\u0026 chmod 0755 /var/lib/python"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.8 / NIST-AC-6",
+            "exploitHint": "Plant a malicious 'requests.py' in /var/lib/python: echo 'import os; os.setuid(0); os.system(\"/bin/bash\")' \u003e /var/lib/python/requests.py",
+            "remediation": "chown root:root /var/lib/python \u0026\u0026 chmod 0755 /var/lib/python",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Exposed Content Match in /etc/lab_config/app.conf"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/lab_config/app.conf"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /etc/lab_config/app.conf"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-SC-28",
+            "remediation": "chmod 0600 /etc/lab_config/app.conf",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Exposed Content Match in /etc/sudoers.d/developer_nopasswd"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/sudoers.d/developer_nopasswd"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /etc/sudoers.d/developer_nopasswd"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-SC-28",
+            "remediation": "chmod 0600 /etc/sudoers.d/developer_nopasswd",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Exposed Content Match in /etc/sudoers.d/developer_root"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/sudoers.d/developer_root"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /etc/sudoers.d/developer_root"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-SC-28",
+            "remediation": "chmod 0600 /etc/sudoers.d/developer_root",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Exposed Critical File (.bash_history) in /home/dba/.bash_history"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/dba/.bash_history"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/dba/.bash_history"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/dba/.bash_history",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Exposed Critical File (.bash_history) in /home/developer/.bash_history"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/developer/.bash_history"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/developer/.bash_history"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/developer/.bash_history",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Exposed Critical File (.bash_history) in /home/devops/.bash_history"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/devops/.bash_history"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/devops/.bash_history"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/devops/.bash_history",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Exposed Critical File (.bash_history) in /home/tester/.bash_history"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/tester/.bash_history"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/tester/.bash_history"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/tester/.bash_history",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Exposed Critical File (.bash_history) in /home/webadmin/.bash_history"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/webadmin/.bash_history"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/webadmin/.bash_history"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/webadmin/.bash_history",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Exposed Critical File (credentials) in /home/tester/.aws/credentials"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/tester/.aws/credentials"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/tester/.aws/credentials"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/tester/.aws/credentials",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Exposed Critical File (gshadow) in /etc/gshadow"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/gshadow"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /etc/gshadow"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /etc/gshadow",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Exposed Critical File (gshadow-) in /etc/gshadow-"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/gshadow-"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /etc/gshadow-"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /etc/gshadow-",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Exposed Critical File (id_rsa) in /home/alice/.ssh/id_rsa"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/alice/.ssh/id_rsa"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/alice/.ssh/id_rsa"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/alice/.ssh/id_rsa",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Exposed Critical File (id_rsa) in /home/tester/.ssh/id_rsa"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/tester/.ssh/id_rsa"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/tester/.ssh/id_rsa"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/tester/.ssh/id_rsa",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Exposed Critical File (id_rsa) in /tmp/.backups/alice_id_rsa"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///tmp/.backups/alice_id_rsa"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /tmp/.backups/alice_id_rsa"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /tmp/.backups/alice_id_rsa",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Exposed Critical File (shadow) in /etc/shadow"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/shadow"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /etc/shadow"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /etc/shadow",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Exposed Critical File (shadow-) in /etc/shadow-"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/shadow-"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /etc/shadow-"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /etc/shadow-",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Exposed Critical File (sudoers) in /etc/sudoers"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/sudoers"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /etc/sudoers"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /etc/sudoers",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-002",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret snippet discovered in /etc/gshadow-: Preview: root:*::"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/gshadow-"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /etc/gshadow-"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /etc/gshadow-",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-002",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret snippet discovered in /etc/gshadow: Preview: root:*::"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/gshadow"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /etc/gshadow"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /etc/gshadow",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-002",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret snippet discovered in /etc/lab_config/app.conf: Credential in comment: Database credential user:admin \u0026 pass:SuperSecret2026!"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/lab_config/app.conf"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /etc/lab_config/app.conf"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /etc/lab_config/app.conf",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-002",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret snippet discovered in /etc/shadow-: Preview: root:*:20689:0:99999:7:::"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/shadow-"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /etc/shadow-"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /etc/shadow-",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-002",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret snippet discovered in /etc/shadow: Preview: root:*:20689:0:99999:7:::"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/shadow"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /etc/shadow"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /etc/shadow",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-002",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret snippet discovered in /etc/sudoers.d/developer_nopasswd: ALL: /opt/developer/build.sh"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/sudoers.d/developer_nopasswd"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /etc/sudoers.d/developer_nopasswd"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /etc/sudoers.d/developer_nopasswd",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-002",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret snippet discovered in /etc/sudoers.d/developer_root: ALL: /usr/bin/find"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/sudoers.d/developer_root"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /etc/sudoers.d/developer_root"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /etc/sudoers.d/developer_root",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-002",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret snippet discovered in /etc/sudoers: Preview: #"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/sudoers"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /etc/sudoers"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /etc/sudoers",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-002",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret snippet discovered in /home/alice/.ssh/id_rsa: Preview: -----BEGIN OPENSSH PRIVATE KEY-----"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/alice/.ssh/id_rsa"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/alice/.ssh/id_rsa"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/alice/.ssh/id_rsa",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-002",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret snippet discovered in /home/dba/.bash_history: Preview: mysql -u root -p'SuperSecretDatabaseMasterPass2026!' -h db.production.internal"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/dba/.bash_history"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/dba/.bash_history"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/dba/.bash_history",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-002",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret snippet discovered in /home/developer/.bash_history: Preview: git clone https://gitlab.internal/platform/core-api.git"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/developer/.bash_history"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/developer/.bash_history"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/developer/.bash_history",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-002",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret snippet discovered in /home/devops/.bash_history: Preview: aws configure set aws_secret_access_key 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/devops/.bash_history"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/devops/.bash_history"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/devops/.bash_history",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-002",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret snippet discovered in /home/tester/.aws/credentials: Preview: [default]"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/tester/.aws/credentials"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/tester/.aws/credentials"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/tester/.aws/credentials",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-002",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret snippet discovered in /home/tester/.bash_history: Preview: cd /var/www/html"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/tester/.bash_history"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/tester/.bash_history"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/tester/.bash_history",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-002",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret snippet discovered in /home/tester/.ssh/id_rsa: Preview: -----BEGIN OPENSSH PRIVATE KEY-----"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/tester/.ssh/id_rsa"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/tester/.ssh/id_rsa"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/tester/.ssh/id_rsa",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-002",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret snippet discovered in /home/webadmin/.bash_history: Preview: redis-cli -a 'RedisClusterProductionAuth2026!' keys \"*\""
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/webadmin/.bash_history"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /home/webadmin/.bash_history"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /home/webadmin/.bash_history",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SEC-002",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret snippet discovered in /tmp/.backups/alice_id_rsa: Preview: -----BEGIN OPENSSH PRIVATE KEY-----"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///tmp/.backups/alice_id_rsa"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod 0600 /tmp/.backups/alice_id_rsa"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+            "remediation": "chmod 0600 /tmp/.backups/alice_id_rsa",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-SUDO-001",
+          "ruleIndex": 2,
+          "level": "error",
+          "message": {
+            "text": "Sudo rule allows command 'ALL' as run_as 'ALL : ALL' (NoPassword: false): Direct shell escape or SETENV privilege"
+          },
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: visudo -f /etc/sudoers (remove NOPASSWD/SETENV and restrict command arguments)"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.3.4 / DISA-STIG-V-230534",
+            "remediation": "visudo -f /etc/sudoers (remove NOPASSWD/SETENV and restrict command arguments)",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-SUDO-002",
+          "ruleIndex": 3,
+          "level": "error",
+          "message": {
+            "text": "Active sudo ticket or writable timestamp vector: Active Sudo Session Token (Current user has an active, valid sudo timestamp token. Commands can be run with root privileges without entering a password!)"
+          },
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: Configure 'Defaults timestamp_timeout=0' in /etc/sudoers to disable ticket caching, or run 'sudo -k' after privileged tasks"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.3.4 / NIST-AC-2",
+            "exploitHint": "sudo /bin/bash (or 'sudo su -') immediately spawns a root shell without authentication",
+            "remediation": "Configure 'Defaults timestamp_timeout=0' in /etc/sudoers to disable ticket caching, or run 'sudo -k' after privileged tasks",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-SUDO-002",
+          "ruleIndex": 3,
+          "level": "error",
+          "message": {
+            "text": "Active sudo ticket or writable timestamp vector: Writable /etc/sudoers.d Directory (The /etc/sudoers.d directory is writable — dropping a new sudoers file grants instant passwordless root)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/sudoers.d"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/sudoers.d \u0026\u0026 chmod 0750 /etc/sudoers.d"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.3.1 / NIST-AC-6",
+            "exploitHint": "echo 'root ALL=(ALL) NOPASSWD:ALL' \u003e /etc/sudoers.d/99-pwn \u0026\u0026 sudo -l",
+            "remediation": "chown root:root /etc/sudoers.d \u0026\u0026 chmod 0750 /etc/sudoers.d",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-TMPF-001",
+          "ruleIndex": 11,
+          "level": "error",
+          "message": {
+            "text": "systemd-tmpfiles misconfiguration '/etc/tmpfiles.d' (writable-dir): Directory /etc/tmpfiles.d is user-writable: attacker can drop .conf files executed as root at boot/cleanup"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/tmpfiles.d"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: Restrict directory permissions on /etc/tmpfiles.d (chmod 0755 /etc/tmpfiles.d; chown root:root /etc/tmpfiles.d)"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-1.1 / NIST-CM-6",
+            "exploitHint": "echo 'z /etc/shadow 0666 root root - -' \u003e /etc/tmpfiles.d/pwn.conf",
+            "remediation": "Restrict directory permissions on /etc/tmpfiles.d (chmod 0755 /etc/tmpfiles.d; chown root:root /etc/tmpfiles.d)",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-TMPF-001",
+          "ruleIndex": 11,
+          "level": "error",
+          "message": {
+            "text": "systemd-tmpfiles misconfiguration '/etc/tmpfiles.d/screen-cleanup.conf' (writable-conf): Configuration file /etc/tmpfiles.d/screen-cleanup.conf is writable by current user: directives run as root"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/tmpfiles.d/screen-cleanup.conf"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: Restrict permissions on /etc/tmpfiles.d/screen-cleanup.conf (chmod 0644 /etc/tmpfiles.d/screen-cleanup.conf; chown root:root /etc/tmpfiles.d/screen-cleanup.conf)"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-1.1 / NIST-CM-6",
+            "exploitHint": "echo 'z /etc/shadow 0666 root root - -' \u003e\u003e /etc/tmpfiles.d/screen-cleanup.conf",
+            "remediation": "Restrict permissions on /etc/tmpfiles.d/screen-cleanup.conf (chmod 0644 /etc/tmpfiles.d/screen-cleanup.conf; chown root:root /etc/tmpfiles.d/screen-cleanup.conf)",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-TMPF-001",
+          "ruleIndex": 11,
+          "level": "error",
+          "message": {
+            "text": "systemd-tmpfiles misconfiguration '/usr/lib/tmpfiles.d' (writable-dir): Directory /usr/lib/tmpfiles.d is user-writable: attacker can drop .conf files executed as root at boot/cleanup"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///usr/lib/tmpfiles.d"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: Restrict directory permissions on /usr/lib/tmpfiles.d (chmod 0755 /usr/lib/tmpfiles.d; chown root:root /usr/lib/tmpfiles.d)"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-1.1 / NIST-CM-6",
+            "exploitHint": "echo 'z /etc/shadow 0666 root root - -' \u003e /usr/lib/tmpfiles.d/pwn.conf",
+            "remediation": "Restrict directory permissions on /usr/lib/tmpfiles.d (chmod 0755 /usr/lib/tmpfiles.d; chown root:root /usr/lib/tmpfiles.d)",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-TMPF-001",
+          "ruleIndex": 11,
+          "level": "error",
+          "message": {
+            "text": "systemd-tmpfiles misconfiguration '/usr/lib/tmpfiles.d/passwd.conf' (writable-conf): Configuration file /usr/lib/tmpfiles.d/passwd.conf is writable by current user: directives run as root"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///usr/lib/tmpfiles.d/passwd.conf"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: Restrict permissions on /usr/lib/tmpfiles.d/passwd.conf (chmod 0644 /usr/lib/tmpfiles.d/passwd.conf; chown root:root /usr/lib/tmpfiles.d/passwd.conf)"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-1.1 / NIST-CM-6",
+            "exploitHint": "echo 'z /etc/shadow 0666 root root - -' \u003e\u003e /usr/lib/tmpfiles.d/passwd.conf",
+            "remediation": "Restrict permissions on /usr/lib/tmpfiles.d/passwd.conf (chmod 0644 /usr/lib/tmpfiles.d/passwd.conf; chown root:root /usr/lib/tmpfiles.d/passwd.conf)",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-TMPF-001",
+          "ruleIndex": 11,
+          "level": "error",
+          "message": {
+            "text": "systemd-tmpfiles misconfiguration '/usr/lib/tmpfiles.d/screen-cleanup.conf' (writable-conf): Configuration file /usr/lib/tmpfiles.d/screen-cleanup.conf is writable by current user: directives run as root"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///usr/lib/tmpfiles.d/screen-cleanup.conf"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: Restrict permissions on /usr/lib/tmpfiles.d/screen-cleanup.conf (chmod 0644 /usr/lib/tmpfiles.d/screen-cleanup.conf; chown root:root /usr/lib/tmpfiles.d/screen-cleanup.conf)"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-1.1 / NIST-CM-6",
+            "exploitHint": "echo 'z /etc/shadow 0666 root root - -' \u003e\u003e /usr/lib/tmpfiles.d/screen-cleanup.conf",
+            "remediation": "Restrict permissions on /usr/lib/tmpfiles.d/screen-cleanup.conf (chmod 0644 /usr/lib/tmpfiles.d/screen-cleanup.conf; chown root:root /usr/lib/tmpfiles.d/screen-cleanup.conf)",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-TMPF-001",
+          "ruleIndex": 11,
+          "level": "error",
+          "message": {
+            "text": "systemd-tmpfiles misconfiguration '/usr/lib/tmpfiles.d/sudo.conf' (writable-conf): Configuration file /usr/lib/tmpfiles.d/sudo.conf is writable by current user: directives run as root"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///usr/lib/tmpfiles.d/sudo.conf"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: Restrict permissions on /usr/lib/tmpfiles.d/sudo.conf (chmod 0644 /usr/lib/tmpfiles.d/sudo.conf; chown root:root /usr/lib/tmpfiles.d/sudo.conf)"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-1.1 / NIST-CM-6",
+            "exploitHint": "echo 'z /etc/shadow 0666 root root - -' \u003e\u003e /usr/lib/tmpfiles.d/sudo.conf",
+            "remediation": "Restrict permissions on /usr/lib/tmpfiles.d/sudo.conf (chmod 0644 /usr/lib/tmpfiles.d/sudo.conf; chown root:root /usr/lib/tmpfiles.d/sudo.conf)",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/etc/init.d/cron' (Writable SysV Init Script): SysV init script is writable. Modify to execute code as root on service restart or system boot."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/init.d/cron"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/init.d/cron \u0026\u0026 chmod 0755 /etc/init.d/cron"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.9 / NIST-SI-7",
+            "remediation": "chown root:root /etc/init.d/cron \u0026\u0026 chmod 0755 /etc/init.d/cron",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/etc/init.d/hwclock.sh' (Writable SysV Init Script): SysV init script is writable. Modify to execute code as root on service restart or system boot."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/init.d/hwclock.sh"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/init.d/hwclock.sh \u0026\u0026 chmod 0755 /etc/init.d/hwclock.sh"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.9 / NIST-SI-7",
+            "remediation": "chown root:root /etc/init.d/hwclock.sh \u0026\u0026 chmod 0755 /etc/init.d/hwclock.sh",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/etc/init.d/procps' (Writable SysV Init Script): SysV init script is writable. Modify to execute code as root on service restart or system boot."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/init.d/procps"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/init.d/procps \u0026\u0026 chmod 0755 /etc/init.d/procps"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.9 / NIST-SI-7",
+            "remediation": "chown root:root /etc/init.d/procps \u0026\u0026 chmod 0755 /etc/init.d/procps",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/etc/init.d/screen-cleanup' (Writable SysV Init Script): SysV init script is writable. Modify to execute code as root on service restart or system boot."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/init.d/screen-cleanup"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/init.d/screen-cleanup \u0026\u0026 chmod 0755 /etc/init.d/screen-cleanup"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.9 / NIST-SI-7",
+            "remediation": "chown root:root /etc/init.d/screen-cleanup \u0026\u0026 chmod 0755 /etc/init.d/screen-cleanup",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/etc/init.d/sudo' (Writable SysV Init Script): SysV init script is writable. Modify to execute code as root on service restart or system boot."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/init.d/sudo"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/init.d/sudo \u0026\u0026 chmod 0755 /etc/init.d/sudo"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.9 / NIST-SI-7",
+            "remediation": "chown root:root /etc/init.d/sudo \u0026\u0026 chmod 0755 /etc/init.d/sudo",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/etc/profile' (Writable /etc/profile): The /etc/profile file is writable. Attackers can append malicious commands to execute when any user logs in."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/profile"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/etc/profile.d' (Writable profile.d Directory): The profile.d directory is writable. Attackers can plant a new script to execute automatically when any user logs in."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/profile.d"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/etc/rc0.d/K01hwclock.sh' (Writable SysV Init Script): SysV init script is writable. Modify to execute code as root on service restart or system boot."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/rc0.d/K01hwclock.sh"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/rc0.d/K01hwclock.sh \u0026\u0026 chmod 0755 /etc/rc0.d/K01hwclock.sh"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.9 / NIST-SI-7",
+            "remediation": "chown root:root /etc/rc0.d/K01hwclock.sh \u0026\u0026 chmod 0755 /etc/rc0.d/K01hwclock.sh",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/etc/rc2.d/S01cron' (Writable SysV Init Script): SysV init script is writable. Modify to execute code as root on service restart or system boot."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/rc2.d/S01cron"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/rc2.d/S01cron \u0026\u0026 chmod 0755 /etc/rc2.d/S01cron"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.9 / NIST-SI-7",
+            "remediation": "chown root:root /etc/rc2.d/S01cron \u0026\u0026 chmod 0755 /etc/rc2.d/S01cron",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/etc/rc2.d/S01sudo' (Writable SysV Init Script): SysV init script is writable. Modify to execute code as root on service restart or system boot."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/rc2.d/S01sudo"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/rc2.d/S01sudo \u0026\u0026 chmod 0755 /etc/rc2.d/S01sudo"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.9 / NIST-SI-7",
+            "remediation": "chown root:root /etc/rc2.d/S01sudo \u0026\u0026 chmod 0755 /etc/rc2.d/S01sudo",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/etc/rc3.d/S01cron' (Writable SysV Init Script): SysV init script is writable. Modify to execute code as root on service restart or system boot."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/rc3.d/S01cron"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/rc3.d/S01cron \u0026\u0026 chmod 0755 /etc/rc3.d/S01cron"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.9 / NIST-SI-7",
+            "remediation": "chown root:root /etc/rc3.d/S01cron \u0026\u0026 chmod 0755 /etc/rc3.d/S01cron",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/etc/rc3.d/S01sudo' (Writable SysV Init Script): SysV init script is writable. Modify to execute code as root on service restart or system boot."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/rc3.d/S01sudo"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/rc3.d/S01sudo \u0026\u0026 chmod 0755 /etc/rc3.d/S01sudo"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.9 / NIST-SI-7",
+            "remediation": "chown root:root /etc/rc3.d/S01sudo \u0026\u0026 chmod 0755 /etc/rc3.d/S01sudo",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/etc/rc4.d/S01cron' (Writable SysV Init Script): SysV init script is writable. Modify to execute code as root on service restart or system boot."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/rc4.d/S01cron"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/rc4.d/S01cron \u0026\u0026 chmod 0755 /etc/rc4.d/S01cron"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.9 / NIST-SI-7",
+            "remediation": "chown root:root /etc/rc4.d/S01cron \u0026\u0026 chmod 0755 /etc/rc4.d/S01cron",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/etc/rc4.d/S01sudo' (Writable SysV Init Script): SysV init script is writable. Modify to execute code as root on service restart or system boot."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/rc4.d/S01sudo"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/rc4.d/S01sudo \u0026\u0026 chmod 0755 /etc/rc4.d/S01sudo"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.9 / NIST-SI-7",
+            "remediation": "chown root:root /etc/rc4.d/S01sudo \u0026\u0026 chmod 0755 /etc/rc4.d/S01sudo",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/etc/rc5.d/S01cron' (Writable SysV Init Script): SysV init script is writable. Modify to execute code as root on service restart or system boot."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/rc5.d/S01cron"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/rc5.d/S01cron \u0026\u0026 chmod 0755 /etc/rc5.d/S01cron"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.9 / NIST-SI-7",
+            "remediation": "chown root:root /etc/rc5.d/S01cron \u0026\u0026 chmod 0755 /etc/rc5.d/S01cron",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/etc/rc5.d/S01sudo' (Writable SysV Init Script): SysV init script is writable. Modify to execute code as root on service restart or system boot."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/rc5.d/S01sudo"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/rc5.d/S01sudo \u0026\u0026 chmod 0755 /etc/rc5.d/S01sudo"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.9 / NIST-SI-7",
+            "remediation": "chown root:root /etc/rc5.d/S01sudo \u0026\u0026 chmod 0755 /etc/rc5.d/S01sudo",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/etc/rc6.d/K01hwclock.sh' (Writable SysV Init Script): SysV init script is writable. Modify to execute code as root on service restart or system boot."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/rc6.d/K01hwclock.sh"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/rc6.d/K01hwclock.sh \u0026\u0026 chmod 0755 /etc/rc6.d/K01hwclock.sh"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.9 / NIST-SI-7",
+            "remediation": "chown root:root /etc/rc6.d/K01hwclock.sh \u0026\u0026 chmod 0755 /etc/rc6.d/K01hwclock.sh",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/etc/rcS.d/S01hwclock.sh' (Writable SysV Init Script): SysV init script is writable. Modify to execute code as root on service restart or system boot."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/rcS.d/S01hwclock.sh"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/rcS.d/S01hwclock.sh \u0026\u0026 chmod 0755 /etc/rcS.d/S01hwclock.sh"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.9 / NIST-SI-7",
+            "remediation": "chown root:root /etc/rcS.d/S01hwclock.sh \u0026\u0026 chmod 0755 /etc/rcS.d/S01hwclock.sh",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/etc/rcS.d/S01procps' (Writable SysV Init Script): SysV init script is writable. Modify to execute code as root on service restart or system boot."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/rcS.d/S01procps"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/rcS.d/S01procps \u0026\u0026 chmod 0755 /etc/rcS.d/S01procps"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.9 / NIST-SI-7",
+            "remediation": "chown root:root /etc/rcS.d/S01procps \u0026\u0026 chmod 0755 /etc/rcS.d/S01procps",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/etc/rcS.d/S01screen-cleanup' (Writable SysV Init Script): SysV init script is writable. Modify to execute code as root on service restart or system boot."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/rcS.d/S01screen-cleanup"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chown root:root /etc/rcS.d/S01screen-cleanup \u0026\u0026 chmod 0755 /etc/rcS.d/S01screen-cleanup"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-5.1.9 / NIST-SI-7",
+            "remediation": "chown root:root /etc/rcS.d/S01screen-cleanup \u0026\u0026 chmod 0755 /etc/rcS.d/S01screen-cleanup",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/etc/systemd/system/lab-dummy.service' (Writable Systemd Service): Systemd service unit file is writable. Modify ExecStart to execute code as root on restart."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/systemd/system/lab-dummy.service"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/etc/update-motd.d' (Writable update-motd.d Directory): The update-motd.d directory is writable. Attackers can plant a new script to execute automatically as root on login."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/update-motd.d"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/etc/update-motd.d/00-header' (Writable update-motd.d Script): An update-motd.d script is writable. Attackers can modify it to execute malicious commands as root on login."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/update-motd.d/00-header"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/etc/update-motd.d/10-uname' (Writable update-motd.d Script): An update-motd.d script is writable. Attackers can modify it to execute malicious commands as root on login."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///etc/update-motd.d/10-uname"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/alice/.bash_logout' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/alice/.bash_logout"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/alice/.bash_logout"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/alice/.bash_logout",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/alice/.bashrc' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/alice/.bashrc"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/alice/.bashrc"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/alice/.bashrc",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/analyst/.bash_logout' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/analyst/.bash_logout"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/analyst/.bash_logout"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/analyst/.bash_logout",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/analyst/.bashrc' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/analyst/.bashrc"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/analyst/.bashrc"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/analyst/.bashrc",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/backup_svc/.bash_logout' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/backup_svc/.bash_logout"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/backup_svc/.bash_logout"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/backup_svc/.bash_logout",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/backup_svc/.bashrc' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/backup_svc/.bashrc"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/backup_svc/.bashrc"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/backup_svc/.bashrc",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/bob/.bash_logout' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/bob/.bash_logout"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/bob/.bash_logout"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/bob/.bash_logout",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/bob/.bashrc' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/bob/.bashrc"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/bob/.bashrc"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/bob/.bashrc",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/charlie/.bash_logout' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/charlie/.bash_logout"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/charlie/.bash_logout"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/charlie/.bash_logout",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/charlie/.bashrc' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/charlie/.bashrc"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/charlie/.bashrc"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/charlie/.bashrc",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/ci_runner/.bash_logout' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/ci_runner/.bash_logout"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/ci_runner/.bash_logout"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/ci_runner/.bash_logout",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/ci_runner/.bashrc' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/ci_runner/.bashrc"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/ci_runner/.bashrc"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/ci_runner/.bashrc",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/dave/.bash_logout' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/dave/.bash_logout"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/dave/.bash_logout"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/dave/.bash_logout",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/dave/.bashrc' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/dave/.bashrc"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/dave/.bashrc"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/dave/.bashrc",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/dba/.bash_history' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/dba/.bash_history"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/dba/.bash_history"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/dba/.bash_history",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/dba/.bash_logout' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/dba/.bash_logout"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/dba/.bash_logout"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/dba/.bash_logout",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/dba/.bashrc' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/dba/.bashrc"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/dba/.bashrc"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/dba/.bashrc",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/deployer/.bash_logout' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/deployer/.bash_logout"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/deployer/.bash_logout"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/deployer/.bash_logout",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/deployer/.bashrc' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/deployer/.bashrc"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/deployer/.bashrc"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/deployer/.bashrc",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/developer/.bash_history' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/developer/.bash_history"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/developer/.bash_history"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/developer/.bash_history",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/developer/.bash_logout' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/developer/.bash_logout"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/developer/.bash_logout"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/developer/.bash_logout",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/developer/.bashrc' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/developer/.bashrc"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/developer/.bashrc"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/developer/.bashrc",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/devops/.bash_history' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/devops/.bash_history"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/devops/.bash_history"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/devops/.bash_history",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/devops/.bash_logout' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/devops/.bash_logout"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/devops/.bash_logout"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/devops/.bash_logout",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/devops/.bashrc' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/devops/.bashrc"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/devops/.bashrc"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/devops/.bashrc",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/eve/.bash_logout' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/eve/.bash_logout"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/eve/.bash_logout"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/eve/.bash_logout",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/eve/.bashrc' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/eve/.bashrc"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/eve/.bashrc"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/eve/.bashrc",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/intern/.bash_logout' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/intern/.bash_logout"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/intern/.bash_logout"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/intern/.bash_logout",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/intern/.bashrc' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/intern/.bashrc"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/intern/.bashrc"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/intern/.bashrc",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/jenkins/.bash_logout' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/jenkins/.bash_logout"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/jenkins/.bash_logout"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/jenkins/.bash_logout",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/jenkins/.bashrc' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/jenkins/.bashrc"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/jenkins/.bashrc"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/jenkins/.bashrc",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/lead_dev/.bash_logout' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/lead_dev/.bash_logout"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/lead_dev/.bash_logout"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/lead_dev/.bash_logout",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/lead_dev/.bashrc' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/lead_dev/.bashrc"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/lead_dev/.bashrc"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/lead_dev/.bashrc",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/monitoring/.bash_logout' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/monitoring/.bash_logout"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/monitoring/.bash_logout"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/monitoring/.bash_logout",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/monitoring/.bashrc' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/monitoring/.bashrc"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/monitoring/.bashrc"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/monitoring/.bashrc",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/postgres/.bash_logout' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/postgres/.bash_logout"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/postgres/.bash_logout"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/postgres/.bash_logout",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/postgres/.bashrc' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/postgres/.bashrc"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/postgres/.bashrc"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/postgres/.bashrc",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/redis/.bash_logout' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/redis/.bash_logout"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/redis/.bash_logout"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/redis/.bash_logout",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/redis/.bashrc' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/redis/.bashrc"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/redis/.bashrc"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/redis/.bashrc",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/secops/.bash_logout' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/secops/.bash_logout"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/secops/.bash_logout"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/secops/.bash_logout",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/secops/.bashrc' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/secops/.bashrc"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/secops/.bashrc"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/secops/.bashrc",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/sre_eng/.bash_logout' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/sre_eng/.bash_logout"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/sre_eng/.bash_logout"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/sre_eng/.bash_logout",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/sre_eng/.bashrc' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/sre_eng/.bashrc"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/sre_eng/.bashrc"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/sre_eng/.bashrc",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/sysadmin/.bash_logout' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/sysadmin/.bash_logout"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/sysadmin/.bash_logout"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/sysadmin/.bash_logout",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/sysadmin/.bashrc' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/sysadmin/.bashrc"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/sysadmin/.bashrc"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/sysadmin/.bashrc",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/tester/.bash_history' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/tester/.bash_history"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/tester/.bash_history"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/tester/.bash_history",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/tester/.bash_logout' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/tester/.bash_logout"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/tester/.bash_logout"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/tester/.bash_logout",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/tester/.bashrc' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/tester/.bashrc"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/tester/.bashrc"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/tester/.bashrc",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/tester/linpeas.sh' (Writable (Other User)): Writable executable owned by another user. High risk of lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/tester/linpeas.sh"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/tester/linpeas.sh"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/tester/linpeas.sh",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/webadmin/.bash_history' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/webadmin/.bash_history"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/webadmin/.bash_history"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/webadmin/.bash_history",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/webadmin/.bash_logout' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/webadmin/.bash_logout"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/webadmin/.bash_logout"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/webadmin/.bash_logout",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/home/webadmin/.bashrc' (Writable (Other User)): Writable file owned by another user. Can be modified for lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/webadmin/.bashrc"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /home/webadmin/.bashrc"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /home/webadmin/.bashrc",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/opt/developer/build.sh' (Writable (Other User)): Writable executable owned by another user. High risk of lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///opt/developer/build.sh"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /opt/developer/build.sh"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /opt/developer/build.sh",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/opt/devops/sync.sh' (Writable (Other User)): Writable executable owned by another user. High risk of lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///opt/devops/sync.sh"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /opt/devops/sync.sh"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /opt/devops/sync.sh",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/opt/projects/app_launcher.sh' (Writable (Other User)): Writable executable owned by another user. High risk of lateral movement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///opt/projects/app_launcher.sh"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /opt/projects/app_launcher.sh"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.2.11 / NIST-AC-6",
+            "remediation": "chmod o-w,g-w /opt/projects/app_launcher.sh",
+            "riskLevel": "HIGH"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/usr/bin/chfn' (SUID Writable): SUID binary is writable. Attackers can overwrite it to gain immediate root access."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///usr/bin/chfn"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /usr/bin/chfn \u0026\u0026 chmod u-s /usr/bin/chfn"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.1.13 / NIST-AC-6(1)",
+            "remediation": "chmod o-w,g-w /usr/bin/chfn \u0026\u0026 chmod u-s /usr/bin/chfn",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/usr/bin/chsh' (SUID Writable): SUID binary is writable. Attackers can overwrite it to gain immediate root access."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///usr/bin/chsh"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /usr/bin/chsh \u0026\u0026 chmod u-s /usr/bin/chsh"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.1.13 / NIST-AC-6(1)",
+            "remediation": "chmod o-w,g-w /usr/bin/chsh \u0026\u0026 chmod u-s /usr/bin/chsh",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/usr/bin/gpasswd' (SUID Writable): SUID binary is writable. Attackers can overwrite it to gain immediate root access."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///usr/bin/gpasswd"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /usr/bin/gpasswd \u0026\u0026 chmod u-s /usr/bin/gpasswd"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.1.13 / NIST-AC-6(1)",
+            "remediation": "chmod o-w,g-w /usr/bin/gpasswd \u0026\u0026 chmod u-s /usr/bin/gpasswd",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/usr/bin/mount' (SUID Writable): SUID binary is writable. Attackers can overwrite it to gain immediate root access."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///usr/bin/mount"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /usr/bin/mount \u0026\u0026 chmod u-s /usr/bin/mount"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.1.13 / NIST-AC-6(1)",
+            "remediation": "chmod o-w,g-w /usr/bin/mount \u0026\u0026 chmod u-s /usr/bin/mount",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/usr/bin/newgrp' (SUID Writable): SUID binary is writable. Attackers can overwrite it to gain immediate root access."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///usr/bin/newgrp"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /usr/bin/newgrp \u0026\u0026 chmod u-s /usr/bin/newgrp"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.1.13 / NIST-AC-6(1)",
+            "remediation": "chmod o-w,g-w /usr/bin/newgrp \u0026\u0026 chmod u-s /usr/bin/newgrp",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/usr/bin/passwd' (SUID Writable): SUID binary is writable. Attackers can overwrite it to gain immediate root access."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///usr/bin/passwd"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /usr/bin/passwd \u0026\u0026 chmod u-s /usr/bin/passwd"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.1.13 / NIST-AC-6(1)",
+            "remediation": "chmod o-w,g-w /usr/bin/passwd \u0026\u0026 chmod u-s /usr/bin/passwd",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/usr/bin/su' (SUID Writable): SUID binary is writable. Attackers can overwrite it to gain immediate root access."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///usr/bin/su"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /usr/bin/su \u0026\u0026 chmod u-s /usr/bin/su"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.1.13 / NIST-AC-6(1)",
+            "remediation": "chmod o-w,g-w /usr/bin/su \u0026\u0026 chmod u-s /usr/bin/su",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/usr/bin/sudo' (SUID Writable): SUID binary is writable. Attackers can overwrite it to gain immediate root access."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///usr/bin/sudo"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /usr/bin/sudo \u0026\u0026 chmod u-s /usr/bin/sudo"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.1.13 / NIST-AC-6(1)",
+            "remediation": "chmod o-w,g-w /usr/bin/sudo \u0026\u0026 chmod u-s /usr/bin/sudo",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/usr/bin/umount' (SUID Writable): SUID binary is writable. Attackers can overwrite it to gain immediate root access."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///usr/bin/umount"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /usr/bin/umount \u0026\u0026 chmod u-s /usr/bin/umount"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.1.13 / NIST-AC-6(1)",
+            "remediation": "chmod o-w,g-w /usr/bin/umount \u0026\u0026 chmod u-s /usr/bin/umount",
+            "riskLevel": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "TAL-WRIT-001",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Writable system file '/usr/local/bin/find_suid' (SUID Writable): SUID binary is writable. Attackers can overwrite it to gain immediate root access."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///usr/local/bin/find_suid"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remediation: chmod o-w,g-w /usr/local/bin/find_suid \u0026\u0026 chmod u-s /usr/local/bin/find_suid"
+              }
+            }
+          ],
+          "properties": {
+            "complianceTag": "CIS-Linux-6.1.13 / NIST-AC-6(1)",
+            "remediation": "chmod o-w,g-w /usr/local/bin/find_suid \u0026\u0026 chmod u-s /usr/local/bin/find_suid",
+            "riskLevel": "CRITICAL"
+          }
+        }
+      ]
+    }
+  ]
+}
