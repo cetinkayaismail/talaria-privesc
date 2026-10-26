@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #138 — M05.2 Section Descriptor Registry Mechanism & Completeness Tie-In (`models/section_registry.go`, `models/contract_test.go`, `cmd/completeness_meta_test.go`)
+**Impact:** 🔧 Second sub-part of **Milestone M05** (`T1.2.2`, `T1.2.6`) — adds thread-safe `SectionDescriptor` registry in `models/section_registry.go` and ties section registration completeness into `TestT0_4_1_ScanReportSectionCompleteness`
+
+- **M05.2 — Self-Registering Section Registry (`models/section_registry.go`):** Added `SectionDescriptor` (`Key`, `Domain`, `Title`, `SARIFRule`, `Extract`, `RenderText`), `RegisterSectionDescriptor`, `UnregisterSectionDescriptor`, `LookupSectionDescriptor`, `RegisteredSectionDescriptors`, `(r *ScanReport) NormalizedFindings()`, `(r *ScanReport) NormalizedFindingsForSection(key)`, `CountNormalizedBySeverity`, `(r *ScanReport) CountBySeverityFromRegistry()`, `RenderSectionText` (emitting `""` with no header when a section has zero findings, `T1.2.2`), and `VerifySectionRegistryCompleteness` (all functions `<40` lines).
+- **M05.2 — Zero-Finding & Completeness Guard Tests (`models/contract_test.go`, `cmd/completeness_meta_test.go`):** Added `TestT1_2_2_ZeroFindingsSectionContributesNothing` (`T1.2.2`), `TestT1_2_6_CompletenessGuardDetectsMissingSectionDescriptor` (`T1.2.6`), and wired `models.VerifySectionRegistryCompleteness(descriptorPendingSections)` into `TestT0_4_1_ScanReportSectionCompleteness` so missing or stale pending registrations fail `T0.4.1` (`T1.2.6`).
+
+**Files changed:** `models/section_registry.go` *(new)*, `models/contract_test.go`, `cmd/completeness_meta_test.go`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #137 — M05.1 Reporting Contract Types & Severity Enum Wiring (`models/contract.go`, `models/contract_test.go`)
 **Impact:** 🔧 First sub-part of **Milestone M05** (`T1.2.3`, `T1.2.7`, `T1.2.9`, `T1.2.10`) — adds `FindingField`, `SARIFRuleMeta`, and `NormalizedFinding` to `models/contract.go` with canonical **Decision D1** severity wiring and **Decision D3** SARIF metadata slots
 

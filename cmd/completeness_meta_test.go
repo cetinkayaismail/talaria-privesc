@@ -84,6 +84,30 @@ var (
 		"SudoersDropin": true, "ShellRC": true, "AtJobs": true, "Fstab": true,
 		"SnapAudit": true, "GitHooks": true, "Xinetd": true,
 	}
+	// M05.2/T1.2.6: Pending section descriptors shrink domain-by-domain across M05.3 (fs -> system -> net -> creds -> containers).
+	descriptorPendingSections = map[string]bool{
+		// Domain 1: fs (15)
+		"SUID": true, "SGID": true, "Capabilities": true, "Writeable": true,
+		"FilePermissions": true, "FilePermsExploit": true, "ELFRPathResults": true, "Fstab": true,
+		"MountResults": true, "TmpfilesD": true, "PATHHijack": true, "Wildcards": true,
+		"PythonHijack": true, "VenvWrapResults": true, "GitHooks": true,
+		// Domain 2: system (20)
+		"CronJobs": true, "CronDirResults": true, "SystemdTimers": true, "SystemdOverrides": true,
+		"Services": true, "Packages": true, "AtJobs": true, "Logrotate": true,
+		"EnvFileResults": true, "Xinetd": true, "UdevResults": true, "AuditdResults": true,
+		"PolkitRules": true, "Processes": true, "PtraceScope": true, "Vulnerabilities": true,
+		"KernelConfig": true, "SysctlResults": true, "LDNSSResults": true, "ModprobeResults": true,
+		// Domain 3: net (4)
+		"NetworkConnections": true, "NFSExports": true, "Sockets": true, "CloudMetaResults": true,
+		// Domain 4: creds (13)
+		"Secrets": true, "SecretContent": true, "SudoPrivileges": true, "SudoTokens": true,
+		"SudoersDropin": true, "SSHKeys": true, "HistorySecrets": true, "PAMResults": true,
+		"Groups": true, "SessionHijack": true, "XAuthority": true, "ProcEnvResults": true,
+		"ShellRC": true,
+		// Domain 5: containers (5)
+		"ContainerEscape": true, "DBusPolicy": true, "SubUIDResults": true, "SnapAudit": true,
+		"DockerSockets": true,
+	}
 )
 
 func extractReportFieldSelectors(t testing.TB, relPath string, funcName string) map[string]bool {
@@ -219,6 +243,14 @@ func TestT0_4_1_ScanReportSectionCompleteness(t *testing.T) {
 	if len(sections) != 57 || emittedCount != 19 || nilRuleCount != 38 {
 		t.Fatalf("T0.4.1: expected 57 sections (19 SARIF emitted + 38 nil), got %d (%d + %d)",
 			len(sections), emittedCount, nilRuleCount)
+	}
+
+	missingDesc, staleDesc := models.VerifySectionRegistryCompleteness(descriptorPendingSections)
+	for _, m := range missingDesc {
+		t.Errorf("T0.4.1/T1.2.6: ScanReport.%s is missing a registered SectionDescriptor", m)
+	}
+	for _, s := range staleDesc {
+		t.Errorf("T0.4.1/T1.2.6: ScanReport.%s is now registered; remove it from descriptorPendingSections", s)
 	}
 
 	snap := completenessGoldenSnapshot{

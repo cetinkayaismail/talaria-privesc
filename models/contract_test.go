@@ -195,3 +195,84 @@ func TestT1_2_7_IntelligenceAndGraphNeverConsumeReportingContract(t *testing.T) 
 		t.Fatalf("T1.2.7: expected at least 2 core engine/graph files, checked %d", checkedFiles)
 	}
 }
+
+// TestT1_2_2_ZeroFindingsSectionContributesNothing verifies that a registered SectionDescriptor
+// with zero findings contributes no NormalizedFinding items and emits an empty string (no header)
+// in RenderSectionText (T1.2.2).
+func TestT1_2_2_ZeroFindingsSectionContributesNothing(t *testing.T) {
+	const testKey = "SyntheticZeroSection_T1_2_2"
+	models.RegisterSectionDescriptor(models.SectionDescriptor{
+		Key:    testKey,
+		Domain: "test",
+		Title:  "SYNTHETIC ZERO SECTION",
+		Extract: func(r *models.ScanReport) []models.NormalizedFinding {
+			if len(r.SUID) == 0 {
+				return nil
+			}
+			nf := models.NewNormalizedFindingWithSeverity(testKey, models.SeverityCritical, "CRITICAL", true)
+			nf.Path = r.SUID[0].Path
+			nf.Reason = r.SUID[0].Reason
+			nf.AddField("Hint", r.SUID[0].ExploitHint)
+			return []models.NormalizedFinding{nf}
+		},
+	})
+	defer models.UnregisterSectionDescriptor(testKey)
+
+	desc, ok := models.LookupSectionDescriptor(testKey)
+	if !ok {
+		t.Fatalf("T1.2.2: expected %s to be registered", testKey)
+	}
+
+	emptyReport := &models.ScanReport{}
+	if got := emptyReport.NormalizedFindingsForSection(testKey); len(got) != 0 {
+		t.Fatalf("T1.2.2: expected 0 findings on empty section, got %d", len(got))
+	}
+	if txt := models.RenderSectionText(emptyReport, desc); txt != "" {
+		t.Fatalf("T1.2.2: expected empty rendered text (no header) for zero findings, got %q", txt)
+	}
+
+	populatedReport := &models.ScanReport{
+		SUID: []models.SUIDResult{{Path: "/usr/bin/find", IsDangerous: true, Reason: "GTFOBins", ExploitHint: "find -exec"}},
+	}
+	if got := populatedReport.NormalizedFindingsForSection(testKey); len(got) != 1 {
+		t.Fatalf("T1.2.2: expected 1 finding on populated section, got %d", len(got))
+	}
+	if txt := models.RenderSectionText(populatedReport, desc); !strings.Contains(txt, "--- SYNTHETIC ZERO SECTION (1) ---") {
+		t.Fatalf("T1.2.2: expected rendered section header when populated, got %q", txt)
+	}
+}
+
+// TestT1_2_6_CompletenessGuardDetectsMissingSectionDescriptor verifies that
+// VerifySectionRegistryCompleteness detects any ScanReport section that is neither registered
+// nor on the pending allowlist, and detects stale allowlist entries once registered (T1.2.6).
+func TestT1_2_6_CompletenessGuardDetectsMissingSectionDescriptor(t *testing.T) {
+	// With an empty pending allowlist, any unregistered ScanReport section must be flagged as missing.
+	missing, _ := models.VerifySectionRegistryCompleteness(nil)
+	_, suidAlreadyRegistered := models.LookupSectionDescriptor("SUID")
+	if !suidAlreadyRegistered {
+		foundSUID := false
+		for _, m := range missing {
+			if m == "SUID" {
+				foundSUID = true
+				break
+			}
+		}
+		if !foundSUID {
+			t.Fatal("T1.2.6: expected VerifySectionRegistryCompleteness(nil) to report unregistered SUID section")
+		}
+
+		// Register SUID temporarily while also keeping it in allowedPending -> must report stale entry.
+		models.RegisterSectionDescriptor(models.SectionDescriptor{
+			Key:     "SUID",
+			Domain:  "fs",
+			Title:   "SUID",
+			Extract: func(r *models.ScanReport) []models.NormalizedFinding { return nil },
+		})
+		defer models.UnregisterSectionDescriptor("SUID")
+
+		_, stale := models.VerifySectionRegistryCompleteness(map[string]bool{"SUID": true})
+		if len(stale) != 1 || stale[0] != "SUID" {
+			t.Fatalf("T1.2.6: expected VerifySectionRegistryCompleteness to flag stale SUID entry, got %v", stale)
+		}
+	}
+}

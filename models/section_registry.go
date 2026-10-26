@@ -1,0 +1,202 @@
+package models
+
+import (
+	"fmt"
+	"reflect"
+	"strings"
+	"sync"
+)
+
+// SectionDescriptor defines the self-registering reporting metadata and extractors for one
+// ScanReport section (or a synthetic test section). Each domain registers its descriptors
+// alongside its finding structs so no central 57-way switch is needed (R5).
+type SectionDescriptor struct {
+	Key        string
+	Domain     string
+	Title      string
+	SARIFRule  *SARIFRuleMeta // Non-nil only for the 19 D3 SARIF sections; nil for the other 38.
+	Extract    func(r *ScanReport) []NormalizedFinding
+	RenderText func(r *ScanReport, findings []NormalizedFinding) string
+}
+
+var (
+	sectionRegistryMu      sync.RWMutex
+	sectionDescriptors     []SectionDescriptor
+	sectionDescriptorIndex = make(map[string]int)
+	scalarReportFields     = map[string]bool{
+		"ScanTime":       true,
+		"TargetUser":     true,
+		"TargetScanPath": true,
+		"AuditMode":      true,
+	}
+)
+
+// RegisterSectionDescriptor registers or updates a SectionDescriptor in deterministic order.
+func RegisterSectionDescriptor(desc SectionDescriptor) {
+	if desc.Key == "" {
+		panic("models.RegisterSectionDescriptor: empty SectionDescriptor.Key")
+	}
+	if desc.Extract == nil {
+		panic("models.RegisterSectionDescriptor: nil SectionDescriptor.Extract for " + desc.Key)
+	}
+	sectionRegistryMu.Lock()
+	defer sectionRegistryMu.Unlock()
+
+	if idx, exists := sectionDescriptorIndex[desc.Key]; exists {
+		sectionDescriptors[idx] = desc
+		return
+	}
+	sectionDescriptorIndex[desc.Key] = len(sectionDescriptors)
+	sectionDescriptors = append(sectionDescriptors, desc)
+}
+
+// UnregisterSectionDescriptor removes a section descriptor by key (used by tests for synthetic sections).
+func UnregisterSectionDescriptor(key string) bool {
+	sectionRegistryMu.Lock()
+	defer sectionRegistryMu.Unlock()
+
+	idx, exists := sectionDescriptorIndex[key]
+	if !exists {
+		return false
+	}
+	sectionDescriptors = append(sectionDescriptors[:idx], sectionDescriptors[idx+1:]...)
+	delete(sectionDescriptorIndex, key)
+	for i := idx; i < len(sectionDescriptors); i++ {
+		sectionDescriptorIndex[sectionDescriptors[i].Key] = i
+	}
+	return true
+}
+
+// LookupSectionDescriptor returns the registered SectionDescriptor for key, if present.
+func LookupSectionDescriptor(key string) (SectionDescriptor, bool) {
+	sectionRegistryMu.RLock()
+	defer sectionRegistryMu.RUnlock()
+
+	idx, exists := sectionDescriptorIndex[key]
+	if !exists {
+		return SectionDescriptor{}, false
+	}
+	return sectionDescriptors[idx], true
+}
+
+// RegisteredSectionDescriptors returns a snapshot copy of all registered SectionDescriptors in registration order.
+func RegisteredSectionDescriptors() []SectionDescriptor {
+	sectionRegistryMu.RLock()
+	defer sectionRegistryMu.RUnlock()
+
+	out := make([]SectionDescriptor, len(sectionDescriptors))
+	copy(out, sectionDescriptors)
+	return out
+}
+
+// NormalizedFindings extracts all NormalizedFinding items across all registered SectionDescriptors.
+func (r *ScanReport) NormalizedFindings() []NormalizedFinding {
+	if r == nil {
+		return nil
+	}
+	descs := RegisteredSectionDescriptors()
+	var out []NormalizedFinding
+	for _, d := range descs {
+		items := d.Extract(r)
+		if len(items) > 0 {
+			out = append(out, items...)
+		}
+	}
+	return out
+}
+
+// NormalizedFindingsForSection extracts NormalizedFinding items for a single registered section key.
+func (r *ScanReport) NormalizedFindingsForSection(key string) []NormalizedFinding {
+	if r == nil {
+		return nil
+	}
+	desc, ok := LookupSectionDescriptor(key)
+	if !ok || desc.Extract == nil {
+		return nil
+	}
+	return desc.Extract(r)
+}
+
+// CountNormalizedBySeverity tallies (Critical, High, Medium) over a slice of NormalizedFinding
+// using the canonical M03 SummaryBucket rule.
+func CountNormalizedBySeverity(findings []NormalizedFinding) (int, int, int) {
+	critical, high, medium := 0, 0, 0
+	for _, f := range findings {
+		switch f.SummaryBucket() {
+		case SeverityCritical:
+			critical++
+		case SeverityHigh:
+			high++
+		case SeverityMedium:
+			medium++
+		}
+	}
+	return critical, high, medium
+}
+
+// CountBySeverityFromRegistry computes (Critical, High, Medium) across all registered section descriptors.
+func (r *ScanReport) CountBySeverityFromRegistry() (int, int, int) {
+	if r == nil {
+		return 0, 0, 0
+	}
+	critical, high, medium := 0, 0, 0
+	for _, d := range RegisteredSectionDescriptors() {
+		c, h, m := CountNormalizedBySeverity(d.Extract(r))
+		critical += c
+		high += h
+		medium += m
+	}
+	return critical, high, medium
+}
+
+// RenderSectionText renders the text report block for a single SectionDescriptor.
+// Sections with zero findings return "" and emit no header (T1.2.2).
+func RenderSectionText(r *ScanReport, desc SectionDescriptor) string {
+	if r == nil || desc.Extract == nil {
+		return ""
+	}
+	findings := desc.Extract(r)
+	if desc.RenderText != nil {
+		return desc.RenderText(r, findings)
+	}
+	if len(findings) == 0 {
+		return ""
+	}
+	var sb strings.Builder
+	title := desc.Title
+	if title == "" {
+		title = desc.Key
+	}
+	sb.WriteString(fmt.Sprintf("--- %s (%d) ---\n", title, len(findings)))
+	for _, f := range findings {
+		sb.WriteString(fmt.Sprintf("[%s] %s: %s\n", f.Severity.String(), f.Path, f.Reason))
+		for _, kv := range f.Fields {
+			sb.WriteString(fmt.Sprintf("  %s: %s\n", kv.Key, kv.Value))
+		}
+	}
+	return sb.String()
+}
+
+// VerifySectionRegistryCompleteness checks via reflection over ScanReport that every finding section
+// is either registered via RegisterSectionDescriptor or listed in allowedPending.
+// It returns (missingUnallowed, stalePending) for T0.4.1 / T1.2.6 completeness verification.
+func VerifySectionRegistryCompleteness(allowedPending map[string]bool) ([]string, []string) {
+	rt := reflect.TypeOf(ScanReport{})
+	var missing []string
+	var stale []string
+
+	for i := 0; i < rt.NumField(); i++ {
+		ft := rt.Field(i)
+		if !ft.IsExported() || scalarReportFields[ft.Name] {
+			continue
+		}
+		_, registered := LookupSectionDescriptor(ft.Name)
+		inPending := allowedPending[ft.Name]
+		if !registered && !inPending {
+			missing = append(missing, ft.Name)
+		} else if registered && inPending {
+			stale = append(stale, ft.Name)
+		}
+	}
+	return missing, stale
+}
