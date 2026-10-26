@@ -280,8 +280,8 @@ func TestT1_2_6_CompletenessGuardDetectsMissingSectionDescriptor(t *testing.T) {
 func TestT1_2_1_NormalizedFindingsMatchLegacyAcrossRegisteredSections(t *testing.T) {
 	rep := testutil.NewDeterministicReport()
 	descriptors := models.RegisteredSectionDescriptors()
-	if len(descriptors) < 15 {
-		t.Fatalf("T1.2.1: expected at least 15 registered SectionDescriptors, got %d", len(descriptors))
+	if len(descriptors) < 35 {
+		t.Fatalf("T1.2.1: expected at least 35 registered SectionDescriptors, got %d", len(descriptors))
 	}
 
 	expectedFsSARIF := map[string]string{
@@ -292,6 +292,12 @@ func TestT1_2_1_NormalizedFindingsMatchLegacyAcrossRegisteredSections(t *testing
 		"Wildcards":    "TAL-WILD-001",
 		"PythonHijack": "TAL-PYTH-001",
 		"TmpfilesD":    "TAL-TMPF-001",
+	}
+	expectedSystemSARIF := map[string]string{
+		"CronJobs":       "TAL-CRON-001",
+		"CronDirResults": "TAL-CRON-002",
+		"EnvFileResults": "TAL-ENVF-001",
+		"Logrotate":      "TAL-LOGR-001",
 	}
 
 	for _, desc := range descriptors {
@@ -324,9 +330,45 @@ func TestT1_2_1_NormalizedFindingsMatchLegacyAcrossRegisteredSections(t *testing
 				t.Errorf("T1.2.1: fs section %q must have nil SARIFRule per D3, got %+v", desc.Key, desc.SARIFRule)
 			}
 		}
+		if desc.Domain == "system" {
+			wantRule, hasSARIF := expectedSystemSARIF[desc.Key]
+			if hasSARIF {
+				if desc.SARIFRule == nil || desc.SARIFRule.ID != wantRule {
+					t.Errorf("T1.2.1: system section %q SARIFRule = %+v, want ID=%q (D3)", desc.Key, desc.SARIFRule, wantRule)
+				}
+			} else if desc.SARIFRule != nil {
+				t.Errorf("T1.2.1: system section %q must have nil SARIFRule per D3, got %+v", desc.Key, desc.SARIFRule)
+			}
+		}
 		rendered := models.RenderSectionText(rep, desc)
 		if !strings.Contains(rendered, desc.Title) {
 			t.Errorf("T1.2.1: RenderSectionText(%q) missing section title %q", desc.Key, desc.Title)
 		}
+	}
+}
+
+// TestT1_2_4_PointerSectionPtraceScopeNilVsPopulated verifies that the pointer-based
+// PtraceScope section produces zero NormalizedFindings when nil and exactly 1 finding
+// when non-nil (with CountInSummary matching IsDangerous) (T1.2.4, R18).
+func TestT1_2_4_PointerSectionPtraceScopeNilVsPopulated(t *testing.T) {
+	nilReport := &models.ScanReport{PtraceScope: nil}
+	if got := nilReport.NormalizedFindingsForSection("PtraceScope"); len(got) != 0 {
+		t.Fatalf("T1.2.4: expected 0 findings for nil PtraceScope, got %d", len(got))
+	}
+
+	safeReport := &models.ScanReport{
+		PtraceScope: &models.PtraceScopeResult{Scope: 1, IsDangerous: false, Reason: "Restricted ptrace"},
+	}
+	safeItems := safeReport.NormalizedFindingsForSection("PtraceScope")
+	if len(safeItems) != 1 || safeItems[0].CountInSummary || safeItems[0].SummaryBucket() != models.SeverityUnknown {
+		t.Fatalf("T1.2.4: unexpected safe PtraceScope normalization: %+v", safeItems)
+	}
+
+	dangReport := &models.ScanReport{
+		PtraceScope: &models.PtraceScopeResult{Scope: 0, IsDangerous: true, Reason: "Classic ptrace permissions"},
+	}
+	dangItems := dangReport.NormalizedFindingsForSection("PtraceScope")
+	if len(dangItems) != 1 || !dangItems[0].CountInSummary || dangItems[0].SummaryBucket() != models.SeverityCritical {
+		t.Fatalf("T1.2.4: unexpected dangerous PtraceScope normalization: %+v", dangItems)
 	}
 }

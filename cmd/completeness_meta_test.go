@@ -86,12 +86,6 @@ var (
 	}
 	// M05.2/T1.2.6: Pending section descriptors shrink domain-by-domain across M05.3 (fs -> system -> net -> creds -> containers).
 	descriptorPendingSections = map[string]bool{
-		// Domain 2: system (20)
-		"CronJobs": true, "CronDirResults": true, "SystemdTimers": true, "SystemdOverrides": true,
-		"Services": true, "Packages": true, "AtJobs": true, "Logrotate": true,
-		"EnvFileResults": true, "Xinetd": true, "UdevResults": true, "AuditdResults": true,
-		"PolkitRules": true, "Processes": true, "PtraceScope": true, "Vulnerabilities": true,
-		"KernelConfig": true, "SysctlResults": true, "LDNSSResults": true, "ModprobeResults": true,
 		// Domain 3: net (4)
 		"NetworkConnections": true, "NFSExports": true, "Sockets": true, "CloudMetaResults": true,
 		// Domain 4: creds (13)

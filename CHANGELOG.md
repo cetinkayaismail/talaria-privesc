@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #140 — M05.3b System Section Descriptors & Pointer `PtraceScope` Normalization (`models/descriptors_system.go`, `models/contract_test.go`, `cmd/completeness_meta_test.go`)
+**Impact:** 🔧 Second domain slice of **M05.3** (`T1.2.1`, `T1.2.4`, `T1.2.6`, **Decision D3**, `R18`) — registers all 20 `system` domain `SectionDescriptor` entries in `models/descriptors_system.go` including nil-safe `PtraceScope` pointer handling and nested CVE `Vulnerabilities` extraction
+
+- **M05.3b — System Section Descriptors (`models/descriptors_system.go`):** Registered the 20 system `ScanReport` sections (`CronJobs`, `CronDirResults`, `SystemdTimers`, `SystemdOverrides`, `Services`, `Packages`, `AtJobs`, `Logrotate`, `EnvFileResults`, `Xinetd`, `UdevResults`, `AuditdResults`, `PolkitRules`, `Processes`, `PtraceScope`, `Vulnerabilities`, `KernelConfig`, `SysctlResults`, `LDNSSResults`, `ModprobeResults`), preserving exact **Decision D1** summary counting (including per-CVE `AuditMode` and `likely_patched` classification in `classifyVulnerabilitySubFinding`), nil vs non-nil `*PtraceScopeResult` pointer extraction (`R18`, `T1.2.4`), and the 4 frozen **Decision D3** SARIF rules (`TAL-CRON-001`, `TAL-CRON-002`, `TAL-ENVF-001`, `TAL-LOGR-001`). All extractor helpers are `<35` lines.
+- **M05.3b — Completeness Shrink & Pointer Tests (`cmd/completeness_meta_test.go`, `models/contract_test.go`):** Removed the 20 `system` sections from `descriptorPendingSections` in `cmd/completeness_meta_test.go` (`T1.2.6`), extended `TestT1_2_1_NormalizedFindingsMatchLegacyAcrossRegisteredSections` (`35` registered sections across `fs` + `system`), and added `TestT1_2_4_PointerSectionPtraceScopeNilVsPopulated` (`T1.2.4`).
+
+**Files changed:** `models/descriptors_system.go` *(new)*, `models/contract_test.go`, `cmd/completeness_meta_test.go`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #139 — M05.3a Filesystem Section Descriptors (`models/descriptors_fs.go`, `models/contract_test.go`, `cmd/completeness_meta_test.go`)
 **Impact:** 🔧 First domain slice of **M05.3** (`T1.2.1`, `T1.2.6`, **Decision D3**) — registers all 15 `fs` domain `SectionDescriptor` entries in `models/descriptors_fs.go` with frozen D3 SARIF metadata and 1:1 legacy parity tests
 
