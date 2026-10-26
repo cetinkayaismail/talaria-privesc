@@ -86,8 +86,6 @@ var (
 	}
 	// M05.2/T1.2.6: Pending section descriptors shrink domain-by-domain across M05.3 (fs -> system -> net -> creds -> containers).
 	descriptorPendingSections = map[string]bool{
-		// Domain 3: net (4)
-		"NetworkConnections": true, "NFSExports": true, "Sockets": true, "CloudMetaResults": true,
 		// Domain 4: creds (13)
 		"Secrets": true, "SecretContent": true, "SudoPrivileges": true, "SudoTokens": true,
 		"SudoersDropin": true, "SSHKeys": true, "HistorySecrets": true, "PAMResults": true,

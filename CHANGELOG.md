@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #141 — M05.3c Network Section Descriptors (`models/descriptors_net.go`, `models/contract_test.go`, `cmd/completeness_meta_test.go`)
+**Impact:** 🔧 Third domain slice of **M05.3** (`T1.2.1`, `T1.2.6`, **Decision D3**) — registers all 4 `net` domain `SectionDescriptor` entries in `models/descriptors_net.go` with frozen D3 SARIF metadata (`TAL-NFS-001`) and 1:1 legacy parity verification
+
+- **M05.3c — Network Section Descriptors (`models/descriptors_net.go`):** Registered the 4 network `ScanReport` sections (`NetworkConnections`, `NFSExports`, `Sockets`, `CloudMetaResults`), preserving exact **Decision D1** summary counting (unconditional `RiskLevel` for `NetworkConnections`, `HasNoRootSquash -> CRITICAL` else `RiskSummary` for `NFSExports`, boolean `IsDangerous -> CRITICAL` for `Sockets`, and guarded `IsDangerous -> RiskLevel` for `CloudMetaResults`) and the frozen **Decision D3** SARIF rule `TAL-NFS-001` on `NFSExports` (`nil` for the other 3 network sections). All extractor helpers are `<35` lines.
+- **M05.3c — Completeness Shrink & Legacy Parity Tests (`cmd/completeness_meta_test.go`, `models/contract_test.go`):** Removed the 4 `net` sections from `descriptorPendingSections` in `cmd/completeness_meta_test.go` (`T1.2.6`) and extended `TestT1_2_1_NormalizedFindingsMatchLegacyAcrossRegisteredSections` (`39` registered sections across `fs` + `system` + `net`).
+
+**Files changed:** `models/descriptors_net.go` *(new)*, `models/contract_test.go`, `cmd/completeness_meta_test.go`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #140 — M05.3b System Section Descriptors & Pointer `PtraceScope` Normalization (`models/descriptors_system.go`, `models/contract_test.go`, `cmd/completeness_meta_test.go`)
 **Impact:** 🔧 Second domain slice of **M05.3** (`T1.2.1`, `T1.2.4`, `T1.2.6`, **Decision D3**, `R18`) — registers all 20 `system` domain `SectionDescriptor` entries in `models/descriptors_system.go` including nil-safe `PtraceScope` pointer handling and nested CVE `Vulnerabilities` extraction
 
