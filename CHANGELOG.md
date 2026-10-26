@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #132 — M04.1 Filesystem Finding Structs in `models/findings_fs.go` & Structural/JSON Parity Tests (`models/findings_fs.go`, `models/findings_test.go`)
+**Impact:** 🔧 First domain slice of **Decision D2** (`M04.1`) — adds all 15 filesystem result structs to `models/findings_fs.go` with reflection field/tag parity (`T1.1.3`) and JSON round-trip (`T1.1.4`) tests
+
+- **M04.1 — Filesystem Result Structs (`models/findings_fs.go`):** Added the 15 filesystem finding structs (`SUIDResult`, `SGIDResult`, `CapabilityResult`, `WriteableResult`, `FilePermissionResult`, `FilePermExploitResult`, `ELFRPathResult`, `FstabResult`, `MountResult`, `TmpfilesResult`, `PATHHijackResult`, `WildcardResult`, `PythonHijackResult`, `VenvWrapResult`, `GitHookResult`) to `package models` with verbatim field names, field order, types, and `json` tags (`F1`/`F2`/`F3`). To avoid a Go package-level `models <-> scanners` import cycle across the 5 domain commits, `scanners/` type aliases (`type X = models.X`) and removal of `import "talaria/scanners"` from `models/report.go` flip atomically in `M04.5` once all 5 domain files are populated.
+- **M04.1 — Reflection Layout & JSON Round-Trip Tests (`models/findings_test.go`):** Added `TestT1_1_3_T1_1_4_FindingsStructParityAndJSONRoundTrip` verifying exact field name, field order, type, and `json` tag parity against `scanners.*` (`T1.1.3`) and stable `json.Marshal` → `json.Unmarshal` → `json.Marshal` round-trips (`T1.1.4`) across all 15 filesystem finding types.
+
+**Files changed:** `models/findings_fs.go` *(new)*, `models/findings_test.go` *(new)*, `docs/refactor/M04-models-move.md`, `docs/refactor/STATE.json`, `refactoring_plan.md`, `CHANGELOG.md`
+
+---
+
 ### #131 — M03.3 Canonical Severity Counter Reconciliation (**behavior change**) & Golden Update (`cmd/report.go`, `core/reporting.go`, `cmd/counter_golden_test.go`, `testdata/golden/counts_*.golden.json`)
 **Impact:** 🧠 Reconciles `cmd.countFindingsBySeverity` and `core.PrintSummary` to the canonical **Decision D1** rule (`T1.0.2`, `T1.0.10`, `T0.2.4` goldens unified to `101/76/3` CTF and `100/76/3` Audit) — the sole intentional behavior change of the M00–M14 refactor
 

@@ -1,13 +1,13 @@
 {
  "schema": 1,
  "current": "M04",
- "next_subpart": "M04: 1. `findings_fs.go` + aliases.",
+ "next_subpart": "M04: 2. `findings_system.go` + aliases.",
  "status": {
   "M00": "done",
   "M01": "done",
   "M02": "done",
   "M03": "done",
-  "M04": "todo",
+  "M04": "doing",
   "M05": "todo",
   "M06": "todo",
   "M07": "todo",
@@ -23,7 +23,8 @@
   "M00": "388fc0b",
   "M01": "e5c1523",
   "M02": "58a882c",
-  "M03": "dcaac39"
+  "M03": "dcaac39",
+  "M04": "cc82dbc"
  },
  "merge": {
   "M00": "8ce3c28",
