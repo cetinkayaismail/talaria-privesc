@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #144 — M05.4 Normalization Benchmarks, Pre-Sizing & Synthetic Section Tests (`models/section_registry.go`, `models/contract.go`, `models/descriptors_fs.go`, `models/descriptors_creds.go`, `models/contract_test.go`, `docs/refactor/M05-reporting-contract.md`, `docs/refactor/STATE.json`, `refactoring_plan.md`)
+**Impact:** ⚡ Final sub-part of **Milestone M05** (`T1.2.5`, `T1.2.8`, `T0.4.3`, **Decision D5**) — adds pre-sized 50k normalization, synthetic section end-to-end registration tests, and D5 benchmark verification, completing **Milestone M05** (`T1.2.1`–`T1.2.10`, `T0.4.3`)
+
+- **M05.4 — Pre-Sized Normalization & Registry Extractors (`models/section_registry.go`, `models/contract.go`, `models/descriptors_fs.go`, `models/descriptors_creds.go`):** Updated `(r *ScanReport) NormalizedFindings()` to pre-size its combined output slice capacity in a single allocation across non-empty sections, added `(r *ScanReport) NormalizedSARIFFindings()` and `(r *ScanReport) RenderAllSectionsText()`, packed 1-byte fields (`Severity`, `IsDangerous`, `CountInSummary`) in `NormalizedFinding` to eliminate struct padding (`-400 KB` on 50k findings), and pre-sized `FindingField` backing buffers in `extractFilePermissionFindings` and `extractSecretFindings`.
+- **M05.4 — Synthetic Section, Add-a-Scanner Checklist & 50k D5 Benchmark (`models/contract_test.go`):** Added `TestT1_2_5_SyntheticSectionRegistrationWiresTextSARIFAndSummary` (`T1.2.5`), `TestT0_4_3_AddAScannerChecklistVerification` (`T0.4.3`), `BenchmarkT1_2_8_NormalizeFindings50k`, and `TestT1_2_8_Normalization50kBenchmarkWithinD5Budget` (`T1.2.8`, verifying 50k normalization stays within the **Decision D5** `<= +10%` budget vs `T0.6.2_TextReport50k` across `ns/op`, `B/op`, and `allocs/op`). Marked **Milestone M05** `done` (`T1.2.1`–`T1.2.10` and `T0.4.3` all green).
+
+**Files changed:** `models/section_registry.go`, `models/contract.go`, `models/descriptors_fs.go`, `models/descriptors_creds.go`, `models/contract_test.go`, `docs/refactor/M05-reporting-contract.md`, `docs/refactor/STATE.json`, `refactoring_plan.md`, `CHANGELOG.md`
+
+---
+
 ### #143 — M05.3e Containers Section Descriptors & Full 57-Section Registry Completion (`models/descriptors_containers.go`, `models/contract_test.go`, `cmd/completeness_meta_test.go`)
 **Impact:** 🔧 Final domain slice of **M05.3** (`T1.2.1`, `T1.2.6`, **Decision D3**) — registers the remaining 5 `containers` domain `SectionDescriptor` entries in `models/descriptors_containers.go`, completing 57/57 `ScanReport` section registrations and 19/19 frozen D3 SARIF rules
 

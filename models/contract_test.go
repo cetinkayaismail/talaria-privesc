@@ -433,3 +433,158 @@ func TestT1_2_4_PointerSectionPtraceScopeNilVsPopulated(t *testing.T) {
 		t.Fatalf("T1.2.4: unexpected dangerous PtraceScope normalization: %+v", dangItems)
 	}
 }
+
+// TestT1_2_5_SyntheticSectionRegistrationWiresTextSARIFAndSummary verifies that adding a
+// test-only synthetic section via RegisterSectionDescriptor automatically wires text rendering,
+// SARIF extraction, and summary counting without touching any generator code (T1.2.5).
+func TestT1_2_5_SyntheticSectionRegistrationWiresTextSARIFAndSummary(t *testing.T) {
+	const synthKey = "SyntheticScanner_T1_2_5"
+	synthRule := &models.SARIFRuleMeta{
+		ID:               "TAL-SYNTH-001",
+		Name:             "SyntheticPrivilegeVector",
+		ShortDescription: "Synthetic privilege escalation vector for T1.2.5",
+		Tags:             []string{"security", "test"},
+	}
+
+	rep := testutil.NewDeterministicReport()
+	baseC, baseH, baseM := rep.CountBySeverityFromRegistry()
+	baseSARIF := len(rep.NormalizedSARIFFindings())
+
+	models.RegisterSectionDescriptor(models.SectionDescriptor{
+		Key:       synthKey,
+		Domain:    "test",
+		Title:     "SYNTHETIC PRIVILEGE VECTOR",
+		SARIFRule: synthRule,
+		Extract: func(r *models.ScanReport) []models.NormalizedFinding {
+			nf := models.NewNormalizedFinding(synthKey, "CRITICAL", true)
+			nf.Title = "Synthetic Vector"
+			nf.Path = "/etc/synthetic_vuln.conf"
+			nf.Reason = "Writable synthetic configuration"
+			nf.IsDangerous = true
+			nf.AddField("Owner", "root")
+			nf.SARIFRule = synthRule
+			nf.SARIFMessage = "Synthetic vector triggered on /etc/synthetic_vuln.conf"
+			return []models.NormalizedFinding{nf}
+		},
+	})
+	defer models.UnregisterSectionDescriptor(synthKey)
+
+	allText := rep.RenderAllSectionsText()
+	if !strings.Contains(allText, "--- SYNTHETIC PRIVILEGE VECTOR (1) ---") || !strings.Contains(allText, "/etc/synthetic_vuln.conf") {
+		t.Fatalf("T1.2.5: synthetic section missing from RenderAllSectionsText()")
+	}
+
+	sarifItems := rep.NormalizedSARIFFindings()
+	if len(sarifItems) != baseSARIF+1 {
+		t.Fatalf("T1.2.5: expected %d SARIF findings after synthetic registration, got %d", baseSARIF+1, len(sarifItems))
+	}
+	lastSARIF := sarifItems[len(sarifItems)-1]
+	if lastSARIF.SARIFRule == nil || lastSARIF.SARIFRule.ID != "TAL-SYNTH-001" {
+		t.Fatalf("T1.2.5: expected synthetic SARIF rule TAL-SYNTH-001, got %+v", lastSARIF.SARIFRule)
+	}
+
+	gotC, gotH, gotM := rep.CountBySeverityFromRegistry()
+	if gotC != baseC+1 || gotH != baseH || gotM != baseM {
+		t.Fatalf("T1.2.5: CountBySeverityFromRegistry() = (%d, %d, %d), want (%d, %d, %d)",
+			gotC, gotH, gotM, baseC+1, baseH, baseM)
+	}
+}
+
+// TestT0_4_3_AddAScannerChecklistVerification verifies the "Add-a-scanner" architecture contract:
+// registering a SectionDescriptor automatically wires text, SARIF, and summary counters while
+// VerifySectionRegistryCompleteness guards all 57 real ScanReport sections (T0.4.3).
+func TestT0_4_3_AddAScannerChecklistVerification(t *testing.T) {
+	missing, stale := models.VerifySectionRegistryCompleteness(nil)
+	if len(missing) != 0 || len(stale) != 0 {
+		t.Fatalf("T0.4.3: VerifySectionRegistryCompleteness failed: missing=%v stale=%v", missing, stale)
+	}
+
+	const checklistKey = "ChecklistScanner_T0_4_3"
+	rule := &models.SARIFRuleMeta{
+		ID:               "TAL-CHK-001",
+		Name:             "ChecklistScannerRule",
+		ShortDescription: "Checklist verification rule",
+	}
+	models.RegisterSectionDescriptor(models.SectionDescriptor{
+		Key:       checklistKey,
+		Domain:    "test",
+		Title:     "ADD A SCANNER CHECKLIST",
+		SARIFRule: rule,
+		Extract: func(r *models.ScanReport) []models.NormalizedFinding {
+			if r.TargetUser == "" {
+				return nil
+			}
+			nf := models.NewNormalizedFinding(checklistKey, "HIGH", true)
+			nf.Path = "/opt/checklist/bin"
+			nf.Reason = "Checklist scanner finding"
+			nf.AddField("TargetUser", r.TargetUser)
+			nf.SARIFRule = rule
+			nf.SARIFMessage = "Checklist scanner triggered"
+			return []models.NormalizedFinding{nf}
+		},
+	})
+
+	rep := &models.ScanReport{TargetUser: "tester"}
+	if txt := rep.RenderAllSectionsText(); !strings.Contains(txt, "ADD A SCANNER CHECKLIST") {
+		t.Fatalf("T0.4.3: checklist section did not wire into text rendering: %q", txt)
+	}
+	if sarif := rep.NormalizedSARIFFindings(); len(sarif) != 1 || sarif[0].SARIFRule.ID != "TAL-CHK-001" {
+		t.Fatalf("T0.4.3: checklist section did not wire into SARIF extraction: %+v", sarif)
+	}
+	if c, h, m := rep.CountBySeverityFromRegistry(); c != 0 || h != 1 || m != 0 {
+		t.Fatalf("T0.4.3: checklist section did not wire into summary counter: got (%d, %d, %d), want (0, 1, 0)", c, h, m)
+	}
+
+	models.UnregisterSectionDescriptor(checklistKey)
+	if _, ok := models.LookupSectionDescriptor(checklistKey); ok {
+		t.Fatalf("T0.4.3: expected %s to be unregistered", checklistKey)
+	}
+}
+
+func BenchmarkT1_2_8_NormalizeFindings50k(b *testing.B) {
+	report := testutil.NewLargeSyntheticReport(testutil.DefaultLargeSyntheticFindings)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if items := report.NormalizedFindings(); len(items) != testutil.DefaultLargeSyntheticFindings {
+			b.Fatalf("expected %d normalized findings, got %d", testutil.DefaultLargeSyntheticFindings, len(items))
+		}
+	}
+}
+
+// TestT1_2_8_Normalization50kBenchmarkWithinD5Budget verifies that normalizing 50,000 findings
+// via pre-sized SectionDescriptor extractors stays within the Decision D5 <= +10% time/allocs
+// budget vs the T0.6.2 50k report baseline medians (T1.2.8, D5).
+func TestT1_2_8_Normalization50kBenchmarkWithinD5Budget(t *testing.T) {
+	baselinePath := filepath.Join(testutil.RepoRoot(t), "testdata", "benchmarks_baseline.json")
+	suite, err := testutil.LoadBenchSuiteBaseline(baselinePath)
+	if err != nil {
+		t.Fatalf("T1.2.8: failed to load %s: %v", baselinePath, err)
+	}
+	textBase, ok := suite.Metrics["T0.6.2_TextReport50k"]
+	if !ok {
+		t.Fatalf("T1.2.8: missing T0.6.2_TextReport50k in %s", baselinePath)
+	}
+	sarifBase, ok := suite.Metrics["T0.6.2_SARIFReport50k"]
+	if !ok {
+		t.Fatalf("T1.2.8: missing T0.6.2_SARIFReport50k in %s", baselinePath)
+	}
+
+	largeReport := testutil.NewLargeSyntheticReport(testutil.DefaultLargeSyntheticFindings)
+	var normalizedCount int
+	cand := testutil.MeasureBenchmarkMedians("T1.2.8_NormalizeFindings50k", 11, 1, func() {
+		items := largeReport.NormalizedFindings()
+		normalizedCount = len(items)
+	})
+	if normalizedCount != testutil.DefaultLargeSyntheticFindings {
+		t.Fatalf("T1.2.8: expected %d normalized findings, got %d", testutil.DefaultLargeSyntheticFindings, normalizedCount)
+	}
+	if err := testutil.CheckPerfBudget(sarifBase, cand, testutil.DefaultPerfBudgetMaxDelta); err != nil {
+		t.Fatalf("T1.2.8: 50k normalization exceeded D5 budget vs T0.6.2_SARIFReport50k: %v (candidate=%+v)", err, cand)
+	}
+	textMemBase := textBase
+	textMemBase.MedianNsPerOp = 0 // Wall-clock ns/op is checked against sarifBase above so -race instrumentation does not skew non-race textBase ns/op
+	if err := testutil.CheckPerfBudget(textMemBase, cand, testutil.DefaultPerfBudgetMaxDelta); err != nil {
+		t.Fatalf("T1.2.8: 50k normalization exceeded D5 memory/alloc budget vs T0.6.2_TextReport50k: %v (candidate=%+v)", err, cand)
+	}
+}

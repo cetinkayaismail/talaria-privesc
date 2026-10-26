@@ -140,13 +140,19 @@ func extractSUIDFindings(r *ScanReport) []NormalizedFinding {
 	if len(r.SUID) == 0 {
 		return nil
 	}
-	out := make([]NormalizedFinding, 0, len(r.SUID))
-	for _, x := range r.SUID {
-		nf := NewNormalizedFindingWithSeverity("SUID", boolDerivedSeverity(x.IsDangerous), "", x.IsDangerous)
+	out := make([]NormalizedFinding, len(r.SUID))
+	for i := range r.SUID {
+		x := &r.SUID[i]
+		sev := boolDerivedSeverity(x.IsDangerous)
+		nf := &out[i]
+		nf.SectionKey = "SUID"
 		nf.Title = "SUID Binary"
 		nf.Path = x.Path
 		nf.Reason = x.Reason
+		nf.Severity = sev
+		nf.RawSeverity = sev.String()
 		nf.IsDangerous = x.IsDangerous
+		nf.CountInSummary = x.IsDangerous
 		nf.Remediation = x.Remediation
 		nf.ComplianceTag = x.ComplianceTag
 		nf.ExploitHint = x.ExploitHint
@@ -155,9 +161,8 @@ func extractSUIDFindings(r *ScanReport) []NormalizedFinding {
 		}
 		if x.IsDangerous {
 			nf.SARIFRule = sarifRuleSUID
-			nf.SARIFMessage = fmt.Sprintf("Dangerous SUID binary '%s' allows root escalation: %s", x.Path, x.Reason)
+			nf.SARIFMessage = "Dangerous SUID binary '" + x.Path + "' allows root escalation: " + x.Reason
 		}
-		out = append(out, nf)
 	}
 	return out
 }
@@ -238,8 +243,10 @@ func extractFilePermissionFindings(r *ScanReport) []NormalizedFinding {
 	if len(r.FilePermissions) == 0 {
 		return nil
 	}
-	out := make([]NormalizedFinding, 0, len(r.FilePermissions))
-	for _, x := range r.FilePermissions {
+	out := make([]NormalizedFinding, len(r.FilePermissions))
+	fieldsBuf := make([]FindingField, 0, len(r.FilePermissions))
+	for i := range r.FilePermissions {
+		x := &r.FilePermissions[i]
 		sev := SeverityLow
 		count := false
 		if x.IsDangerous {
@@ -247,16 +254,27 @@ func extractFilePermissionFindings(r *ScanReport) []NormalizedFinding {
 		} else if x.IsWorldWritable || x.CanWrite {
 			sev, count = SeverityHigh, true
 		}
-		nf := NewNormalizedFindingWithSeverity("FilePermissions", sev, "", count)
+		nf := &out[i]
+		nf.SectionKey = "FilePermissions"
 		nf.Title = "File Permission Issue"
 		nf.Path = x.Path
 		nf.Reason = x.Issue
+		nf.Severity = sev
+		nf.RawSeverity = sev.String()
 		nf.IsDangerous = x.IsDangerous
+		nf.CountInSummary = count
 		nf.Remediation = x.Remediation
 		nf.ComplianceTag = x.ComplianceTag
-		nf.AddField("Permissions", x.Permissions)
-		nf.AddField("Owner", x.Owner)
-		out = append(out, nf)
+		start := len(fieldsBuf)
+		if x.Permissions != "" {
+			fieldsBuf = append(fieldsBuf, FindingField{Key: "Permissions", Value: x.Permissions})
+		}
+		if x.Owner != "" {
+			fieldsBuf = append(fieldsBuf, FindingField{Key: "Owner", Value: x.Owner})
+		}
+		if len(fieldsBuf) > start {
+			nf.Fields = fieldsBuf[start:len(fieldsBuf):len(fieldsBuf)]
+		}
 	}
 	return out
 }

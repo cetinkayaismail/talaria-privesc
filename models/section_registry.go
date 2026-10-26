@@ -89,20 +89,72 @@ func RegisteredSectionDescriptors() []SectionDescriptor {
 	return out
 }
 
-// NormalizedFindings extracts all NormalizedFinding items across all registered SectionDescriptors.
+// NormalizedFindings extracts all NormalizedFinding items across all registered SectionDescriptors
+// with pre-sized output slice capacity (T1.2.8).
 func (r *ScanReport) NormalizedFindings() []NormalizedFinding {
 	if r == nil {
 		return nil
 	}
 	descs := RegisteredSectionDescriptors()
-	var out []NormalizedFinding
+	chunks := make([][]NormalizedFinding, 0, len(descs))
+	total := 0
 	for _, d := range descs {
 		items := d.Extract(r)
 		if len(items) > 0 {
-			out = append(out, items...)
+			chunks = append(chunks, items)
+			total += len(items)
+		}
+	}
+	if total == 0 {
+		return nil
+	}
+	if len(chunks) == 1 {
+		return chunks[0]
+	}
+	out := make([]NormalizedFinding, 0, total)
+	for _, c := range chunks {
+		out = append(out, c...)
+	}
+	return out
+}
+
+// NormalizedSARIFFindings extracts all NormalizedFinding items from registered sections
+// that carry non-nil Decision D3 SARIFRule metadata (T1.2.5, D3).
+func (r *ScanReport) NormalizedSARIFFindings() []NormalizedFinding {
+	if r == nil {
+		return nil
+	}
+	var out []NormalizedFinding
+	for _, d := range RegisteredSectionDescriptors() {
+		if d.SARIFRule == nil {
+			continue
+		}
+		for _, f := range d.Extract(r) {
+			if f.SARIFRule != nil {
+				out = append(out, f)
+			}
 		}
 	}
 	return out
+}
+
+// RenderAllSectionsText renders the concatenated text blocks for all registered SectionDescriptors
+// that have at least one finding (T1.2.2, T1.2.5).
+func (r *ScanReport) RenderAllSectionsText() string {
+	if r == nil {
+		return ""
+	}
+	var sb strings.Builder
+	for _, d := range RegisteredSectionDescriptors() {
+		block := RenderSectionText(r, d)
+		if block != "" {
+			if sb.Len() > 0 {
+				sb.WriteString("\n")
+			}
+			sb.WriteString(block)
+		}
+	}
+	return sb.String()
 }
 
 // NormalizedFindingsForSection extracts NormalizedFinding items for a single registered section key.

@@ -27,15 +27,15 @@ type NormalizedFinding struct {
 	Path           string         `json:"path,omitempty"`
 	Reason         string         `json:"reason,omitempty"`
 	SARIFMessage   string         `json:"sarif_message,omitempty"`
-	Severity       Severity       `json:"severity"`
 	RawSeverity    string         `json:"raw_severity,omitempty"`
-	IsDangerous    bool           `json:"is_dangerous"`
-	CountInSummary bool           `json:"count_in_summary"`
 	Remediation    string         `json:"remediation,omitempty"`
 	ComplianceTag  string         `json:"compliance_tag,omitempty"`
 	ExploitHint    string         `json:"exploit_hint,omitempty"`
 	Fields         []FindingField `json:"fields,omitempty"`
 	SARIFRule      *SARIFRuleMeta `json:"sarif_rule,omitempty"`
+	Severity       Severity       `json:"severity"`
+	IsDangerous    bool           `json:"is_dangerous"`
+	CountInSummary bool           `json:"count_in_summary"`
 }
 
 // NewNormalizedFinding constructs a NormalizedFinding with its Severity enum wired from rawSeverity

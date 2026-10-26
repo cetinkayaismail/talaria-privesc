@@ -110,19 +110,27 @@ func extractSecretFindings(r *ScanReport) []NormalizedFinding {
 	if len(r.Secrets) == 0 {
 		return nil
 	}
-	out := make([]NormalizedFinding, 0, len(r.Secrets))
-	for _, x := range r.Secrets {
-		nf := NewNormalizedFinding("Secrets", x.RiskLevel, true)
+	out := make([]NormalizedFinding, len(r.Secrets))
+	fieldsBuf := make([]FindingField, len(r.Secrets))
+	for i := range r.Secrets {
+		x := &r.Secrets[i]
+		nf := &out[i]
+		nf.SectionKey = "Secrets"
 		nf.Title = "Sensitive File"
 		nf.Path = x.Path
 		nf.Reason = x.Type
+		nf.Severity = NormalizeSeverity(x.RiskLevel)
+		nf.RawSeverity = x.RiskLevel
 		nf.IsDangerous = true
+		nf.CountInSummary = true
 		nf.Remediation = x.Remediation
 		nf.ComplianceTag = x.ComplianceTag
-		nf.AddField("Type", x.Type)
+		if x.Type != "" {
+			fieldsBuf[i] = FindingField{Key: "Type", Value: x.Type}
+			nf.Fields = fieldsBuf[i : i+1 : i+1]
+		}
 		nf.SARIFRule = sarifRuleSecrets
-		nf.SARIFMessage = fmt.Sprintf("Exposed %s in %s", x.Type, x.Path)
-		out = append(out, nf)
+		nf.SARIFMessage = "Exposed " + x.Type + " in " + x.Path
 	}
 	return out
 }

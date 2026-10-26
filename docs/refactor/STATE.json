@@ -1,14 +1,14 @@
 {
  "schema": 1,
- "current": "M05",
- "next_subpart": "M05: 4. Benchmarks + synthetic-section test (T1.2.5, T1.2.8, T0.4.3).",
+ "current": "M06",
+ "next_subpart": "M06: 1. `CountBySeverity` + switch both call sites + differential test.",
  "status": {
   "M00": "done",
   "M01": "done",
   "M02": "done",
   "M03": "done",
   "M04": "done",
-  "M05": "doing",
+  "M05": "done",
   "M06": "todo",
   "M07": "todo",
   "M08": "todo",
@@ -32,7 +32,8 @@
   "M01": "cb391b9",
   "M02": "304a0f4",
   "M03": "0a90c0c",
-  "M04": "221cfbc"
+  "M04": "221cfbc",
+  "M05": "c8db6dd"
  },
  "gaps": [
   "T0.3.5: 51/52 chains in core/intelligence_test.go lack dedicated pos+neg unit tests (1 full, 5 pos-only, 46 untested; pinned in testdata/golden/chain_coverage_gaps.golden.json; close in M09 T2.2.2/T2.2.3)"

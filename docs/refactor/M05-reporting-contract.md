@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :-- | :-- |
-| Status | in progress |
+| Status | done |
 | Depends on | M04 |
 | Blocks | M06 |
 | Size | medium (new code, additive) |
@@ -57,7 +57,7 @@ Lossy normalization (some types have no severity, others compute it in the repor
 - M04 exit criteria met.
 
 ## Exit criteria
-- T1.2.1–T1.2.10 and T0.4.3 green; goldens unchanged; helpers ≤ 60 lines.
+- [x] T1.2.1–T1.2.10 and T0.4.3 green; goldens unchanged; helpers ≤ 60 lines.
 
 ## Rollback
 - Revert the M05 merge; generators do not depend on it yet.
