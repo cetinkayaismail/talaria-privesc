@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #137 — M05.1 Reporting Contract Types & Severity Enum Wiring (`models/contract.go`, `models/contract_test.go`)
+**Impact:** 🔧 First sub-part of **Milestone M05** (`T1.2.3`, `T1.2.7`, `T1.2.9`, `T1.2.10`) — adds `FindingField`, `SARIFRuleMeta`, and `NormalizedFinding` to `models/contract.go` with canonical **Decision D1** severity wiring and **Decision D3** SARIF metadata slots
+
+- **M05.1 — Reporting Contract Types & Severity Wiring (`models/contract.go`):** Added `FindingField` (ordered key/value slice element preventing `map[string]string` iteration nondeterminism, `R3`), `SARIFRuleMeta` (frozen rule catalog metadata for the 19 **Decision D3** SARIF sections), and `NormalizedFinding` along with `NewNormalizedFinding`, `NewNormalizedFindingWithSeverity`, `AddField`, `AddFieldAlways`, `FieldValue`, and `SummaryBucket` (all helpers `<20` lines).
+- **M05.1 — Contract Determinism, Boundary & Scope Isolation Tests (`models/contract_test.go`):** Added `TestT1_2_3_OrderedFieldsDeterminism100x` (`T1.2.3`), `TestT1_2_9_ContractSeverityEnumWiring` (`T1.2.9`), `TestT1_2_10_RawPayloadsPreservedInNormalizedFinding` (`T1.2.10`), and `TestT1_2_7_IntelligenceAndGraphNeverConsumeReportingContract` (`T1.2.7`, AST guard verifying `core/intelligence*.go` and `core/graph*.go` never reference reporting contract types).
+
+**Files changed:** `models/contract.go` *(new)*, `models/contract_test.go` *(new)*, `docs/refactor/M05-reporting-contract.md`, `docs/refactor/STATE.json`, `refactoring_plan.md`, `CHANGELOG.md`
+
+---
+
 ### #136 — M04.5 Container Finding Structs (`models/findings_containers.go`), Permanent `scanners` Aliases & Pure Leaf `models/` (`models/`, `scanners/`, `cmd/`)
 **Impact:** 🔧 Completes **Milestone M04** & **Decision D2** (`T1.1.1`–`T1.1.11`) — moves final 5 container structs to `models/findings_containers.go`, removes `import "talaria/scanners"` from `models/report.go`, aliases all 58 result structs in `scanners/*.go` as permanent `type X = models.X`, and restores `talaria/models` as a pure zero-dependency leaf package
 
