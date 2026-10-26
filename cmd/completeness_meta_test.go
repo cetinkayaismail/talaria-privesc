@@ -84,12 +84,8 @@ var (
 		"SudoersDropin": true, "ShellRC": true, "AtJobs": true, "Fstab": true,
 		"SnapAudit": true, "GitHooks": true, "Xinetd": true,
 	}
-	// M05.2/T1.2.6: Pending section descriptors shrink domain-by-domain across M05.3 (fs -> system -> net -> creds -> containers).
-	descriptorPendingSections = map[string]bool{
-		// Domain 5: containers (5)
-		"ContainerEscape": true, "DBusPolicy": true, "SubUIDResults": true, "SnapAudit": true,
-		"DockerSockets": true,
-	}
+	// M05.2/T1.2.6: All 57 ScanReport sections are now registered across M05.3 (fs, system, net, creds, containers).
+	descriptorPendingSections = map[string]bool{}
 )
 
 func extractReportFieldSelectors(t testing.TB, relPath string, funcName string) map[string]bool {

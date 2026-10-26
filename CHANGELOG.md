@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #143 — M05.3e Containers Section Descriptors & Full 57-Section Registry Completion (`models/descriptors_containers.go`, `models/contract_test.go`, `cmd/completeness_meta_test.go`)
+**Impact:** 🔧 Final domain slice of **M05.3** (`T1.2.1`, `T1.2.6`, **Decision D3**) — registers the remaining 5 `containers` domain `SectionDescriptor` entries in `models/descriptors_containers.go`, completing 57/57 `ScanReport` section registrations and 19/19 frozen D3 SARIF rules
+
+- **M05.3e — Containers Section Descriptors (`models/descriptors_containers.go`):** Registered the 5 containers `ScanReport` sections (`ContainerEscape`, `DBusPolicy`, `SubUIDResults`, `SnapAudit`, `DockerSockets`), preserving exact **Decision D1** summary counting (boolean `IsDangerous -> CRITICAL` for `ContainerEscape` and `DBusPolicy`, guarded `IsDangerous -> RiskLevel` for `SubUIDResults`, and unconditional `RiskLevel` for `SnapAudit` and `DockerSockets`) and the 2 frozen **Decision D3** SARIF rules (`TAL-CONT-001`, `TAL-DOCKER-001`). All extractor helpers are `<30` lines.
+- **M05.3e — Full 57-Section Completeness & Summary Parity (`cmd/completeness_meta_test.go`, `models/contract_test.go`):** Emptied `descriptorPendingSections` in `cmd/completeness_meta_test.go` (`T1.2.6` now requires 0 pending sections) and updated `TestT1_2_1_NormalizedFindingsMatchLegacyAcrossRegisteredSections` to assert all `57` registered descriptors, `19` D3 SARIF rules, `0` missing/stale descriptors, and exact `(Critical, High, Medium)` parity between `rep.CountBySeverityFromRegistry()` and `models.CountFindingsBySeverity(rep)`.
+
+**Files changed:** `models/descriptors_containers.go` *(new)*, `models/contract_test.go`, `cmd/completeness_meta_test.go`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #142 — M05.3d Credentials Section Descriptors (`models/descriptors_creds.go`, `models/contract_test.go`, `cmd/completeness_meta_test.go`)
 **Impact:** 🔧 Fourth domain slice of **M05.3** (`T1.2.1`, `T1.2.6`, **Decision D3**) — registers all 13 `creds` domain `SectionDescriptor` entries in `models/descriptors_creds.go` with frozen D3 SARIF metadata and 1:1 legacy parity verification
 

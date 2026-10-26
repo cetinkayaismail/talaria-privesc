@@ -280,8 +280,18 @@ func TestT1_2_6_CompletenessGuardDetectsMissingSectionDescriptor(t *testing.T) {
 func TestT1_2_1_NormalizedFindingsMatchLegacyAcrossRegisteredSections(t *testing.T) {
 	rep := testutil.NewDeterministicReport()
 	descriptors := models.RegisteredSectionDescriptors()
-	if len(descriptors) < 52 {
-		t.Fatalf("T1.2.1: expected at least 52 registered SectionDescriptors, got %d", len(descriptors))
+	if len(descriptors) != 57 {
+		t.Fatalf("T1.2.1: expected all 57 registered SectionDescriptors, got %d", len(descriptors))
+	}
+	missing, stale := models.VerifySectionRegistryCompleteness(nil)
+	if len(missing) != 0 || len(stale) != 0 {
+		t.Fatalf("T1.2.1/T1.2.6: expected 0 missing and 0 stale descriptors, got missing=%v stale=%v", missing, stale)
+	}
+	wantC, wantH, wantM := models.CountFindingsBySeverity(rep)
+	gotC, gotH, gotM := rep.CountBySeverityFromRegistry()
+	if gotC != wantC || gotH != wantH || gotM != wantM {
+		t.Fatalf("T1.2.1: CountBySeverityFromRegistry() = (%d, %d, %d), want (%d, %d, %d) matching CountFindingsBySeverity()",
+			gotC, gotH, gotM, wantC, wantH, wantM)
 	}
 
 	expectedFsSARIF := map[string]string{
@@ -309,10 +319,18 @@ func TestT1_2_1_NormalizedFindingsMatchLegacyAcrossRegisteredSections(t *testing
 		"SudoTokens":     "TAL-SUDO-002",
 		"ProcEnvResults": "TAL-PROC-001",
 	}
+	expectedContainersSARIF := map[string]string{
+		"ContainerEscape": "TAL-CONT-001",
+		"DockerSockets":   "TAL-DOCKER-001",
+	}
 
+	sarifCount := 0
 	for _, desc := range descriptors {
 		if desc.Key == "" || desc.Domain == "" || desc.Title == "" || desc.Extract == nil {
 			t.Fatalf("T1.2.1: incomplete SectionDescriptor %+v", desc)
+		}
+		if desc.SARIFRule != nil {
+			sarifCount++
 		}
 		items := desc.Extract(rep)
 		if len(items) == 0 {
@@ -370,10 +388,23 @@ func TestT1_2_1_NormalizedFindingsMatchLegacyAcrossRegisteredSections(t *testing
 				t.Errorf("T1.2.1: creds section %q must have nil SARIFRule per D3, got %+v", desc.Key, desc.SARIFRule)
 			}
 		}
+		if desc.Domain == "containers" {
+			wantRule, hasSARIF := expectedContainersSARIF[desc.Key]
+			if hasSARIF {
+				if desc.SARIFRule == nil || desc.SARIFRule.ID != wantRule {
+					t.Errorf("T1.2.1: containers section %q SARIFRule = %+v, want ID=%q (D3)", desc.Key, desc.SARIFRule, wantRule)
+				}
+			} else if desc.SARIFRule != nil {
+				t.Errorf("T1.2.1: containers section %q must have nil SARIFRule per D3, got %+v", desc.Key, desc.SARIFRule)
+			}
+		}
 		rendered := models.RenderSectionText(rep, desc)
 		if !strings.Contains(rendered, desc.Title) {
 			t.Errorf("T1.2.1: RenderSectionText(%q) missing section title %q", desc.Key, desc.Title)
 		}
+	}
+	if sarifCount != 19 {
+		t.Fatalf("T1.2.1: expected exactly 19 D3 SARIF sections across all 57 descriptors, got %d", sarifCount)
 	}
 }
 

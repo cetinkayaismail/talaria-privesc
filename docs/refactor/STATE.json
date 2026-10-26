@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M05",
- "next_subpart": "M05: 3e. Containers section descriptors (models/descriptors_containers.go).",
+ "next_subpart": "M05: 4. Benchmarks + synthetic-section test (T1.2.5, T1.2.8, T0.4.3).",
  "status": {
   "M00": "done",
   "M01": "done",
