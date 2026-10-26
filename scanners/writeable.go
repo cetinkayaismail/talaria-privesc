@@ -7,23 +7,12 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"talaria/models"
 
 	"talaria/internal/walkpool"
 )
 
-type WriteableResult struct {
-	Path            string `json:"path"`
-	Owner           string `json:"owner,omitempty"`
-	OwnerUID        int    `json:"owner_uid,omitempty"`
-	CurrentUserOwns bool   `json:"current_user_owns"`
-	IsExecutable    bool   `json:"is_executable"`
-	IsDangerous     bool   `json:"is_dangerous"`
-	Type            string `json:"type,omitempty"` // Writable (Own), Writable (Root), Writable (Other User), SUID Writable
-	RiskLevel       string `json:"risk_level"`     // CRITICAL, HIGH, MEDIUM, LOW
-	Reason          string `json:"reason"`
-	Remediation     string `json:"remediation,omitempty"`
-	ComplianceTag   string `json:"compliance_tag,omitempty"`
-}
+type WriteableResult = models.WriteableResult
 
 func ScanWriteable(root string) ([]WriteableResult, error) {
 	var results []WriteableResult

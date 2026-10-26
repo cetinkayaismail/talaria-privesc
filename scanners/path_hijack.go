@@ -4,18 +4,10 @@ import (
 	"os"
 	"strings"
 	"syscall"
+	"talaria/models"
 )
 
-type PATHHijackResult struct {
-	Directory     string `json:"directory"`
-	IsWriteable   bool   `json:"is_writeable"`
-	IsEmpty       bool   `json:"is_empty"`
-	IsDot         bool   `json:"is_dot"`
-	IsDangerous   bool   `json:"is_dangerous"`
-	Reason        string `json:"reason"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-}
+type PATHHijackResult = models.PATHHijackResult
 
 // ScanPATH checks the directories in the user's $PATH environment variable
 // to see if they are writeable, which would allow dropping fake binaries.

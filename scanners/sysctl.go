@@ -4,20 +4,11 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"talaria/models"
 )
 
 // SysctlResult represents a kernel hardening setting that deviates from security baselines.
-type SysctlResult struct {
-	Key           string `json:"key"`
-	CurrentValue  string `json:"current_value"`
-	ExpectedVal   string `json:"expected_val"`
-	RiskLevel     string `json:"risk_level"`
-	Reason        string `json:"reason"`
-	ExploitHint   string `json:"exploit_hint,omitempty"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-	IsDangerous   bool   `json:"is_dangerous"`
-}
+type SysctlResult = models.SysctlResult
 
 type sysctlCheck struct {
 	ProcPath    string

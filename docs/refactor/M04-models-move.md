@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :-- | :-- |
-| Status | in progress |
+| Status | done |
 | Depends on | M01, M03 |
 | Blocks | M05 |
 | Size | medium (mechanical, 5 commits) |
@@ -50,8 +50,8 @@ Nested `KernelVulnerability` referenced by `VersionInfo`; unexported helper type
 - M01 goldens green; M03 landed.
 
 ## Exit criteria
-- T1.1.1–T1.1.11 green; `models` import-clean; JSON byte-identical.
-- CHANGELOG entry (per domain commit or one entry for the milestone, per the repo rule).
+- [x] T1.1.1–T1.1.11 green; `models` import-clean; JSON byte-identical.
+- [x] CHANGELOG entry (per domain commit or one entry for the milestone, per the repo rule).
 
 ## Rollback
 - Revert the last domain commit (each is self-contained and green).

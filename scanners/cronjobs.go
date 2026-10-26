@@ -8,33 +8,15 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"talaria/models"
 
 	"talaria/internal/walkpool"
 )
 
 // CronJobResult matches your main.go expectations
-type CronJobResult struct {
-	Owner           string `json:"owner"`
-	Schedule        string `json:"schedule"`
-	Command         string `json:"command"`
-	IsRootJob       bool   `json:"is_root_job"`
-	IsPrivilegedJob bool   `json:"is_privileged_job"`
-	IsDangerous     bool   `json:"is_dangerous"`
-	RiskLevel       string `json:"risk_level,omitempty"`
-	Reason          string `json:"reason,omitempty"`
-	CronFile        string `json:"cron_file,omitempty"`
-	Remediation     string `json:"remediation,omitempty"`
-	ComplianceTag   string `json:"compliance_tag,omitempty"`
-}
+type CronJobResult = models.CronJobResult
 
-type SystemdTimerResult struct {
-	Path          string `json:"path"`
-	ServiceName   string `json:"service_name,omitempty"`
-	IsDangerous   bool   `json:"is_dangerous"`
-	Reason        string `json:"reason,omitempty"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-}
+type SystemdTimerResult = models.SystemdTimerResult
 
 // ScanCronJobs analyzes time-based execution for vulnerabilities
 func ScanCronJobs() ([]CronJobResult, error) {

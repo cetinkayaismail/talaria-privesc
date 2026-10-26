@@ -6,17 +6,11 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"talaria/models"
 )
 
 // XAuthorityResult holds findings about readable .Xauthority files belonging to other users (A4).
-type XAuthorityResult struct {
-	Path          string `json:"path"`
-	TargetUser    string `json:"target_user"`
-	IsDangerous   bool   `json:"is_dangerous"`
-	Reason        string `json:"reason"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-}
+type XAuthorityResult = models.XAuthorityResult
 
 // ScanXAuthority checks for readable .Xauthority files of other users for X11 session hijacking.
 // Only runs if X11 is active (presence of /tmp/.X11-unix).

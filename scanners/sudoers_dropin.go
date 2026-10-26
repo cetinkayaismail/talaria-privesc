@@ -6,18 +6,11 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"talaria/models"
 )
 
 // SudoersDropinResult represents an audit finding for a writable /etc/sudoers.d directory or drop-in file.
-type SudoersDropinResult struct {
-	Path          string `json:"path"`
-	RiskLevel     string `json:"risk_level"`
-	Reason        string `json:"reason"`
-	ExploitHint   string `json:"exploit_hint,omitempty"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-	IsDangerous   bool   `json:"is_dangerous"`
-}
+type SudoersDropinResult = models.SudoersDropinResult
 
 // hasSudoersInclude checks if /etc/sudoers includes /etc/sudoers.d.
 // Returns true if the directive is present or if /etc/sudoers is unreadable (err on side of reporting).

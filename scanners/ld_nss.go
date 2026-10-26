@@ -5,18 +5,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"talaria/models"
 )
 
 // LDNSSResult represents a Dynamic Linker or NSS configuration security finding.
-type LDNSSResult struct {
-	Path          string `json:"path"`
-	RiskLevel     string `json:"risk_level"`
-	Reason        string `json:"reason"`
-	ExploitHint   string `json:"exploit_hint,omitempty"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-	IsDangerous   bool   `json:"is_dangerous"`
-}
+type LDNSSResult = models.LDNSSResult
 
 // ScanLDNSSConfiguration audits dynamic linker search paths and NSS configuration.
 func ScanLDNSSConfiguration() ([]LDNSSResult, error) {

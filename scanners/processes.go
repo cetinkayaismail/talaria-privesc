@@ -7,18 +7,11 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"talaria/models"
 )
 
 // ProcessResult stores information about discovered processes
-type ProcessResult struct {
-	PID         int
-	User        string
-	UID         int
-	Command     string
-	IsDangerous bool
-	Reason      string
-	EnvSecrets  []string
-}
+type ProcessResult = models.ProcessResult
 
 // CriticalProcesses: Debug tools and network shells that indicate active exploitation
 var CriticalProcesses = []string{
@@ -189,11 +182,7 @@ func checkProcessDanger(cmdline string, uid int, userShells map[int]string) (boo
 }
 
 // PtraceScopeResult holds the ptrace_scope value and whether it's exploitable
-type PtraceScopeResult struct {
-	Scope       int
-	IsDangerous bool
-	Reason      string
-}
+type PtraceScopeResult = models.PtraceScopeResult
 
 // ScanPtraceScope checks /proc/sys/kernel/yama/ptrace_scope.
 // 0 = unrestricted (classic ptrace): any process can attach to any other.

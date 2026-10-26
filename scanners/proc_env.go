@@ -3,21 +3,11 @@ package scanners
 import (
 	"fmt"
 	"strings"
+	"talaria/models"
 )
 
 // ProcEnvResult represents a sensitive token or password discovered in process environment variables.
-type ProcEnvResult struct {
-	PID           int    `json:"pid"`
-	ProcessName   string `json:"process_name"`
-	Key           string `json:"key"`
-	ValueSample   string `json:"value_sample"`
-	RiskLevel     string `json:"risk_level"`
-	Reason        string `json:"reason"`
-	ExploitHint   string `json:"exploit_hint,omitempty"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-	IsDangerous   bool   `json:"is_dangerous"`
-}
+type ProcEnvResult = models.ProcEnvResult
 
 var sensitiveEnvKeys = []string{
 	"AWS_SECRET_ACCESS_KEY",

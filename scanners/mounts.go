@@ -4,21 +4,11 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"talaria/models"
 )
 
 // MountResult represents a temporary or shared memory mount flag auditing finding.
-type MountResult struct {
-	MountPoint    string `json:"mount_point"`
-	FSType        string `json:"fs_type"`
-	Options       string `json:"options"`
-	MissingFlag   string `json:"missing_flag"`
-	RiskLevel     string `json:"risk_level"`
-	Reason        string `json:"reason"`
-	ExploitHint   string `json:"exploit_hint,omitempty"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-	IsDangerous   bool   `json:"is_dangerous"`
-}
+type MountResult = models.MountResult
 
 var tempMountTargets = map[string]bool{
 	"/dev/shm": true,

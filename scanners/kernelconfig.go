@@ -7,19 +7,12 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"talaria/models"
 	"time"
 )
 
 // KernelConfigResult represents a dangerous kernel configuration finding
-type KernelConfigResult struct {
-	ConfigKey     string `json:"config_key"`
-	Value         string `json:"value"`
-	RiskLevel     string `json:"risk_level"` // CRITICAL, HIGH, MEDIUM
-	IsDangerous   bool   `json:"is_dangerous"`
-	Reason        string `json:"reason"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-}
+type KernelConfigResult = models.KernelConfigResult
 
 // dangerousKernelConfigs maps kernel config keys to their descriptions
 var dangerousKernelConfigs = map[string]struct {

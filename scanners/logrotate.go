@@ -5,18 +5,11 @@ import (
 	"os"
 	"strings"
 	"syscall"
+	"talaria/models"
 )
 
 // LogrotateResult holds findings from the logrotate configuration scanner (A3).
-type LogrotateResult struct {
-	ConfigPath      string   `json:"config_path"`
-	IsWritable      bool     `json:"is_writable"`
-	PostrotatePaths []string `json:"postrotate_paths,omitempty"`
-	RiskLevel       string   `json:"risk_level"`
-	Reason          string   `json:"reason"`
-	Remediation     string   `json:"remediation,omitempty"`
-	ComplianceTag   string   `json:"compliance_tag,omitempty"`
-}
+type LogrotateResult = models.LogrotateResult
 
 // ScanLogrotate scans /etc/logrotate.d/ for writable configs and dangerous
 // postrotate/prerotate script paths (A3).

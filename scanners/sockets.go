@@ -7,21 +7,12 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"talaria/models"
 
 	"talaria/internal/walkpool"
 )
 
-type SocketResult struct {
-	Path          string `json:"path"`
-	Owner         string `json:"owner,omitempty"`
-	OwnerUID      int    `json:"owner_uid"`
-	Permissions   string `json:"permissions"`
-	IsWritable    bool   `json:"is_writable"`
-	IsDangerous   bool   `json:"is_dangerous"`
-	Service       string `json:"service"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-}
+type SocketResult = models.SocketResult
 
 // Optimized list for dangerous socket patterns looking for these in ctf's will give us a big lead most of the time direct path to root
 // This list is not exhaustive and can be expanded to include more dangerous sockets

@@ -6,20 +6,11 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"talaria/models"
 )
 
 // XinetdResult represents an audit finding for a vulnerable or writable xinetd service configuration or binary.
-type XinetdResult struct {
-	ConfigFile    string `json:"config_file"`
-	ServiceName   string `json:"service_name"`
-	ServerBinary  string `json:"server_binary,omitempty"`
-	RiskLevel     string `json:"risk_level"`
-	Reason        string `json:"reason"`
-	ExploitHint   string `json:"exploit_hint,omitempty"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-	IsDangerous   bool   `json:"is_dangerous"`
-}
+type XinetdResult = models.XinetdResult
 
 // ScanXinetd audits /etc/xinetd.d/ configuration files and target server binaries for unauthorized writability.
 func ScanXinetd() ([]XinetdResult, error) {

@@ -6,18 +6,11 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"talaria/models"
 )
 
 // AtJobResult represents an audit finding for at daemon access, spool writability, or job tampering.
-type AtJobResult struct {
-	Path          string `json:"path"`
-	RiskLevel     string `json:"risk_level"`
-	Reason        string `json:"reason"`
-	ExploitHint   string `json:"exploit_hint,omitempty"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-	IsDangerous   bool   `json:"is_dangerous"`
-}
+type AtJobResult = models.AtJobResult
 
 var defaultAtSpoolDirs = []string{
 	"/var/spool/cron/atjobs",

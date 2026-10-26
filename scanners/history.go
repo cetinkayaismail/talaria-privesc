@@ -6,19 +6,11 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"talaria/models"
 )
 
 // HistorySecretResult holds a matched sensitive shell command finding
-type HistorySecretResult struct {
-	User          string `json:"user"`
-	HistoryFile   string `json:"history_file"`
-	LineNumber    int    `json:"line_number"`
-	Command       string `json:"command"`
-	RiskLevel     string `json:"risk_level"`
-	Reason        string `json:"reason"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-}
+type HistorySecretResult = models.HistorySecretResult
 
 // Pre-compiled regex patterns for shell history auditing
 var (

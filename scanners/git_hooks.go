@@ -6,21 +6,11 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"talaria/models"
 )
 
 // GitHookResult represents an audit finding for a privileged Git repository with user-writable hooks.
-type GitHookResult struct {
-	RepoPath      string `json:"repo_path"`
-	HookPath      string `json:"hook_path"`
-	HookName      string `json:"hook_name"`
-	OwnerUID      int    `json:"owner_uid"`
-	RiskLevel     string `json:"risk_level"`
-	Reason        string `json:"reason"`
-	ExploitHint   string `json:"exploit_hint,omitempty"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-	IsDangerous   bool   `json:"is_dangerous"`
-}
+type GitHookResult = models.GitHookResult
 
 var defaultSharedRepoDirs = []string{
 	"/opt",

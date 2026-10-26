@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"talaria/models"
 	"time"
 )
 
@@ -20,37 +21,14 @@ var (
 
 // --- Structs ---
 
-type VersionInfo struct {
-	Software        string                `json:"software"`
-	Version         string                `json:"version"`
-	FullOutput      string                `json:"full_output,omitempty"`
-	IsDangerous     bool                  `json:"is_dangerous"`
-	Vulnerabilities []KernelVulnerability `json:"vulnerabilities,omitempty"`
-	Remediation     string                `json:"remediation,omitempty"`
-	ComplianceTag   string                `json:"compliance_tag,omitempty"`
-}
+type VersionInfo = models.VersionInfo
 
 type DistroInfo struct {
 	ID        string // e.g., "ubuntu", "debian", "centos"
 	VersionID string // e.g., "22.04", "11"
 }
 
-type KernelVulnerability struct {
-	CVE           string            `json:"cve"`
-	Name          string            `json:"name"`
-	Description   string            `json:"description"`
-	MinVersion    [3]int            `json:"min_version"`
-	MaxVersion    [3]int            `json:"max_version"`
-	FixedIn       map[string]string `json:"fixed_in,omitempty"`
-	IsCritical    bool              `json:"is_critical"`
-	ExploitHint   string            `json:"exploit_hint,omitempty"`
-	PatchStatus   string            `json:"patch_status,omitempty"`
-	Confidence    string            `json:"confidence,omitempty"`
-	Severity      string            `json:"severity,omitempty"`
-	ContainerNote string            `json:"container_note,omitempty"`
-	Remediation   string            `json:"remediation,omitempty"`
-	ComplianceTag string            `json:"compliance_tag,omitempty"`
-}
+type KernelVulnerability = models.KernelVulnerability
 
 // kernelVulnerabilities is the CVE database.
 // Range: MinVersion <= affectedKernel <= MaxVersion

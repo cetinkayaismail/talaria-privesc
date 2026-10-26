@@ -7,20 +7,11 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"talaria/models"
 )
 
 // PackageAuditResult holds findings for package manager misconfigurations
-type PackageAuditResult struct {
-	Name          string `json:"name"`
-	Path          string `json:"path,omitempty"`
-	RiskLevel     string `json:"risk_level,omitempty"`
-	IsDangerous   bool   `json:"is_dangerous"`
-	Reason        string `json:"reason"`
-	ExploitHint   string `json:"exploit_hint,omitempty"`
-	IsHookDir     bool   `json:"is_hook_dir,omitempty"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-}
+type PackageAuditResult = models.PackageAuditResult
 
 type packageTarget struct {
 	ToolName    string

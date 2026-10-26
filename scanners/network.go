@@ -8,24 +8,11 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"talaria/models"
 )
 
 // NetworkConnectionResult stores details about local network listeners
-type NetworkConnectionResult struct {
-	Protocol      string `json:"protocol"`
-	LocalAddr     string `json:"local_addr"`
-	LocalPort     int    `json:"local_port"`
-	RemoteAddr    string `json:"remote_addr"`
-	RemotePort    int    `json:"remote_port"`
-	State         string `json:"state"`
-	PID           int    `json:"pid"`
-	ProcessName   string `json:"process_name"`
-	IsDangerous   bool   `json:"is_dangerous"`
-	RiskLevel     string `json:"risk_level"` // CRITICAL / HIGH / MEDIUM / INFO
-	Reason        string `json:"reason"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-}
+type NetworkConnectionResult = models.NetworkConnectionResult
 
 // ScanNetworkConnections reads /proc/net to find internal services
 func ScanNetworkConnections() ([]NetworkConnectionResult, error) {

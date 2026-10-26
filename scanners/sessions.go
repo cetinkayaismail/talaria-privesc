@@ -8,19 +8,13 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"talaria/models"
 
 	"talaria/internal/walkpool"
 )
 
 // SessionHijackResult represents a discovered tmux/screen session hijack vector
-type SessionHijackResult struct {
-	Path          string `json:"path"`
-	TargetUser    string `json:"target_user"`
-	IsDangerous   bool   `json:"is_dangerous"`
-	Reason        string `json:"reason"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-}
+type SessionHijackResult = models.SessionHijackResult
 
 // ScanSessionHijack checks for writable tmux and screen sockets that could allow
 // session hijacking to escalate privileges.

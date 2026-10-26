@@ -4,18 +4,11 @@ import (
 	"fmt"
 	"os"
 	"syscall"
+	"talaria/models"
 )
 
 // CronDirResult represents a cron or timer drop-in directory permission drift finding.
-type CronDirResult struct {
-	Path          string `json:"path"`
-	RiskLevel     string `json:"risk_level"`
-	Reason        string `json:"reason"`
-	ExploitHint   string `json:"exploit_hint,omitempty"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-	IsDangerous   bool   `json:"is_dangerous"`
-}
+type CronDirResult = models.CronDirResult
 
 var targetCronDirs = []string{
 	"/etc/cron.d",

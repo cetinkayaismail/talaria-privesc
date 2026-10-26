@@ -9,20 +9,12 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"talaria/models"
 	"time"
 )
 
 // SudoTokenResult represents a finding related to active sudo tokens, timestamp tickets, or TTY injection.
-type SudoTokenResult struct {
-	Vector        string `json:"vector"`
-	Path          string `json:"path,omitempty"`
-	RiskLevel     string `json:"risk_level"` // CRITICAL, HIGH, MEDIUM
-	IsDangerous   bool   `json:"is_dangerous"`
-	Reason        string `json:"reason"`
-	ExploitHint   string `json:"exploit_hint,omitempty"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-}
+type SudoTokenResult = models.SudoTokenResult
 
 // ScanSudoTokensAndTTY audits for active sudo ticket reuse, writable sudo directories,
 // and TIOCSTI terminal command injection into peer terminals.

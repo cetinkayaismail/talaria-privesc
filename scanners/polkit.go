@@ -6,18 +6,11 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"talaria/models"
 )
 
 // PolkitRuleResult represents a parsed Polkit rule finding
-type PolkitRuleResult struct {
-	FilePath      string `json:"file_path"`
-	Action        string `json:"action"`
-	Authorized    string `json:"authorized"`
-	IsDangerous   bool   `json:"is_dangerous"`
-	Reason        string `json:"reason"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-}
+type PolkitRuleResult = models.PolkitRuleResult
 
 // Pre-compiled regex patterns for polkit rule parsing
 var (

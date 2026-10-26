@@ -7,20 +7,11 @@ import (
 	"regexp"
 	"strings"
 	"syscall"
+	"talaria/models"
 )
 
 // UdevResult represents a udev rule or target binary writability finding.
-type UdevResult struct {
-	Path          string `json:"path"`
-	RuleFile      string `json:"rule_file"`
-	Directive     string `json:"directive"`
-	RiskLevel     string `json:"risk_level"`
-	Reason        string `json:"reason"`
-	ExploitHint   string `json:"exploit_hint,omitempty"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-	IsDangerous   bool   `json:"is_dangerous"`
-}
+type UdevResult = models.UdevResult
 
 var (
 	udevDirs = []string{

@@ -6,21 +6,11 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"talaria/models"
 )
 
 // FstabResult represents a security misconfiguration finding within /etc/fstab persistent mount configuration.
-type FstabResult struct {
-	Device        string `json:"device"`
-	MountPoint    string `json:"mount_point"`
-	FSType        string `json:"fs_type"`
-	Options       string `json:"options"`
-	RiskLevel     string `json:"risk_level"`
-	Reason        string `json:"reason"`
-	ExploitHint   string `json:"exploit_hint,omitempty"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-	IsDangerous   bool   `json:"is_dangerous"`
-}
+type FstabResult = models.FstabResult
 
 // System partitions that legitimately require SUID and execution binaries
 var systemFstabSkipMounts = map[string]bool{

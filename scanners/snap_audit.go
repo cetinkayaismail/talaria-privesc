@@ -7,22 +7,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"talaria/models"
 	"time"
 )
 
 // SnapAuditResult represents an audit finding for a vulnerable or misconfigured snapd/flatpak component.
-type SnapAuditResult struct {
-	Path          string `json:"path"`
-	Binary        string `json:"binary"`
-	Version       string `json:"version"`
-	RiskLevel     string `json:"risk_level"`
-	Reason        string `json:"reason"`
-	CVE           string `json:"cve,omitempty"`
-	ExploitHint   string `json:"exploit_hint,omitempty"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-	IsDangerous   bool   `json:"is_dangerous"`
-}
+type SnapAuditResult = models.SnapAuditResult
 
 var snapConfineCandidatePaths = []string{
 	"/usr/lib/snapd/snap-confine",

@@ -6,22 +6,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"talaria/models"
 	"time"
 )
 
 // NFSExportResult holds the findings for a specific NFS share
-type NFSExportResult struct {
-	Path            string `json:"path"`
-	ExportedTo      string `json:"exported_to"`
-	Options         string `json:"options"`
-	HasNoRootSquash bool   `json:"has_no_root_squash"`
-	HasNoAllSquash  bool   `json:"has_no_all_squash"`
-	IsWritable      bool   `json:"is_writable"`
-	IsDangerous     bool   `json:"is_dangerous"`
-	RiskSummary     string `json:"risk_summary"`
-	Remediation     string `json:"remediation,omitempty"`
-	ComplianceTag   string `json:"compliance_tag,omitempty"`
-}
+type NFSExportResult = models.NFSExportResult
 
 // ScanNFSExports identifies misconfigured NFS shares that could lead to PrivEsc
 func ScanNFSExports(timeout time.Duration) ([]NFSExportResult, error) {

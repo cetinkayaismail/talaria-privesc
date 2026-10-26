@@ -5,19 +5,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"talaria/models"
 )
 
 // VenvWrapResult represents a vulnerable virtualenv or wrapper script finding.
-type VenvWrapResult struct {
-	Path          string `json:"path"`
-	TargetType    string `json:"target_type"`
-	RiskLevel     string `json:"risk_level"`
-	Reason        string `json:"reason"`
-	ExploitHint   string `json:"exploit_hint,omitempty"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-	IsDangerous   bool   `json:"is_dangerous"`
-}
+type VenvWrapResult = models.VenvWrapResult
 
 var venvSearchDirs = []string{
 	"/opt",

@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath" // Added missing import
 	"strings"
+	"talaria/models"
 	"time"
 )
 
@@ -27,18 +28,7 @@ var ConditionalSudoCommands = []string{
 	"mount", "umount", // Mount manipulation
 }
 
-type SudoPrivilegeResult struct {
-	Command       string `json:"command"`
-	RunAs         string `json:"run_as"`
-	NoPassword    bool   `json:"no_password"`
-	IsDangerous   bool   `json:"is_dangerous"`
-	HasSetEnv     bool   `json:"has_set_env"`
-	HasLDPreload  bool   `json:"has_ld_preload"` // env_keep contains LD_PRELOAD or LD_LIBRARY_PATH
-	RiskLevel     string `json:"risk_level"`     // CRITICAL, HIGH, MEDIUM, LOW
-	Reason        string `json:"reason"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-}
+type SudoPrivilegeResult = models.SudoPrivilegeResult
 
 // LDPreloadEnvVars: If any of these appear in env_keep, a NOPASSWD sudo becomes instant root
 var LDPreloadEnvVars = []string{"LD_PRELOAD", "LD_LIBRARY_PATH", "LD_AUDIT", "LD_DEBUG"}

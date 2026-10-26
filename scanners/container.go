@@ -6,16 +6,11 @@ import (
 	"regexp"
 	"strings"
 	"syscall"
+	"talaria/models"
 )
 
 // ContainerEscapeResult holds findings about container environments and escape vectors
-type ContainerEscapeResult struct {
-	Vector        string `json:"vector"`
-	IsDangerous   bool   `json:"is_dangerous"`
-	Reason        string `json:"reason"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-}
+type ContainerEscapeResult = models.ContainerEscapeResult
 
 // IsCIEnvironment returns true if running within common CI/CD environments (GitHub Actions, GitLab CI, generic CI).
 func IsCIEnvironment() bool {
@@ -183,19 +178,7 @@ func ScanContainer() ([]ContainerEscapeResult, error) {
 // Severity is tiered: CRITICAL (CVE match), HIGH (wildcard allow + running),
 // MEDIUM (permissive policy + running, Polkit status unconfirmed), INFO (policy
 // loose but service not running or only console-accessible).
-type DBusPolicyResult struct {
-	ConfigFile     string   `json:"config_file"`
-	ServiceName    string   `json:"service_name"`
-	RiskLevel      string   `json:"risk_level"`
-	IsDangerous    bool     `json:"is_dangerous"`
-	ServiceRunning bool     `json:"service_running"`
-	AllowRules     []string `json:"allow_rules,omitempty"`
-	ExploitHint    string   `json:"exploit_hint,omitempty"`
-	CVENote        string   `json:"cve_note,omitempty"`
-	Reason         string   `json:"reason"`
-	Remediation    string   `json:"remediation,omitempty"`
-	ComplianceTag  string   `json:"compliance_tag,omitempty"`
-}
+type DBusPolicyResult = models.DBusPolicyResult
 
 // dbusHighValueTarget describes a well-known D-Bus name worth auditing.
 type dbusHighValueTarget struct {

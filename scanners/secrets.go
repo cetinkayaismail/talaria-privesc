@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"talaria/models"
 
 	"talaria/internal/walkpool"
 )
@@ -23,21 +24,10 @@ var headerPool = sync.Pool{
 }
 
 // SensitiveFileResult represents a file that matches sensitive patterns
-type SensitiveFileResult struct {
-	Path          string `json:"path"`
-	Type          string `json:"type"`
-	RiskLevel     string `json:"risk_level"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-}
+type SensitiveFileResult = models.SensitiveFileResult
 
 // SensitiveContentResult represents a specific credential found inside a file
-type SensitiveContentResult struct {
-	Path          string `json:"path"`
-	Snippet       string `json:"snippet"` // What was found: "Password: p@ssw0rd", "OpenVPN user: admin"
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-}
+type SensitiveContentResult = models.SensitiveContentResult
 
 // matchCriticalPattern checks if a file matches high-value secret patterns with exact or path-suffix matching.
 func matchCriticalPattern(fileName, path string) (bool, string) {

@@ -6,19 +6,12 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"talaria/models"
 	"time"
 )
 
 // ServiceAuditResult holds findings for local service misconfigurations
-type ServiceAuditResult struct {
-	ServiceName   string `json:"service_name"`
-	Port          int    `json:"port"`
-	IsDangerous   bool   `json:"is_dangerous"`
-	Reason        string `json:"reason"`
-	ExploitHint   string `json:"exploit_hint,omitempty"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-}
+type ServiceAuditResult = models.ServiceAuditResult
 
 // ScanLocalServices checks for locally running services with weak/no authentication
 func ScanLocalServices() ([]ServiceAuditResult, error) {

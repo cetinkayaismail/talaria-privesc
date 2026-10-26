@@ -8,19 +8,11 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"talaria/models"
 )
 
 // SSHKeyResult holds findings related to SSH key theft and injection vectors
-type SSHKeyResult struct {
-	Path          string `json:"path"`
-	Type          string `json:"type"` // "private_key", "authorized_keys", ".ssh directory", "host_key"
-	TargetUser    string `json:"target_user"`
-	IsDangerous   bool   `json:"is_dangerous"`
-	Reason        string `json:"reason"`
-	Preview       string `json:"preview,omitempty"` // First line of private key or authorized key comment
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-}
+type SSHKeyResult = models.SSHKeyResult
 
 // privateKeyNames are exact filenames that are always SSH private keys
 var privateKeyNames = []string{

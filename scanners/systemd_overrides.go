@@ -6,20 +6,11 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"talaria/models"
 )
 
 // SystemdOverrideResult represents a misconfiguration or writable drop-in in systemd unit overrides.
-type SystemdOverrideResult struct {
-	Path          string `json:"path"`
-	ServiceName   string `json:"service_name"`
-	Type          string `json:"type"`
-	RiskLevel     string `json:"risk_level"`
-	Reason        string `json:"reason"`
-	ExploitHint   string `json:"exploit_hint,omitempty"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-	IsDangerous   bool   `json:"is_dangerous"`
-}
+type SystemdOverrideResult = models.SystemdOverrideResult
 
 var systemdSearchPaths = []string{
 	"/etc/systemd/system",

@@ -10,7 +10,6 @@ import (
 
 	"talaria/internal/testutil"
 	"talaria/models"
-	"talaria/scanners"
 )
 
 type diffTableRow struct {
@@ -255,8 +254,8 @@ func setRandomElemFields(elem reflect.Value, risk string, isDang bool, rnd uint6
 		if (rnd & 32) != 0 {
 			ps = "likely_patched"
 		}
-		sub := scanners.KernelVulnerability{CVE: "CVE-RND", IsCritical: (rnd & 64) != 0, PatchStatus: ps}
-		vf.Set(reflect.ValueOf([]scanners.KernelVulnerability{sub}))
+		sub := models.KernelVulnerability{CVE: "CVE-RND", IsCritical: (rnd & 64) != 0, PatchStatus: ps}
+		vf.Set(reflect.ValueOf([]models.KernelVulnerability{sub}))
 	}
 }
 

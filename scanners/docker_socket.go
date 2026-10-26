@@ -6,21 +6,11 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"talaria/models"
 )
 
 // DockerSocketResult represents an accessible container runtime UNIX socket on the host.
-type DockerSocketResult struct {
-	Path           string `json:"path"`
-	Type           string `json:"type"`
-	SocketOwnerUID int    `json:"socket_owner_uid"`
-	SocketOwnerGID int    `json:"socket_owner_gid"`
-	RiskLevel      string `json:"risk_level"`
-	Reason         string `json:"reason"`
-	ExploitHint    string `json:"exploit_hint,omitempty"`
-	Remediation    string `json:"remediation,omitempty"`
-	ComplianceTag  string `json:"compliance_tag,omitempty"`
-	IsDangerous    bool   `json:"is_dangerous"`
-}
+type DockerSocketResult = models.DockerSocketResult
 
 var defaultDockerSocketCandidates = []string{
 	"/var/run/docker.sock",

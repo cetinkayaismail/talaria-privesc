@@ -7,6 +7,17 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #136 — M04.5 Container Finding Structs (`models/findings_containers.go`), Permanent `scanners` Aliases & Pure Leaf `models/` (`models/`, `scanners/`, `cmd/`)
+**Impact:** 🔧 Completes **Milestone M04** & **Decision D2** (`T1.1.1`–`T1.1.11`) — moves final 5 container structs to `models/findings_containers.go`, removes `import "talaria/scanners"` from `models/report.go`, aliases all 58 result structs in `scanners/*.go` as permanent `type X = models.X`, and restores `talaria/models` as a pure zero-dependency leaf package
+
+- **M04.5 — Container Result Structs & Pure `models/report.go` (`models/findings_containers.go`, `models/report.go`, `models/severity_test.go`):** Added the 5 container finding structs (`ContainerEscapeResult`, `DBusPolicyResult`, `SubUIDResult`, `SnapAuditResult`, `DockerSocketResult`) to `models/findings_containers.go` and removed `import "talaria/scanners"` and `scanners.` prefixes from `models/report.go` and `models/severity_test.go`, eliminating the `talaria/models -> talaria/scanners` architectural dependency violation (`F1`/`F2`/`F3`).
+- **M04.5 — Permanent `scanners/` Type Aliases (`scanners/*.go`, Decision D2 / `T1.1.10`):** Replaced all 58 exported result struct definitions across 52 `scanners/*.go` files with permanent Go type aliases (`type X = models.X`). Per **Decision D2** (`T1.1.10`), these aliases are the permanent final form (revisited only after Phase 3) so all existing scanner signatures and 35+ test files compile unmodified (`T1.1.8`), while new or refactored code in `cmd/` and `core/` references `models.X` directly (`T1.1.11`).
+- **M04.5 — Architectural & Alias Verification Suite (`models/findings_test.go`, `cmd/completeness_meta_test.go`, `cmd/diff_table_completeness_test.go`):** Added `containersParityPairs` (completing all 58 structs for `T1.1.3` and `T1.1.4`), `TestT1_1_2_T1_1_9_ModelsPureLeafImportGraph` (`T1.1.2`, `T1.1.9`), `TestT1_1_5_T1_1_7_CompileTimeAliasIdentityAndReflectionPkgPath` (`T1.1.5`, `T1.1.7`), `TestT1_1_6_NoMethodsDeclaredOnResultTypesInScanners` (`T1.1.6`), and `TestT1_1_11_NewRefactorFilesInCmdAndCoreUseModelsResultTypes` (`T1.1.11`), and updated `cmd/completeness_meta_test.go` (`T1.1.7`) to inspect `models` structs and `scanners` aliases while keeping all golden files byte-identical (`T1.1.1`).
+
+**Files changed:** `models/findings_containers.go` *(new)*, `models/report.go`, `models/findings_test.go`, `models/severity_test.go`, `scanners/*.go` (52 files), `cmd/completeness_meta_test.go`, `cmd/diff_table_completeness_test.go`, `docs/refactor/M04-models-move.md`, `docs/refactor/STATE.json`, `refactoring_plan.md`, `CHANGELOG.md`
+
+---
+
 ### #135 — M04.4 Credentials Finding Structs in `models/findings_creds.go` & Structural/JSON Parity Tests (`models/findings_creds.go`, `models/findings_test.go`)
 **Impact:** 🔧 Fourth domain slice of **Decision D2** (`M04.4`) — adds all 13 credentials result structs to `models/findings_creds.go` with reflection field/tag parity (`T1.1.3`) and JSON round-trip (`T1.1.4`) tests
 

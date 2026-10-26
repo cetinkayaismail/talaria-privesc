@@ -7,21 +7,12 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"talaria/models"
 	"time"
 )
 
 // CloudMetaResult represents an exposed cloud credential, IMDS endpoint, or Kubernetes ServiceAccount token.
-type CloudMetaResult struct {
-	Provider      string `json:"provider"`
-	Path          string `json:"path,omitempty"`
-	RiskLevel     string `json:"risk_level"`
-	Reason        string `json:"reason"`
-	TokenSnippet  string `json:"token_snippet,omitempty"`
-	ExploitHint   string `json:"exploit_hint,omitempty"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-	IsDangerous   bool   `json:"is_dangerous"`
-}
+type CloudMetaResult = models.CloudMetaResult
 
 // ScanCloudAndContainerMetadata audits Kubernetes service accounts, cloud credential stores, and accessible IMDS endpoints.
 func ScanCloudAndContainerMetadata() ([]CloudMetaResult, error) {

@@ -3,8 +3,6 @@ package models
 import (
 	"reflect"
 	"testing"
-
-	"talaria/scanners"
 )
 
 // TestT1_0_6_NormalizeSeverityTable verifies leading whole-word token normalization
@@ -52,7 +50,7 @@ func TestT1_0_6_NormalizeSeverityTable(t *testing.T) {
 // severity concept (SecretContent) never increment Critical, High, or Medium (T1.0.5).
 func TestT1_0_5_InformationalSectionsNeverCounted(t *testing.T) {
 	r := &ScanReport{
-		SecretContent: []scanners.SensitiveContentResult{
+		SecretContent: []SensitiveContentResult{
 			{Path: "/etc/app.conf", Snippet: "password=123"},
 			{Path: "/opt/key.pem", Snippet: "PRIVATE KEY"},
 		},
@@ -69,10 +67,10 @@ func TestT1_0_5_InformationalSectionsNeverCounted(t *testing.T) {
 func TestT1_0_3_T1_0_7_SpecialAndDisagreementRules(t *testing.T) {
 	// 1. Omitted sections in legacy cmd (DockerSockets, TmpfilesD) are counted.
 	rOmitted := &ScanReport{
-		DockerSockets: []scanners.DockerSocketResult{
+		DockerSockets: []DockerSocketResult{
 			{Path: "/var/run/docker.sock", RiskLevel: "CRITICAL", IsDangerous: true},
 		},
-		TmpfilesD: []scanners.TmpfilesResult{
+		TmpfilesD: []TmpfilesResult{
 			{Path: "/etc/tmpfiles.d/app.conf", RiskLevel: "HIGH (confirmed)", IsDangerous: true},
 		},
 	}
@@ -82,9 +80,9 @@ func TestT1_0_3_T1_0_7_SpecialAndDisagreementRules(t *testing.T) {
 
 	// 2. IsDangerous FP guards preserved on Writeable, KernelConfig, SudoTokens.
 	rGuarded := &ScanReport{
-		Writeable:    []scanners.WriteableResult{{Path: "/tmp/a", RiskLevel: "CRITICAL", IsDangerous: false}, {Path: "/etc/a", RiskLevel: "HIGH", IsDangerous: true}},
-		KernelConfig: []scanners.KernelConfigResult{{RiskLevel: "HIGH", IsDangerous: false}, {RiskLevel: "CRITICAL", IsDangerous: true}},
-		SudoTokens:   []scanners.SudoTokenResult{{RiskLevel: "CRITICAL", IsDangerous: false}, {RiskLevel: "MEDIUM", IsDangerous: true}},
+		Writeable:    []WriteableResult{{Path: "/tmp/a", RiskLevel: "CRITICAL", IsDangerous: false}, {Path: "/etc/a", RiskLevel: "HIGH", IsDangerous: true}},
+		KernelConfig: []KernelConfigResult{{RiskLevel: "HIGH", IsDangerous: false}, {RiskLevel: "CRITICAL", IsDangerous: true}},
+		SudoTokens:   []SudoTokenResult{{RiskLevel: "CRITICAL", IsDangerous: false}, {RiskLevel: "MEDIUM", IsDangerous: true}},
 	}
 	if c, h, m := CountFindingsBySeverity(rGuarded); c != 1 || h != 1 || m != 1 {
 		t.Fatalf("T1.0.3/T1.0.7 (IsDangerous guards): got %d/%d/%d, want 1/1/1", c, h, m)
@@ -93,11 +91,11 @@ func TestT1_0_3_T1_0_7_SpecialAndDisagreementRules(t *testing.T) {
 	// 3. Vulnerabilities per-CVE PatchStatus == "likely_patched" and AuditMode kernel guard.
 	rVuln := &ScanReport{
 		AuditMode: false,
-		Vulnerabilities: []scanners.VersionInfo{
+		Vulnerabilities: []VersionInfo{
 			{
 				Software:    "Kernel",
 				IsDangerous: true,
-				Vulnerabilities: []scanners.KernelVulnerability{
+				Vulnerabilities: []KernelVulnerability{
 					{CVE: "CVE-2022-0847", IsCritical: true, PatchStatus: "unpatched"},
 					{CVE: "CVE-2021-4034", IsCritical: true, PatchStatus: "likely_patched"},
 					{CVE: "CVE-2020-0001", IsCritical: false, PatchStatus: "unpatched"},
@@ -106,7 +104,7 @@ func TestT1_0_3_T1_0_7_SpecialAndDisagreementRules(t *testing.T) {
 			{
 				Software:    "Sudo",
 				IsDangerous: true,
-				Vulnerabilities: []scanners.KernelVulnerability{
+				Vulnerabilities: []KernelVulnerability{
 					{CVE: "CVE-2021-3156", IsCritical: true, PatchStatus: "unpatched"},
 					{CVE: "CVE-2019-14287", IsCritical: true, PatchStatus: "likely_patched"},
 				},
@@ -123,12 +121,12 @@ func TestT1_0_3_T1_0_7_SpecialAndDisagreementRules(t *testing.T) {
 
 	// 4. FilePermissions IsWorldWritable || CanWrite and SudoPrivileges RiskLevel fallthrough.
 	rBranches := &ScanReport{
-		FilePermissions: []scanners.FilePermissionResult{
+		FilePermissions: []FilePermissionResult{
 			{Path: "/etc/shadow", IsDangerous: true},
 			{Path: "/etc/world", IsWorldWritable: true},
 			{Path: "/etc/groupw", CanWrite: true},
 		},
-		SudoPrivileges: []scanners.SudoPrivilegeResult{
+		SudoPrivileges: []SudoPrivilegeResult{
 			{Command: "/bin/sh", IsDangerous: true},
 			{Command: "/usr/bin/id", NoPassword: true},
 			{Command: "/usr/bin/less", RiskLevel: "MEDIUM"},
@@ -199,8 +197,8 @@ func populateVariantElement(elem reflect.Value, rawRisk string) {
 		sf.SetString(rawRisk)
 	}
 	if vf := elem.FieldByName("Vulnerabilities"); vf.IsValid() && vf.CanSet() && vf.Kind() == reflect.Slice {
-		sub := scanners.KernelVulnerability{CVE: "CVE-TEST-1", IsCritical: true, PatchStatus: "unpatched"}
-		vf.Set(reflect.ValueOf([]scanners.KernelVulnerability{sub}))
+		sub := KernelVulnerability{CVE: "CVE-TEST-1", IsCritical: true, PatchStatus: "unpatched"}
+		vf.Set(reflect.ValueOf([]KernelVulnerability{sub}))
 	}
 }
 

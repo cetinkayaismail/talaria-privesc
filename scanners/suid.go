@@ -9,30 +9,15 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"talaria/models"
 
 	"talaria/internal/walkpool"
 )
 
-type SUIDResult struct {
-	Path                 string   `json:"path"`
-	IsDangerous          bool     `json:"is_dangerous"`
-	Reason               string   `json:"reason,omitempty"`
-	WritableLibraryPaths []string `json:"writable_library_paths,omitempty"`
-	ExploitHint          string   `json:"exploit_hint,omitempty"`
-	Remediation          string   `json:"remediation,omitempty"`
-	ComplianceTag        string   `json:"compliance_tag,omitempty"`
-}
+type SUIDResult = models.SUIDResult
 
 // SGIDResult holds findings for SGID binaries
-type SGIDResult struct {
-	Path          string `json:"path"`
-	OwnerGroup    string `json:"owner_group,omitempty"`
-	IsDangerous   bool   `json:"is_dangerous"`
-	Reason        string `json:"reason,omitempty"`
-	ExploitHint   string `json:"exploit_hint,omitempty"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-}
+type SGIDResult = models.SGIDResult
 
 // PrivilegedGroupsForSGID: owning group of an SGID binary makes it dangerous
 var privilegedSGIDGroups = map[string]bool{

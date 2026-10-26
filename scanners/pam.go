@@ -5,19 +5,11 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"talaria/models"
 )
 
 // PAMResult represents a vulnerability or misconfiguration found in PAM policies.
-type PAMResult struct {
-	Path          string `json:"path"`
-	Type          string `json:"type"`
-	RiskLevel     string `json:"risk_level"`
-	Reason        string `json:"reason"`
-	ExploitHint   string `json:"exploit_hint,omitempty"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-	IsDangerous   bool   `json:"is_dangerous"`
-}
+type PAMResult = models.PAMResult
 
 // Security module search directories on Linux
 var pamSecurityDirs = []string{

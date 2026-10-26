@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"talaria/models"
 )
 
 // EnvFileResult holds findings from the systemd EnvironmentFile scanner (A6).
@@ -13,17 +14,7 @@ import (
 // Attack vector: a writable EnvironmentFile referenced by a root-owned systemd
 // service can be used to inject LD_PRELOAD, PATH, or arbitrary env vars that
 // execute attacker-controlled code the next time the service is (re)started.
-type EnvFileResult struct {
-	ServiceFile   string `json:"service_file"`  // e.g. /etc/systemd/system/myapp.service
-	ServiceName   string `json:"service_name"`  // e.g. myapp
-	EnvFilePath   string `json:"env_file_path"` // e.g. /etc/default/myapp
-	IsWritable    bool   `json:"is_writable"`
-	InjectionType string `json:"injection_type"` // "LD_PRELOAD", "PATH", or "GENERIC"
-	RiskLevel     string `json:"risk_level"`     // "CRITICAL" or "HIGH"
-	Reason        string `json:"reason"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-}
+type EnvFileResult = models.EnvFileResult
 
 // systemdServiceDirs holds the three canonical locations where systemd searches
 // for unit files. We search all three to maximise coverage without WalkDir.

@@ -17,7 +17,7 @@ import (
 
 var (
 	reportSelectorRe = regexp.MustCompile(`\breport\.([A-Z][A-Za-z0-9_]*)\b`)
-	scannerStructRe  = regexp.MustCompile(`(?m)^type\s+([A-Z][A-Za-z0-9_]*)\s+struct\b`)
+	scannerStructRe  = regexp.MustCompile(`(?m)^type\s+([A-Z][A-Za-z0-9_]*)\s+(?:struct\b|=\s*models\.[A-Z][A-Za-z0-9_]*\b)`)
 )
 
 type sectionWiringEntry struct {
@@ -241,7 +241,7 @@ func collectReachableScannerStructs(rt reflect.Type) []string {
 		if t.Kind() != reflect.Struct {
 			return
 		}
-		if strings.HasSuffix(t.PkgPath(), "/scanners") && t.Name() != "" {
+		if (strings.HasSuffix(t.PkgPath(), "/scanners") || strings.HasSuffix(t.PkgPath(), "/models")) && t.Name() != "" && t.Name() != "ScanReport" {
 			if visited[t.Name()] {
 				return
 			}

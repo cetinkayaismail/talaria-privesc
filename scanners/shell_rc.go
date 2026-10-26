@@ -6,18 +6,11 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"talaria/models"
 )
 
 // ShellRCResult represents an audit finding for a writable shell initialization or environment file.
-type ShellRCResult struct {
-	Path          string `json:"path"`
-	RiskLevel     string `json:"risk_level"`
-	Reason        string `json:"reason"`
-	ExploitHint   string `json:"exploit_hint,omitempty"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-	IsDangerous   bool   `json:"is_dangerous"`
-}
+type ShellRCResult = models.ShellRCResult
 
 // resolveRootHome parses /etc/passwd to find UID 0 user's home directory, defaulting to /root.
 func resolveRootHome(passwdPath string) string {

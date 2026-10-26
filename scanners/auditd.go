@@ -5,20 +5,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"talaria/models"
 )
 
 // AuditdResult represents an audit daemon or logging system detection result.
-type AuditdResult struct {
-	DaemonName    string `json:"daemon_name"`
-	Status        string `json:"status"`
-	RuleCount     int    `json:"rule_count"`
-	RiskLevel     string `json:"risk_level"`
-	Reason        string `json:"reason"`
-	ExploitHint   string `json:"exploit_hint,omitempty"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-	IsDangerous   bool   `json:"is_dangerous"`
-}
+type AuditdResult = models.AuditdResult
 
 var auditDaemons = []string{
 	"auditd", "rsyslogd", "syslog-ng", "systemd-journald", "auditbeat",

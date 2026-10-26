@@ -5,21 +5,11 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"talaria/models"
 )
 
 // SubUIDResult represents an unprivileged namespace or subuid/subgid allocation finding.
-type SubUIDResult struct {
-	Type          string `json:"type"`
-	TargetUser    string `json:"target_user"`
-	StartID       int64  `json:"start_id"`
-	Count         int64  `json:"count"`
-	RiskLevel     string `json:"risk_level"`
-	Reason        string `json:"reason"`
-	ExploitHint   string `json:"exploit_hint,omitempty"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-	IsDangerous   bool   `json:"is_dangerous"`
-}
+type SubUIDResult = models.SubUIDResult
 
 // ScanSubUIDAuditor inspects /etc/subuid, /etc/subgid, and unprivileged user namespace sysctls.
 func ScanSubUIDAuditor() ([]SubUIDResult, error) {

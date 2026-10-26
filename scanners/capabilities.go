@@ -5,18 +5,12 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"talaria/models"
 	"time"
 )
 
 // CapabilityResult is exported for main.go reporting
-type CapabilityResult struct {
-	Path          string `json:"path"`
-	Capabilities  string `json:"capabilities"`
-	IsDangerous   bool   `json:"is_dangerous"`
-	ExploitHint   string `json:"exploit_hint,omitempty"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-}
+type CapabilityResult = models.CapabilityResult
 
 // Critical capabilities that often lead to instant privilege escalation
 var DangerousCapabilities = []string{

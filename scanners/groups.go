@@ -3,16 +3,10 @@ package scanners
 import (
 	"os/user"
 	"strconv"
+	"talaria/models"
 )
 
-type GroupResult struct {
-	GroupName     string `json:"group_name"`
-	IsDangerous   bool   `json:"is_dangerous"`
-	Reason        string `json:"reason"`
-	ExploitHint   string `json:"exploit_hint,omitempty"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-}
+type GroupResult = models.GroupResult
 
 // PrivilegedGroups lists groups that often lead to privilege escalation usefull docker privescalation and lateral movement
 var PrivilegedGroups = map[string]string{

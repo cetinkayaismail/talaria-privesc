@@ -6,22 +6,11 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"talaria/models"
 )
 
 // TmpfilesResult represents a security misconfiguration or writable component in systemd-tmpfiles.
-type TmpfilesResult struct {
-	Path          string `json:"path"`
-	Type          string `json:"type"` // "writable-dir", "writable-conf", "dangerous-directive"
-	LineNumber    int    `json:"line_number,omitempty"`
-	Directive     string `json:"directive,omitempty"`
-	Target        string `json:"target,omitempty"`
-	RiskLevel     string `json:"risk_level"`
-	Reason        string `json:"reason"`
-	ExploitHint   string `json:"exploit_hint,omitempty"`
-	Remediation   string `json:"remediation,omitempty"`
-	ComplianceTag string `json:"compliance_tag,omitempty"`
-	IsDangerous   bool   `json:"is_dangerous"`
-}
+type TmpfilesResult = models.TmpfilesResult
 
 var defaultTmpfilesSearchDirs = []string{
 	"/etc/tmpfiles.d",

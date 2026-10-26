@@ -7,23 +7,11 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"talaria/models"
 )
 
 // FilePermissionResult must be a match for report headers this important for json reports
-type FilePermissionResult struct {
-	Path            string `json:"path"`
-	Permissions     string `json:"permissions"`
-	Owner           string `json:"owner,omitempty"`
-	OwnerUID        int    `json:"owner_uid,omitempty"`
-	IsWorldWritable bool   `json:"is_world_writable"`
-	IsGroupWritable bool   `json:"is_group_writable"`
-	IsWorldReadable bool   `json:"is_world_readable"`
-	CanWrite        bool   `json:"can_write"`
-	IsDangerous     bool   `json:"is_dangerous"`
-	Issue           string `json:"issue"`
-	Remediation     string `json:"remediation,omitempty"`
-	ComplianceTag   string `json:"compliance_tag,omitempty"`
-}
+type FilePermissionResult = models.FilePermissionResult
 
 // CriticalFiles defines standard system files and their safe permission configuratiosn
 // This list is not exhaustive, but it covers the most common and critical system files that should be protected
