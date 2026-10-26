@@ -138,7 +138,11 @@ func TestT1_1_3_T1_1_4_FindingsStructParityAndJSONRoundTrip(t *testing.T) {
 	if len(sysPairs) != 21 {
 		t.Fatalf("T1.1.3: expected 21 system finding types in M04.2, got %d", len(sysPairs))
 	}
-	allPairs := append(fsPairs, sysPairs...)
+	netPairs := networkParityPairs()
+	if len(netPairs) != 4 {
+		t.Fatalf("T1.1.3: expected 4 network finding types in M04.3, got %d", len(netPairs))
+	}
+	allPairs := append(append(fsPairs, sysPairs...), netPairs...)
 	for _, p := range allPairs {
 		assertStructLayoutParity(t, p.name, reflect.TypeOf(p.modelsVal), reflect.TypeOf(p.scannerVal))
 		assertJSONRoundTrip(t, p.name, p.sampleVal)
@@ -248,6 +252,27 @@ func systemParityPairsPart2() []structParityPair {
 		{
 			name: "ModprobeResult", modelsVal: ModprobeResult{}, scannerVal: scanners.ModprobeResult{},
 			sampleVal: ModprobeResult{Path: "/etc/modprobe.d/custom.conf", Directive: "install dummy /tmp/pwn.sh", RiskLevel: "CRITICAL", Reason: "Writable modprobe hook", ExploitHint: "modprobe dummy", Remediation: "chmod 0644", ComplianceTag: "CIS-1.1.1", IsDangerous: true},
+		},
+	}
+}
+
+func networkParityPairs() []structParityPair {
+	return []structParityPair{
+		{
+			name: "NetworkConnectionResult", modelsVal: NetworkConnectionResult{}, scannerVal: scanners.NetworkConnectionResult{},
+			sampleVal: NetworkConnectionResult{Protocol: "tcp", LocalAddr: "127.0.0.1", LocalPort: 6379, RemoteAddr: "0.0.0.0", RemotePort: 0, State: "LISTEN", PID: 1042, ProcessName: "redis-server", IsDangerous: true, RiskLevel: "HIGH", Reason: "Internal loopback listener", Remediation: "Bind with auth", ComplianceTag: "CIS-2.2.1"},
+		},
+		{
+			name: "NFSExportResult", modelsVal: NFSExportResult{}, scannerVal: scanners.NFSExportResult{},
+			sampleVal: NFSExportResult{Path: "/srv/nfs", ExportedTo: "*", Options: "rw,sync,no_root_squash", HasNoRootSquash: true, HasNoAllSquash: false, IsWritable: true, IsDangerous: true, RiskSummary: "CRITICAL", Remediation: "Use root_squash", ComplianceTag: "CIS-2.2.7"},
+		},
+		{
+			name: "SocketResult", modelsVal: SocketResult{}, scannerVal: scanners.SocketResult{},
+			sampleVal: SocketResult{Path: "/var/run/custom.sock", Owner: "root", OwnerUID: 0, Permissions: "srwxrwxrwx", IsWritable: true, IsDangerous: true, Service: "customd", Remediation: "chmod 0660", ComplianceTag: "CIS-2.2.1"},
+		},
+		{
+			name: "CloudMetaResult", modelsVal: CloudMetaResult{}, scannerVal: scanners.CloudMetaResult{},
+			sampleVal: CloudMetaResult{Provider: "Kubernetes", Path: "/var/run/secrets/kubernetes.io/serviceaccount/token", RiskLevel: "CRITICAL", Reason: "Readable K8s SA token", TokenSnippet: "eyJhbGci...", ExploitHint: "kubectl --token", Remediation: "automountServiceAccountToken: false", ComplianceTag: "CIS-K8S-5.1.6", IsDangerous: true},
 		},
 	}
 }

@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #134 — M04.3 Network Finding Structs in `models/findings_net.go` & Structural/JSON Parity Tests (`models/findings_net.go`, `models/findings_test.go`)
+**Impact:** 🔧 Third domain slice of **Decision D2** (`M04.3`) — adds all 4 network result structs to `models/findings_net.go` with reflection field/tag parity (`T1.1.3`) and JSON round-trip (`T1.1.4`) tests
+
+- **M04.3 — Network Result Structs (`models/findings_net.go`):** Added the 4 network finding structs (`NetworkConnectionResult`, `NFSExportResult`, `SocketResult`, `CloudMetaResult`) to `package models` with verbatim field names, field order, types, and `json` tags (`F1`/`F2`/`F3`).
+- **M04.3 — Network Reflection Layout & JSON Round-Trip Tests (`models/findings_test.go`):** Extended `TestT1_1_3_T1_1_4_FindingsStructParityAndJSONRoundTrip` with `networkParityPairs` covering all 4 network structs (`40` total structs verified across `fs` + `system` + `net`).
+
+**Files changed:** `models/findings_net.go` *(new)*, `models/findings_test.go`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #133 — M04.2 System Finding Structs in `models/findings_system.go` & Structural/JSON Parity Tests (`models/findings_system.go`, `models/findings_test.go`)
 **Impact:** 🔧 Second domain slice of **Decision D2** (`M04.2`) — adds all 21 system result structs (20 top-level section structs + nested `KernelVulnerability`) to `models/findings_system.go` with reflection field/tag parity (`T1.1.3`) and JSON round-trip (`T1.1.4`, including nil/non-nil `*PtraceScopeResult`) tests
 
