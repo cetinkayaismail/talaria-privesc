@@ -1,12 +1,12 @@
 {
  "schema": 1,
- "current": "M03",
- "next_subpart": "M03: 3. Behavior-change commit: switch counting to the canonical rule; update goldens.",
+ "current": "M04",
+ "next_subpart": "M04: 1. `findings_fs.go` + aliases.",
  "status": {
   "M00": "done",
   "M01": "done",
   "M02": "done",
-  "M03": "doing",
+  "M03": "done",
   "M04": "todo",
   "M05": "todo",
   "M06": "todo",
@@ -28,7 +28,8 @@
  "merge": {
   "M00": "8ce3c28",
   "M01": "cb391b9",
-  "M02": "304a0f4"
+  "M02": "304a0f4",
+  "M03": "0a90c0c"
  },
  "gaps": [
   "T0.3.5: 51/52 chains in core/intelligence_test.go lack dedicated pos+neg unit tests (1 full, 5 pos-only, 46 untested; pinned in testdata/golden/chain_coverage_gaps.golden.json; close in M09 T2.2.2/T2.2.3)"

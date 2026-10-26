@@ -786,17 +786,14 @@ func EvaluatePolicy(report *models.ScanReport, failOn string) (bool, string) {
 }
 
 func countFindingsBySeverity(report *models.ScanReport) (int, int, int) {
-	critical := 0
-	high := 0
-	medium := 0
-
+	critical, high, medium := 0, 0, 0
 	addSeverity := func(risk string) {
-		r := strings.ToUpper(risk)
-		if strings.Contains(r, "CRITICAL") {
+		switch models.NormalizeSeverity(risk) {
+		case models.SeverityCritical:
 			critical++
-		} else if strings.Contains(r, "HIGH") {
+		case models.SeverityHigh:
 			high++
-		} else if strings.Contains(r, "MEDIUM") {
+		case models.SeverityMedium:
 			medium++
 		}
 	}
@@ -1066,6 +1063,16 @@ func countFindingsBySeverity(report *models.ScanReport) (int, int, int) {
 	for _, x := range report.Xinetd {
 		addSeverity(x.RiskLevel)
 	}
-
+	countExtraPolicySections(report, addSeverity)
 	return critical, high, medium
 }
+
+func countExtraPolicySections(r *models.ScanReport, addSeverity func(string)) {
+	for _, d := range r.DockerSockets {
+		addSeverity(d.RiskLevel)
+	}
+	for _, t := range r.TmpfilesD {
+		addSeverity(t.RiskLevel)
+	}
+}
+

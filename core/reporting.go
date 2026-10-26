@@ -362,18 +362,14 @@ func renderFindingLocked(severity string, title string, details map[string]strin
 func PrintSummary(report *models.ScanReport, duration string) {
 	printMu.Lock()
 	defer printMu.Unlock()
-
-	critical := 0
-	high := 0
-	medium := 0
-
+	critical, high, medium := 0, 0, 0
 	countRisk := func(level string) {
-		switch strings.ToUpper(level) {
-		case "CRITICAL":
+		switch models.NormalizeSeverity(level) {
+		case models.SeverityCritical:
 			critical++
-		case "HIGH":
+		case models.SeverityHigh:
 			high++
-		case "MEDIUM":
+		case models.SeverityMedium:
 			medium++
 		}
 	}
@@ -396,6 +392,8 @@ func PrintSummary(report *models.ScanReport, duration string) {
 			critical++
 		} else if s.NoPassword {
 			high++
+		} else {
+			countRisk(s.RiskLevel)
 		}
 	}
 	for _, s := range report.CronJobs {
@@ -414,21 +412,15 @@ func PrintSummary(report *models.ScanReport, duration string) {
 		}
 	}
 	for _, w := range report.Writeable {
-		if w.RiskLevel == "CRITICAL" {
-			critical++
-		} else if w.RiskLevel == "HIGH" {
-			high++
-		} else if w.RiskLevel == "MEDIUM" {
-			medium++
+		if w.IsDangerous {
+			countRisk(w.RiskLevel)
 		}
 	}
 	for _, s := range report.Vulnerabilities {
 		if s.IsDangerous {
-			if s.Software == "Kernel" && (Config.Mode == ModeAudit || report.AuditMode) {
-				// In Audit mode, unverified kernel version heuristics are advisory and do not increment critical
-				continue
+			for _, sub := range s.Vulnerabilities {
+				countSummaryVulnSub(s.Software, sub.IsCritical, sub.PatchStatus, Config.Mode == ModeAudit || report.AuditMode, &critical, &medium)
 			}
-			critical++
 		}
 	}
 	for _, s := range report.PATHHijack {
@@ -457,7 +449,9 @@ func PrintSummary(report *models.ScanReport, duration string) {
 		}
 	}
 	for _, s := range report.KernelConfig {
-		countRisk(s.RiskLevel)
+		if s.IsDangerous {
+			countRisk(s.RiskLevel)
+		}
 	}
 	for _, s := range report.HistorySecrets {
 		countRisk(s.RiskLevel)
@@ -599,7 +593,7 @@ func PrintSummary(report *models.ScanReport, duration string) {
 	for _, s := range report.FilePermissions {
 		if s.IsDangerous {
 			critical++
-		} else if s.CanWrite {
+		} else if s.IsWorldWritable || s.CanWrite {
 			high++
 		}
 	}
@@ -609,7 +603,9 @@ func PrintSummary(report *models.ScanReport, duration string) {
 		}
 	}
 	for _, s := range report.SudoTokens {
-		countRisk(s.RiskLevel)
+		if s.IsDangerous {
+			countRisk(s.RiskLevel)
+		}
 	}
 	for _, s := range report.SudoersDropin {
 		countRisk(s.RiskLevel)
@@ -675,3 +671,16 @@ func PrintSummary(report *models.ScanReport, duration string) {
 		}
 	}
 }
+
+func countSummaryVulnSub(software string, isCritical bool, patchStatus string, isAudit bool, critical, medium *int) {
+	if software == "Kernel" {
+		if !isAudit && isCritical && patchStatus != "likely_patched" {
+			*critical++
+		}
+	} else if patchStatus == "likely_patched" {
+		*medium++
+	} else {
+		*critical++
+	}
+}
+

@@ -7,6 +7,18 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #131 — M03.3 Canonical Severity Counter Reconciliation (**behavior change**) & Golden Update (`cmd/report.go`, `core/reporting.go`, `cmd/counter_golden_test.go`, `testdata/golden/counts_*.golden.json`)
+**Impact:** 🧠 Reconciles `cmd.countFindingsBySeverity` and `core.PrintSummary` to the canonical **Decision D1** rule (`T1.0.2`, `T1.0.10`, `T0.2.4` goldens unified to `101/76/3` CTF and `100/76/3` Audit) — the sole intentional behavior change of the M00–M14 refactor
+
+- **M03.3 — Canonical Severity Counter Switch (`cmd/report.go`, `core/reporting.go`):** Switched both `cmd/report.go:countFindingsBySeverity` (called by `EvaluatePolicy` for `--fail-on`) and `core/reporting.go:PrintSummary` to `models.NormalizeSeverity` and canonical Decision D1 rules:
+  - **Changed vs. legacy `cmd.countFindingsBySeverity` (`97/72/3` → `101/76/3` CTF; `96/72/3` → `100/76/3` Audit):** Added previously omitted `DockerSockets` (`0/0/0` → `2/2/0`) and `TmpfilesD` (`0/0/0` → `2/2/0`) via `countExtraPolicySections`, and replaced substring matching with leading-word `models.NormalizeSeverity`.
+  - **Changed vs. legacy `core.PrintSummary` (`100/41/3` → `101/76/3` CTF; `99/41/3` → `100/76/3` Audit):** Preserved `IsDangerous` guards on `Writeable` (`1/0/0` → `2/2/0`), `KernelConfig` (`1/2/0` → `1/3/0`), and `SudoTokens` (`2/1/0` → `2/2/0`); added per-CVE `PatchStatus == "likely_patched"` (`MEDIUM`) and `sub.IsCritical` / `AuditMode` logic on `Vulnerabilities` (`countSummaryVulnSub`); added `IsWorldWritable` branch on `FilePermissions` and `else countRisk(s.RiskLevel)` fallthrough on `SudoPrivileges`; and normalized leading tokens (`"HIGH (confirmed)"` → `HIGH`, `+1 High` each) across all 33 `RiskLevel` sections (`Secrets`, `NetworkConnections`, `Packages`, `KernelConfig`, `HistorySecrets`, `Logrotate`, `EnvFileResults`, `PAMResults`, `SysctlResults`, `SystemdOverrides`, `SubUIDResults`, `MountResults`, `ELFRPathResults`, `AuditdResults`, `UdevResults`, `CronDirResults`, `ProcEnvResults`, `LDNSSResults`, `ModprobeResults`, `CloudMetaResults`, `VenvWrapResults`, `SudoTokens`, `Wildcards`, `PythonHijack`, `SudoersDropin`, `ShellRC`, `AtJobs`, `Fstab`, `SnapAudit`, `GitHooks`, `Xinetd`, `DockerSockets`, `TmpfilesD`).
+- **M03.3 — Unified Counter Goldens & Reconciliation Verification (`cmd/counter_golden_test.go`, `testdata/golden/counts_cmd_policy.golden.json`, `testdata/golden/counts_core_summary.golden.json`):** Updated `TestT0_2_4_SeparateLegacySeverityCounterGoldens` and its two golden snapshots to reflect the unified canonical counts (`101/76/3` CTF, `100/76/3` Audit), and added `TestT1_0_2_ReconciledSeverityCountersEqualAcrossCmdCoreAndModels` (`T1.0.2`) and `TestT1_0_10_ChangelogDocumentsEveryReconciledSectionDelta` (`T1.0.10`). Non-count JSON, SARIF, and text report goldens remain byte-identical.
+
+**Files changed:** `cmd/report.go`, `core/reporting.go`, `cmd/counter_golden_test.go`, `testdata/golden/counts_cmd_policy.golden.json`, `testdata/golden/counts_core_summary.golden.json`, `docs/refactor/M03-severity-reconciliation.md`, `docs/refactor/STATE.json`, `refactoring_plan.md`, `CHANGELOG.md`
+
+---
+
 ### #130 — M03.2 Canonical `NormalizeSeverity` & `CountFindingsBySeverity` in `models` (`models/severity.go`, `models/severity_test.go`, `cmd/diff_table_completeness_test.go`)
 **Impact:** 🔧 Decision D1 canonical severity normalizer & 57-section counter (`T1.0.1`, `T1.0.3`–`T1.0.8`) — adds `models.NormalizeSeverity` and `models.CountFindingsBySeverity` with comprehensive unit and 1,000-seed differential tests (`unused by cmd/core callers until M03.3`)
 

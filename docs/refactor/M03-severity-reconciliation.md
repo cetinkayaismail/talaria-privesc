@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :-- | :-- |
-| Status | in progress |
+| Status | done |
 | Depends on | M01 |
 | Blocks | M04 (and everything after) |
 | Size | small code, **high review weight** |
@@ -60,8 +60,8 @@ F4 verified divergences between `cmd/report.go:countFindingsBySeverity` (called 
 - M01 exit criteria met; the diff table drafted and **approved by the owner**.
 
 ## Exit criteria
-- T1.0.1–T1.0.10 green; one summary function replaces both legacy implementations' *semantics* (legacy code may still exist, to be deleted in M06/M07).
-- Changelog entry (behavior change) lists every changed count.
+- [x] T1.0.1–T1.0.10 green; one summary function replaces both legacy implementations' *semantics* (legacy code may still exist, to be deleted in M06/M07).
+- [x] Changelog entry (behavior change) lists every changed count.
 
 ## Rollback
 - Single commit → `git revert` restores both legacy semantics and old goldens.

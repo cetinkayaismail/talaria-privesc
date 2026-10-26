@@ -1,13 +1,13 @@
 {
   "counter_name": "cmd.countFindingsBySeverity",
   "total_ctf": {
-    "critical": 97,
-    "high": 72,
+    "critical": 101,
+    "high": 76,
     "medium": 3
   },
   "total_audit": {
-    "critical": 96,
-    "high": 72,
+    "critical": 100,
+    "high": 76,
     "medium": 3
   },
   "sections": [
@@ -729,26 +729,26 @@
     {
       "section": "DockerSockets",
       "ctf": {
-        "critical": 0,
-        "high": 0,
+        "critical": 2,
+        "high": 2,
         "medium": 0
       },
       "audit": {
-        "critical": 0,
-        "high": 0,
+        "critical": 2,
+        "high": 2,
         "medium": 0
       }
     },
     {
       "section": "TmpfilesD",
       "ctf": {
-        "critical": 0,
-        "high": 0,
+        "critical": 2,
+        "high": 2,
         "medium": 0
       },
       "audit": {
-        "critical": 0,
-        "high": 0,
+        "critical": 2,
+        "high": 2,
         "medium": 0
       }
     }

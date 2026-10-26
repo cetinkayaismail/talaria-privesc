@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"reflect"
 	"regexp"
+	"strings"
 	"testing"
 
 	"talaria/core"
@@ -157,8 +159,8 @@ func buildCoreSummaryCounterSnapshot(t testing.TB) counterGoldenSnapshot {
 	}
 }
 
-// TestT0_2_4_SeparateLegacySeverityCounterGoldens records and verifies countFindingsBySeverity (cmd)
-// and PrintSummary (core) counts in two separate golden files, documenting the F4 delta (T0.2.4).
+// TestT0_2_4_SeparateLegacySeverityCounterGoldens verifies countFindingsBySeverity (cmd)
+// and PrintSummary (core) counter goldens, which collapse to identical canonical D1 counts after M03 (T0.2.4).
 func TestT0_2_4_SeparateLegacySeverityCounterGoldens(t *testing.T) {
 	cmdSnap := buildCmdPolicyCounterSnapshot()
 	coreSnap := buildCoreSummaryCounterSnapshot(t)
@@ -169,8 +171,9 @@ func TestT0_2_4_SeparateLegacySeverityCounterGoldens(t *testing.T) {
 	testutil.AssertGoldenJSON(t, cmdGolden, cmdSnap)
 	testutil.AssertGoldenJSON(t, coreGolden, coreSnap)
 
-	if cmdSnap.TotalCTF == coreSnap.TotalCTF && cmdSnap.TotalAudit == coreSnap.TotalAudit {
-		t.Fatal("T0.2.4: expected legacy counters to diverge on the F4 boundary fixture prior to M03 reconciliation")
+	if cmdSnap.TotalCTF != coreSnap.TotalCTF || cmdSnap.TotalAudit != coreSnap.TotalAudit {
+		t.Fatalf("T0.2.4: expected reconciled counters to agree after M03: cmd=(%v, %v) vs core=(%v, %v)",
+			cmdSnap.TotalCTF, cmdSnap.TotalAudit, coreSnap.TotalCTF, coreSnap.TotalAudit)
 	}
 
 	// Verify 20x determinism of both counters (T0.2.5 extension).
@@ -186,3 +189,65 @@ func TestT0_2_4_SeparateLegacySeverityCounterGoldens(t *testing.T) {
 		}
 	}
 }
+
+// TestT1_0_2_ReconciledSeverityCountersEqualAcrossCmdCoreAndModels verifies that
+// cmd.countFindingsBySeverity (called by EvaluatePolicyGate), core.PrintSummary, and
+// models.CountFindingsBySeverity produce identical counts across the full fixture and every section (T1.0.2).
+func TestT1_0_2_ReconciledSeverityCountersEqualAcrossCmdCoreAndModels(t *testing.T) {
+	cmdSnap := buildCmdPolicyCounterSnapshot()
+	coreSnap := buildCoreSummaryCounterSnapshot(t)
+
+	if cmdSnap.TotalCTF != (severityTally{101, 76, 3}) || cmdSnap.TotalAudit != (severityTally{100, 76, 3}) {
+		t.Fatalf("T1.0.2: unexpected canonical totals: CTF=%+v Audit=%+v", cmdSnap.TotalCTF, cmdSnap.TotalAudit)
+	}
+	if !reflect.DeepEqual(cmdSnap.Sections, coreSnap.Sections) {
+		t.Fatalf("T1.0.2: cmd vs core section tallies differ after M03 reconciliation")
+	}
+
+	ctfReport := testutil.NewDeterministicReport()
+	ctfReport.AuditMode = false
+	mC, mH, mM := models.CountFindingsBySeverity(ctfReport)
+	if (severityTally{mC, mH, mM}) != cmdSnap.TotalCTF {
+		t.Fatalf("T1.0.2: models.CountFindingsBySeverity CTF=%d/%d/%d != %+v", mC, mH, mM, cmdSnap.TotalCTF)
+	}
+
+	auditReport := testutil.NewDeterministicReport()
+	auditReport.AuditMode = true
+	aC, aH, aM := models.CountFindingsBySeverity(auditReport)
+	if (severityTally{aC, aH, aM}) != cmdSnap.TotalAudit {
+		t.Fatalf("T1.0.2: models.CountFindingsBySeverity Audit=%d/%d/%d != %+v", aC, aH, aM, cmdSnap.TotalAudit)
+	}
+
+	// Verify EvaluatePolicy reflects the reconciled count including DockerSockets/TmpfilesD.
+	onlyDocker := &models.ScanReport{}
+	onlyDocker.DockerSockets = ctfReport.DockerSockets
+	failed, msg := EvaluatePolicy(onlyDocker, "critical")
+	if !failed || !strings.Contains(msg, "2 CRITICAL findings detected (threshold: CRITICAL)") {
+		t.Fatalf("T1.0.2: expected EvaluatePolicy to fail on DockerSockets CRITICAL findings, got failed=%v msg=%q", failed, msg)
+	}
+}
+
+// TestT1_0_10_ChangelogDocumentsEveryReconciledSectionDelta verifies that CHANGELOG.md
+// explicitly documents the M03.3 behavior change and lists every section whose count changed
+// vs. legacy cmd and legacy core (T1.0.10).
+func TestT1_0_10_ChangelogDocumentsEveryReconciledSectionDelta(t *testing.T) {
+	changelogPath := filepath.Join(testutil.RepoRoot(t), "CHANGELOG.md")
+	raw, err := os.ReadFile(changelogPath)
+	if err != nil {
+		t.Fatalf("T1.0.10: failed to read CHANGELOG.md: %v", err)
+	}
+	txt := string(raw)
+	requiredTokens := []string{
+		"M03.3", "behavior change",
+		"DockerSockets", "TmpfilesD",
+		"Secrets", "SudoPrivileges", "SudoTokens", "Writeable",
+		"Vulnerabilities", "FilePermissions", "KernelConfig",
+		"101/76/3", "100/76/3",
+	}
+	for _, tok := range requiredTokens {
+		if !strings.Contains(txt, tok) {
+			t.Errorf("T1.0.10: CHANGELOG.md is missing required M03.3 delta token %q", tok)
+		}
+	}
+}
+

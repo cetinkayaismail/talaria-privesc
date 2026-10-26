@@ -1,28 +1,28 @@
 {
   "counter_name": "core.PrintSummary",
   "total_ctf": {
-    "critical": 100,
-    "high": 41,
+    "critical": 101,
+    "high": 76,
     "medium": 3
   },
   "total_audit": {
-    "critical": 99,
-    "high": 41,
+    "critical": 100,
+    "high": 76,
     "medium": 3
   },
-  "rendered_ctf_text": "\n=== SCAN SUMMARY [CTF / OFFENSIVE] ===\n[✓] Scan completed in 10ms\n    Findings: 100 Critical, 41 High, 3 Medium\n    Target Status: Root privilege escalation vector identified above.\n\n",
-  "rendered_audit_text": "\n=== SCAN SUMMARY [ENTERPRISE AUDIT] ===\n[✓] Scan completed in 10ms\n    Findings: 99 Critical, 41 High, 3 Medium\n    Audit Status: Non-compliant (140 high-priority policy violations require remediation)\n\n",
+  "rendered_ctf_text": "\n=== SCAN SUMMARY [CTF / OFFENSIVE] ===\n[✓] Scan completed in 10ms\n    Findings: 101 Critical, 76 High, 3 Medium\n    Target Status: Root privilege escalation vector identified above.\n\n",
+  "rendered_audit_text": "\n=== SCAN SUMMARY [ENTERPRISE AUDIT] ===\n[✓] Scan completed in 10ms\n    Findings: 100 Critical, 76 High, 3 Medium\n    Audit Status: Non-compliant (176 high-priority policy violations require remediation)\n\n",
   "sections": [
     {
       "section": "Secrets",
       "ctf": {
         "critical": 2,
-        "high": 2,
+        "high": 3,
         "medium": 1
       },
       "audit": {
         "critical": 2,
-        "high": 2,
+        "high": 3,
         "medium": 1
       }
     },
@@ -95,12 +95,12 @@
       "section": "NetworkConnections",
       "ctf": {
         "critical": 1,
-        "high": 2,
+        "high": 3,
         "medium": 0
       },
       "audit": {
         "critical": 1,
-        "high": 2,
+        "high": 3,
         "medium": 0
       }
     },
@@ -198,13 +198,13 @@
     {
       "section": "Writeable",
       "ctf": {
-        "critical": 1,
-        "high": 0,
+        "critical": 2,
+        "high": 2,
         "medium": 0
       },
       "audit": {
-        "critical": 1,
-        "high": 0,
+        "critical": 2,
+        "high": 2,
         "medium": 0
       }
     },
@@ -316,12 +316,12 @@
       "section": "Packages",
       "ctf": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       },
       "audit": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       }
     },
@@ -342,12 +342,12 @@
       "section": "KernelConfig",
       "ctf": {
         "critical": 1,
-        "high": 2,
+        "high": 3,
         "medium": 0
       },
       "audit": {
         "critical": 1,
-        "high": 2,
+        "high": 3,
         "medium": 0
       }
     },
@@ -368,12 +368,12 @@
       "section": "HistorySecrets",
       "ctf": {
         "critical": 1,
-        "high": 2,
+        "high": 3,
         "medium": 0
       },
       "audit": {
         "critical": 1,
-        "high": 2,
+        "high": 3,
         "medium": 0
       }
     },
@@ -394,12 +394,12 @@
       "section": "Logrotate",
       "ctf": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       },
       "audit": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       }
     },
@@ -407,12 +407,12 @@
       "section": "EnvFileResults",
       "ctf": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       },
       "audit": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       }
     },
@@ -420,12 +420,12 @@
       "section": "PAMResults",
       "ctf": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       },
       "audit": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       }
     },
@@ -433,12 +433,12 @@
       "section": "SysctlResults",
       "ctf": {
         "critical": 1,
-        "high": 2,
+        "high": 3,
         "medium": 0
       },
       "audit": {
         "critical": 1,
-        "high": 2,
+        "high": 3,
         "medium": 0
       }
     },
@@ -446,12 +446,12 @@
       "section": "SystemdOverrides",
       "ctf": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       },
       "audit": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       }
     },
@@ -459,12 +459,12 @@
       "section": "SubUIDResults",
       "ctf": {
         "critical": 1,
-        "high": 1,
+        "high": 2,
         "medium": 1
       },
       "audit": {
         "critical": 1,
-        "high": 1,
+        "high": 2,
         "medium": 1
       }
     },
@@ -472,12 +472,12 @@
       "section": "MountResults",
       "ctf": {
         "critical": 1,
-        "high": 2,
+        "high": 3,
         "medium": 0
       },
       "audit": {
         "critical": 1,
-        "high": 2,
+        "high": 3,
         "medium": 0
       }
     },
@@ -485,12 +485,12 @@
       "section": "ELFRPathResults",
       "ctf": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       },
       "audit": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       }
     },
@@ -498,12 +498,12 @@
       "section": "AuditdResults",
       "ctf": {
         "critical": 1,
-        "high": 1,
+        "high": 2,
         "medium": 1
       },
       "audit": {
         "critical": 1,
-        "high": 1,
+        "high": 2,
         "medium": 1
       }
     },
@@ -511,12 +511,12 @@
       "section": "UdevResults",
       "ctf": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       },
       "audit": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       }
     },
@@ -524,12 +524,12 @@
       "section": "CronDirResults",
       "ctf": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       },
       "audit": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       }
     },
@@ -537,12 +537,12 @@
       "section": "ProcEnvResults",
       "ctf": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       },
       "audit": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       }
     },
@@ -550,12 +550,12 @@
       "section": "LDNSSResults",
       "ctf": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       },
       "audit": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       }
     },
@@ -563,12 +563,12 @@
       "section": "ModprobeResults",
       "ctf": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       },
       "audit": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       }
     },
@@ -576,12 +576,12 @@
       "section": "CloudMetaResults",
       "ctf": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       },
       "audit": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       }
     },
@@ -589,12 +589,12 @@
       "section": "VenvWrapResults",
       "ctf": {
         "critical": 1,
-        "high": 2,
+        "high": 3,
         "medium": 0
       },
       "audit": {
         "critical": 1,
-        "high": 2,
+        "high": 3,
         "medium": 0
       }
     },
@@ -602,12 +602,12 @@
       "section": "SudoTokens",
       "ctf": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       },
       "audit": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       }
     },
@@ -615,12 +615,12 @@
       "section": "Wildcards",
       "ctf": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       },
       "audit": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       }
     },
@@ -628,12 +628,12 @@
       "section": "PythonHijack",
       "ctf": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       },
       "audit": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       }
     },
@@ -641,12 +641,12 @@
       "section": "SudoersDropin",
       "ctf": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       },
       "audit": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       }
     },
@@ -654,12 +654,12 @@
       "section": "ShellRC",
       "ctf": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       },
       "audit": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       }
     },
@@ -667,12 +667,12 @@
       "section": "AtJobs",
       "ctf": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       },
       "audit": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       }
     },
@@ -680,12 +680,12 @@
       "section": "Fstab",
       "ctf": {
         "critical": 1,
-        "high": 2,
+        "high": 3,
         "medium": 0
       },
       "audit": {
         "critical": 1,
-        "high": 2,
+        "high": 3,
         "medium": 0
       }
     },
@@ -693,12 +693,12 @@
       "section": "SnapAudit",
       "ctf": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       },
       "audit": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       }
     },
@@ -706,12 +706,12 @@
       "section": "GitHooks",
       "ctf": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       },
       "audit": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       }
     },
@@ -719,12 +719,12 @@
       "section": "Xinetd",
       "ctf": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       },
       "audit": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       }
     },
@@ -732,12 +732,12 @@
       "section": "DockerSockets",
       "ctf": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       },
       "audit": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       }
     },
@@ -745,12 +745,12 @@
       "section": "TmpfilesD",
       "ctf": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       },
       "audit": {
         "critical": 2,
-        "high": 1,
+        "high": 2,
         "medium": 0
       }
     }
