@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M04",
- "next_subpart": "M04: 4. `findings_creds.go` + aliases.",
+ "next_subpart": "M04: 5. `findings_containers.go` + aliases + remove `scanners` import from `models/report.go`.",
  "status": {
   "M00": "done",
   "M01": "done",

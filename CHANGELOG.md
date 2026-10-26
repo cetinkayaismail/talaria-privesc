@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #135 — M04.4 Credentials Finding Structs in `models/findings_creds.go` & Structural/JSON Parity Tests (`models/findings_creds.go`, `models/findings_test.go`)
+**Impact:** 🔧 Fourth domain slice of **Decision D2** (`M04.4`) — adds all 13 credentials result structs to `models/findings_creds.go` with reflection field/tag parity (`T1.1.3`) and JSON round-trip (`T1.1.4`) tests
+
+- **M04.4 — Credentials Result Structs (`models/findings_creds.go`):** Added the 13 credentials finding structs (`SensitiveFileResult`, `SensitiveContentResult`, `SudoPrivilegeResult`, `SudoTokenResult`, `SudoersDropinResult`, `SSHKeyResult`, `HistorySecretResult`, `PAMResult`, `GroupResult`, `SessionHijackResult`, `XAuthorityResult`, `ProcEnvResult`, `ShellRCResult`) to `package models` with verbatim field names, field order, types, and `json` tags (`F1`/`F2`/`F3`).
+- **M04.4 — Credentials Reflection Layout & JSON Round-Trip Tests (`models/findings_test.go`):** Extended `TestT1_1_3_T1_1_4_FindingsStructParityAndJSONRoundTrip` with `credentialsParityPairs` covering all 13 credentials structs (`53` total structs verified across `fs` + `system` + `net` + `creds`).
+
+**Files changed:** `models/findings_creds.go` *(new)*, `models/findings_test.go`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #134 — M04.3 Network Finding Structs in `models/findings_net.go` & Structural/JSON Parity Tests (`models/findings_net.go`, `models/findings_test.go`)
 **Impact:** 🔧 Third domain slice of **Decision D2** (`M04.3`) — adds all 4 network result structs to `models/findings_net.go` with reflection field/tag parity (`T1.1.3`) and JSON round-trip (`T1.1.4`) tests
 

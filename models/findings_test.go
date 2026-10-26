@@ -142,7 +142,11 @@ func TestT1_1_3_T1_1_4_FindingsStructParityAndJSONRoundTrip(t *testing.T) {
 	if len(netPairs) != 4 {
 		t.Fatalf("T1.1.3: expected 4 network finding types in M04.3, got %d", len(netPairs))
 	}
-	allPairs := append(append(fsPairs, sysPairs...), netPairs...)
+	credPairs := credentialsParityPairs()
+	if len(credPairs) != 13 {
+		t.Fatalf("T1.1.3: expected 13 credentials finding types in M04.4, got %d", len(credPairs))
+	}
+	allPairs := append(append(append(fsPairs, sysPairs...), netPairs...), credPairs...)
 	for _, p := range allPairs {
 		assertStructLayoutParity(t, p.name, reflect.TypeOf(p.modelsVal), reflect.TypeOf(p.scannerVal))
 		assertJSONRoundTrip(t, p.name, p.sampleVal)
@@ -273,6 +277,63 @@ func networkParityPairs() []structParityPair {
 		{
 			name: "CloudMetaResult", modelsVal: CloudMetaResult{}, scannerVal: scanners.CloudMetaResult{},
 			sampleVal: CloudMetaResult{Provider: "Kubernetes", Path: "/var/run/secrets/kubernetes.io/serviceaccount/token", RiskLevel: "CRITICAL", Reason: "Readable K8s SA token", TokenSnippet: "eyJhbGci...", ExploitHint: "kubectl --token", Remediation: "automountServiceAccountToken: false", ComplianceTag: "CIS-K8S-5.1.6", IsDangerous: true},
+		},
+	}
+}
+
+func credentialsParityPairs() []structParityPair {
+	return []structParityPair{
+		{
+			name: "SensitiveFileResult", modelsVal: SensitiveFileResult{}, scannerVal: scanners.SensitiveFileResult{},
+			sampleVal: SensitiveFileResult{Path: "/home/tester/.aws/credentials", Type: "AWS Credentials", RiskLevel: "CRITICAL", Remediation: "chmod 0600", ComplianceTag: "CIS-6.2.10"},
+		},
+		{
+			name: "SensitiveContentResult", modelsVal: SensitiveContentResult{}, scannerVal: scanners.SensitiveContentResult{},
+			sampleVal: SensitiveContentResult{Path: "/var/www/html/.env", Snippet: "DB_PASSWORD=secret", Remediation: "Use secret manager", ComplianceTag: "CIS-6.2.10"},
+		},
+		{
+			name: "SudoPrivilegeResult", modelsVal: SudoPrivilegeResult{}, scannerVal: scanners.SudoPrivilegeResult{},
+			sampleVal: SudoPrivilegeResult{Command: "(ALL) NOPASSWD: /usr/bin/vim", RunAs: "root", NoPassword: true, IsDangerous: true, HasSetEnv: true, HasLDPreload: true, RiskLevel: "CRITICAL", Reason: "NOPASSWD GTFOBins", Remediation: "Remove NOPASSWD", ComplianceTag: "CIS-5.3.3"},
+		},
+		{
+			name: "SudoTokenResult", modelsVal: SudoTokenResult{}, scannerVal: scanners.SudoTokenResult{},
+			sampleVal: SudoTokenResult{Vector: "PtraceTTY", Path: "/run/sudo/ts/tester", RiskLevel: "CRITICAL", IsDangerous: true, Reason: "Active sudo ticket", ExploitHint: "sudo_inject", Remediation: "Set timestamp_timeout=0", ComplianceTag: "CIS-5.3.6"},
+		},
+		{
+			name: "SudoersDropinResult", modelsVal: SudoersDropinResult{}, scannerVal: scanners.SudoersDropinResult{},
+			sampleVal: SudoersDropinResult{Path: "/etc/sudoers.d/90-cloud-init-users", RiskLevel: "CRITICAL", Reason: "Writable sudoers drop-in", ExploitHint: "echo >> 90-cloud-init-users", Remediation: "chmod 0440", ComplianceTag: "CIS-5.3.2", IsDangerous: true},
+		},
+		{
+			name: "SSHKeyResult", modelsVal: SSHKeyResult{}, scannerVal: scanners.SSHKeyResult{},
+			sampleVal: SSHKeyResult{Path: "/root/.ssh/authorized_keys", Type: "WritableAuthorizedKeys", TargetUser: "root", IsDangerous: true, Reason: "Writable authorized_keys", Preview: "ssh-ed25519 AAAA...", Remediation: "chmod 0600", ComplianceTag: "CIS-5.2.1"},
+		},
+		{
+			name: "HistorySecretResult", modelsVal: HistorySecretResult{}, scannerVal: scanners.HistorySecretResult{},
+			sampleVal: HistorySecretResult{User: "tester", HistoryFile: "/home/tester/.bash_history", LineNumber: 12, Command: "mysql -u root -pSecret", RiskLevel: "HIGH", Reason: "Inline password", Remediation: "Clear history", ComplianceTag: "CIS-6.2.10"},
+		},
+		{
+			name: "PAMResult", modelsVal: PAMResult{}, scannerVal: scanners.PAMResult{},
+			sampleVal: PAMResult{Path: "/etc/pam.d/common-auth", Type: "pam_exec", RiskLevel: "CRITICAL", Reason: "Writable pam_exec script", ExploitHint: "su -", Remediation: "chmod 0755", ComplianceTag: "CIS-5.4.1", IsDangerous: true},
+		},
+		{
+			name: "GroupResult", modelsVal: GroupResult{}, scannerVal: scanners.GroupResult{},
+			sampleVal: GroupResult{GroupName: "docker", IsDangerous: true, Reason: "Docker group membership", ExploitHint: "docker run -v /:/mnt", Remediation: "gpasswd -d tester docker", ComplianceTag: "CIS-Docker-1.1"},
+		},
+		{
+			name: "SessionHijackResult", modelsVal: SessionHijackResult{}, scannerVal: scanners.SessionHijackResult{},
+			sampleVal: SessionHijackResult{Path: "/tmp/tmux-0/default", TargetUser: "root", IsDangerous: true, Reason: "Writable tmux socket", Remediation: "chmod 0700", ComplianceTag: "CIS-6.1.10"},
+		},
+		{
+			name: "XAuthorityResult", modelsVal: XAuthorityResult{}, scannerVal: scanners.XAuthorityResult{},
+			sampleVal: XAuthorityResult{Path: "/root/.Xauthority", TargetUser: "root", IsDangerous: true, Reason: "Readable XAuthority", Remediation: "chmod 0600", ComplianceTag: "CIS-6.1.10"},
+		},
+		{
+			name: "ProcEnvResult", modelsVal: ProcEnvResult{}, scannerVal: scanners.ProcEnvResult{},
+			sampleVal: ProcEnvResult{PID: 1042, ProcessName: "backup.sh", Key: "AWS_SECRET_ACCESS_KEY", ValueSample: "AKIA...99", RiskLevel: "CRITICAL", Reason: "Secret in /proc/environ", ExploitHint: "strings /proc/1042/environ", Remediation: "Use secret file", ComplianceTag: "CIS-6.2.10", IsDangerous: true},
+		},
+		{
+			name: "ShellRCResult", modelsVal: ShellRCResult{}, scannerVal: scanners.ShellRCResult{},
+			sampleVal: ShellRCResult{Path: "/root/.bashrc", RiskLevel: "CRITICAL", Reason: "Root .bashrc sources writable file", ExploitHint: "echo >> /opt/env.sh", Remediation: "chmod 0644", ComplianceTag: "CIS-6.2.8", IsDangerous: true},
 		},
 	}
 }
