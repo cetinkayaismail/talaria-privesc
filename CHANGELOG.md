@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #133 — M04.2 System Finding Structs in `models/findings_system.go` & Structural/JSON Parity Tests (`models/findings_system.go`, `models/findings_test.go`)
+**Impact:** 🔧 Second domain slice of **Decision D2** (`M04.2`) — adds all 21 system result structs (20 top-level section structs + nested `KernelVulnerability`) to `models/findings_system.go` with reflection field/tag parity (`T1.1.3`) and JSON round-trip (`T1.1.4`, including nil/non-nil `*PtraceScopeResult`) tests
+
+- **M04.2 — System Result Structs (`models/findings_system.go`):** Added the 21 system finding structs (`CronJobResult`, `CronDirResult`, `SystemdTimerResult`, `SystemdOverrideResult`, `ServiceAuditResult`, `PackageAuditResult`, `AtJobResult`, `LogrotateResult`, `EnvFileResult`, `XinetdResult`, `UdevResult`, `AuditdResult`, `PolkitRuleResult`, `ProcessResult`, `PtraceScopeResult`, `KernelVulnerability`, `VersionInfo`, `KernelConfigResult`, `SysctlResult`, `LDNSSResult`, `ModprobeResult`) to `package models` with verbatim field names, field order, types, and `json` tags (`F1`/`F2`/`F3`).
+- **M04.2 — System Reflection Layout & JSON Round-Trip Tests (`models/findings_test.go`):** Extended `TestT1_1_3_T1_1_4_FindingsStructParityAndJSONRoundTrip` with `systemParityPairs` covering all 21 system structs (`36` total structs verified across `fs` + `system`) and added explicit nil and non-nil `*PtraceScopeResult` pointer round-trip verification (`T1.1.4`).
+
+**Files changed:** `models/findings_system.go` *(new)*, `models/findings_test.go`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #132 — M04.1 Filesystem Finding Structs in `models/findings_fs.go` & Structural/JSON Parity Tests (`models/findings_fs.go`, `models/findings_test.go`)
 **Impact:** 🔧 First domain slice of **Decision D2** (`M04.1`) — adds all 15 filesystem result structs to `models/findings_fs.go` with reflection field/tag parity (`T1.1.3`) and JSON round-trip (`T1.1.4`) tests
 

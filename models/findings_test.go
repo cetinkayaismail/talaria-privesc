@@ -130,12 +130,124 @@ func assertJSONRoundTrip(t *testing.T, name string, sample any) {
 // TestT1_1_3_T1_1_4_FindingsStructParityAndJSONRoundTrip verifies field names, field order,
 // json tags (T1.1.3), and JSON marshal->unmarshal->marshal stability (T1.1.4) for migrated finding structs.
 func TestT1_1_3_T1_1_4_FindingsStructParityAndJSONRoundTrip(t *testing.T) {
-	pairs := filesystemParityPairs()
-	if len(pairs) != 15 {
-		t.Fatalf("T1.1.3: expected 15 filesystem finding types in M04.1, got %d", len(pairs))
+	fsPairs := filesystemParityPairs()
+	if len(fsPairs) != 15 {
+		t.Fatalf("T1.1.3: expected 15 filesystem finding types in M04.1, got %d", len(fsPairs))
 	}
-	for _, p := range pairs {
+	sysPairs := systemParityPairs()
+	if len(sysPairs) != 21 {
+		t.Fatalf("T1.1.3: expected 21 system finding types in M04.2, got %d", len(sysPairs))
+	}
+	allPairs := append(fsPairs, sysPairs...)
+	for _, p := range allPairs {
 		assertStructLayoutParity(t, p.name, reflect.TypeOf(p.modelsVal), reflect.TypeOf(p.scannerVal))
 		assertJSONRoundTrip(t, p.name, p.sampleVal)
+	}
+
+	// T1.1.4 explicit nil and non-nil PtraceScope pointer round-trip verification.
+	type ptraceEnvelope struct {
+		PtraceScope *PtraceScopeResult `json:"ptrace_scope,omitempty"`
+	}
+	assertJSONRoundTrip(t, "PtraceScope(nil)", ptraceEnvelope{PtraceScope: nil})
+	assertJSONRoundTrip(t, "PtraceScope(non-nil)", ptraceEnvelope{
+		PtraceScope: &PtraceScopeResult{Scope: 0, IsDangerous: true, Reason: "ptrace_scope is 0"},
+	})
+}
+
+func systemParityPairs() []structParityPair {
+	return append(systemParityPairsPart1(), systemParityPairsPart2()...)
+}
+
+func systemParityPairsPart1() []structParityPair {
+	return []structParityPair{
+		{
+			name: "CronJobResult", modelsVal: CronJobResult{}, scannerVal: scanners.CronJobResult{},
+			sampleVal: CronJobResult{Owner: "root", Schedule: "* * * * *", Command: "/usr/local/bin/backup.sh", IsRootJob: true, IsPrivilegedJob: true, IsDangerous: true, RiskLevel: "CRITICAL", Reason: "Writable cron script", CronFile: "/etc/crontab", Remediation: "chmod 0700", ComplianceTag: "CIS-5.1.2"},
+		},
+		{
+			name: "CronDirResult", modelsVal: CronDirResult{}, scannerVal: scanners.CronDirResult{},
+			sampleVal: CronDirResult{Path: "/etc/cron.d", RiskLevel: "CRITICAL", Reason: "Writable cron dir", ExploitHint: "echo > /etc/cron.d/pwn", Remediation: "chmod 0755", ComplianceTag: "CIS-5.1.3", IsDangerous: true},
+		},
+		{
+			name: "SystemdTimerResult", modelsVal: SystemdTimerResult{}, scannerVal: scanners.SystemdTimerResult{},
+			sampleVal: SystemdTimerResult{Path: "/etc/systemd/system/cleanup.timer", ServiceName: "cleanup.service", IsDangerous: true, Reason: "Writable timer", Remediation: "chmod 0644", ComplianceTag: "CIS-5.1.8"},
+		},
+		{
+			name: "SystemdOverrideResult", modelsVal: SystemdOverrideResult{}, scannerVal: scanners.SystemdOverrideResult{},
+			sampleVal: SystemdOverrideResult{Path: "/etc/systemd/system/ssh.service.d/override.conf", ServiceName: "ssh.service", Type: "WritableDropIn", RiskLevel: "CRITICAL", Reason: "Writable drop-in", ExploitHint: "ExecStartPre=", Remediation: "chmod 0644", ComplianceTag: "CIS-5.1.8", IsDangerous: true},
+		},
+		{
+			name: "ServiceAuditResult", modelsVal: ServiceAuditResult{}, scannerVal: scanners.ServiceAuditResult{},
+			sampleVal: ServiceAuditResult{ServiceName: "redis-server", Port: 6379, IsDangerous: true, Reason: "Unauthenticated Redis", ExploitHint: "redis-cli", Remediation: "requirepass", ComplianceTag: "CIS-2.2.1"},
+		},
+		{
+			name: "PackageAuditResult", modelsVal: PackageAuditResult{}, scannerVal: scanners.PackageAuditResult{},
+			sampleVal: PackageAuditResult{Name: "apt-hook", Path: "/etc/apt/apt.conf.d", RiskLevel: "CRITICAL", IsDangerous: true, Reason: "Writable APT hook dir", ExploitHint: "Pre-Invoke", IsHookDir: true, Remediation: "chmod 0755", ComplianceTag: "CIS-1.2.1"},
+		},
+		{
+			name: "AtJobResult", modelsVal: AtJobResult{}, scannerVal: scanners.AtJobResult{},
+			sampleVal: AtJobResult{Path: "/var/spool/cron/atjobs/a0000101", RiskLevel: "CRITICAL", Reason: "Writable at job", ExploitHint: "echo >> a0000101", Remediation: "chmod 0700", ComplianceTag: "CIS-5.1.7", IsDangerous: true},
+		},
+		{
+			name: "LogrotateResult", modelsVal: LogrotateResult{}, scannerVal: scanners.LogrotateResult{},
+			sampleVal: LogrotateResult{ConfigPath: "/etc/logrotate.d/app", IsWritable: true, PostrotatePaths: []string{"/usr/local/bin/rotate.sh"}, RiskLevel: "CRITICAL", Reason: "Writable logrotate", Remediation: "chmod 0644", ComplianceTag: "CIS-4.3"},
+		},
+		{
+			name: "EnvFileResult", modelsVal: EnvFileResult{}, scannerVal: scanners.EnvFileResult{},
+			sampleVal: EnvFileResult{ServiceFile: "/etc/systemd/system/app.service", ServiceName: "app.service", EnvFilePath: "/etc/default/app", IsWritable: true, InjectionType: "LD_PRELOAD", RiskLevel: "CRITICAL", Reason: "Writable env file", Remediation: "chmod 0640", ComplianceTag: "CIS-5.1.8"},
+		},
+		{
+			name: "XinetdResult", modelsVal: XinetdResult{}, scannerVal: scanners.XinetdResult{},
+			sampleVal: XinetdResult{ConfigFile: "/etc/xinetd.d/backdoor", ServiceName: "backdoor", ServerBinary: "/usr/local/bin/srv", RiskLevel: "CRITICAL", Reason: "Writable xinetd binary", ExploitHint: "cp /bin/sh", Remediation: "chmod 0755", ComplianceTag: "CIS-2.1.1", IsDangerous: true},
+		},
+	}
+}
+
+func systemParityPairsPart2() []structParityPair {
+	return []structParityPair{
+		{
+			name: "UdevResult", modelsVal: UdevResult{}, scannerVal: scanners.UdevResult{},
+			sampleVal: UdevResult{Path: "/usr/local/bin/usb-hook.sh", RuleFile: "/etc/udev/rules.d/99-usb.rules", Directive: "RUN+=", RiskLevel: "CRITICAL", Reason: "Writable udev target", ExploitHint: "udevadm trigger", Remediation: "chmod 0755", ComplianceTag: "CIS-1.1.22", IsDangerous: true},
+		},
+		{
+			name: "AuditdResult", modelsVal: AuditdResult{}, scannerVal: scanners.AuditdResult{},
+			sampleVal: AuditdResult{DaemonName: "auditd", Status: "inactive", RuleCount: 0, RiskLevel: "MEDIUM", Reason: "Auditd inactive", ExploitHint: "Unmonitored", Remediation: "systemctl enable auditd", ComplianceTag: "CIS-4.1.1", IsDangerous: true},
+		},
+		{
+			name: "PolkitRuleResult", modelsVal: PolkitRuleResult{}, scannerVal: scanners.PolkitRuleResult{},
+			sampleVal: PolkitRuleResult{FilePath: "/etc/polkit-1/rules.d/10-admin.rules", Action: "*", Authorized: "polkit.Result.YES", IsDangerous: true, Reason: "Unconditional YES", Remediation: "Restrict group", ComplianceTag: "CIS-5.3.1"},
+		},
+		{
+			name: "ProcessResult", modelsVal: ProcessResult{}, scannerVal: scanners.ProcessResult{},
+			sampleVal: ProcessResult{PID: 1042, User: "root", UID: 0, Command: "/usr/local/bin/backup.sh", IsDangerous: true, Reason: "Writable binary", EnvSecrets: []string{"SECRET=1"}},
+		},
+		{
+			name: "PtraceScopeResult", modelsVal: PtraceScopeResult{}, scannerVal: scanners.PtraceScopeResult{},
+			sampleVal: PtraceScopeResult{Scope: 0, IsDangerous: true, Reason: "ptrace_scope is 0"},
+		},
+		{
+			name: "KernelVulnerability", modelsVal: KernelVulnerability{}, scannerVal: scanners.KernelVulnerability{},
+			sampleVal: KernelVulnerability{CVE: "CVE-2022-0847", Name: "DirtyPipe", Description: "Pipe overwrite", MinVersion: [3]int{5, 8, 0}, MaxVersion: [3]int{5, 16, 10}, FixedIn: map[string]string{"ubuntu": "5.15.0-25"}, IsCritical: true, ExploitHint: "dirtypipe", PatchStatus: "unpatched", Confidence: "high", Severity: "CRITICAL", ContainerNote: "host kernel", Remediation: "Upgrade kernel", ComplianceTag: "CIS-1.8"},
+		},
+		{
+			name: "VersionInfo", modelsVal: VersionInfo{}, scannerVal: scanners.VersionInfo{},
+			sampleVal: VersionInfo{Software: "Kernel", Version: "5.15.0", FullOutput: "Linux 5.15.0", IsDangerous: true, Vulnerabilities: []KernelVulnerability{{CVE: "CVE-2022-0847", Name: "DirtyPipe", MinVersion: [3]int{5, 8, 0}, MaxVersion: [3]int{5, 16, 10}, IsCritical: true}}, Remediation: "Upgrade kernel", ComplianceTag: "CIS-1.8"},
+		},
+		{
+			name: "KernelConfigResult", modelsVal: KernelConfigResult{}, scannerVal: scanners.KernelConfigResult{},
+			sampleVal: KernelConfigResult{ConfigKey: "CONFIG_STRICT_DEVMEM", Value: "n", RiskLevel: "HIGH", IsDangerous: true, Reason: "/dev/mem enabled", Remediation: "Enable CONFIG_STRICT_DEVMEM=y", ComplianceTag: "CIS-1.5.1"},
+		},
+		{
+			name: "SysctlResult", modelsVal: SysctlResult{}, scannerVal: scanners.SysctlResult{},
+			sampleVal: SysctlResult{Key: "kernel.unprivileged_userns_clone", CurrentValue: "1", ExpectedVal: "0", RiskLevel: "HIGH", Reason: "Userns enabled", ExploitHint: "unshare -U -r", Remediation: "sysctl -w", ComplianceTag: "CIS-1.5.4", IsDangerous: true},
+		},
+		{
+			name: "LDNSSResult", modelsVal: LDNSSResult{}, scannerVal: scanners.LDNSSResult{},
+			sampleVal: LDNSSResult{Path: "/etc/ld.so.conf.d/custom.conf", RiskLevel: "CRITICAL", Reason: "Writable linker path", ExploitHint: "ldconfig", Remediation: "chmod 0755", ComplianceTag: "CIS-1.5.3", IsDangerous: true},
+		},
+		{
+			name: "ModprobeResult", modelsVal: ModprobeResult{}, scannerVal: scanners.ModprobeResult{},
+			sampleVal: ModprobeResult{Path: "/etc/modprobe.d/custom.conf", Directive: "install dummy /tmp/pwn.sh", RiskLevel: "CRITICAL", Reason: "Writable modprobe hook", ExploitHint: "modprobe dummy", Remediation: "chmod 0644", ComplianceTag: "CIS-1.1.1", IsDangerous: true},
+		},
 	}
 }

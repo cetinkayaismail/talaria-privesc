@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M04",
- "next_subpart": "M04: 2. `findings_system.go` + aliases.",
+ "next_subpart": "M04: 3. `findings_net.go` + aliases.",
  "status": {
   "M00": "done",
   "M01": "done",
