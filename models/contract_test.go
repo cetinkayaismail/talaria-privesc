@@ -280,8 +280,8 @@ func TestT1_2_6_CompletenessGuardDetectsMissingSectionDescriptor(t *testing.T) {
 func TestT1_2_1_NormalizedFindingsMatchLegacyAcrossRegisteredSections(t *testing.T) {
 	rep := testutil.NewDeterministicReport()
 	descriptors := models.RegisteredSectionDescriptors()
-	if len(descriptors) < 39 {
-		t.Fatalf("T1.2.1: expected at least 39 registered SectionDescriptors, got %d", len(descriptors))
+	if len(descriptors) < 52 {
+		t.Fatalf("T1.2.1: expected at least 52 registered SectionDescriptors, got %d", len(descriptors))
 	}
 
 	expectedFsSARIF := map[string]string{
@@ -301,6 +301,13 @@ func TestT1_2_1_NormalizedFindingsMatchLegacyAcrossRegisteredSections(t *testing
 	}
 	expectedNetSARIF := map[string]string{
 		"NFSExports": "TAL-NFS-001",
+	}
+	expectedCredsSARIF := map[string]string{
+		"Secrets":        "TAL-SEC-001",
+		"SecretContent":  "TAL-SEC-002",
+		"SudoPrivileges": "TAL-SUDO-001",
+		"SudoTokens":     "TAL-SUDO-002",
+		"ProcEnvResults": "TAL-PROC-001",
 	}
 
 	for _, desc := range descriptors {
@@ -351,6 +358,16 @@ func TestT1_2_1_NormalizedFindingsMatchLegacyAcrossRegisteredSections(t *testing
 				}
 			} else if desc.SARIFRule != nil {
 				t.Errorf("T1.2.1: net section %q must have nil SARIFRule per D3, got %+v", desc.Key, desc.SARIFRule)
+			}
+		}
+		if desc.Domain == "creds" {
+			wantRule, hasSARIF := expectedCredsSARIF[desc.Key]
+			if hasSARIF {
+				if desc.SARIFRule == nil || desc.SARIFRule.ID != wantRule {
+					t.Errorf("T1.2.1: creds section %q SARIFRule = %+v, want ID=%q (D3)", desc.Key, desc.SARIFRule, wantRule)
+				}
+			} else if desc.SARIFRule != nil {
+				t.Errorf("T1.2.1: creds section %q must have nil SARIFRule per D3, got %+v", desc.Key, desc.SARIFRule)
 			}
 		}
 		rendered := models.RenderSectionText(rep, desc)

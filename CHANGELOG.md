@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #142 — M05.3d Credentials Section Descriptors (`models/descriptors_creds.go`, `models/contract_test.go`, `cmd/completeness_meta_test.go`)
+**Impact:** 🔧 Fourth domain slice of **M05.3** (`T1.2.1`, `T1.2.6`, **Decision D3**) — registers all 13 `creds` domain `SectionDescriptor` entries in `models/descriptors_creds.go` with frozen D3 SARIF metadata and 1:1 legacy parity verification
+
+- **M05.3d — Credentials Section Descriptors (`models/descriptors_creds.go`):** Registered the 13 credentials `ScanReport` sections (`Secrets`, `SecretContent`, `SudoPrivileges`, `SudoTokens`, `SudoersDropin`, `SSHKeys`, `HistorySecrets`, `PAMResults`, `Groups`, `SessionHijack`, `XAuthority`, `ProcEnvResults`, `ShellRC`), preserving exact **Decision D1** summary counting (`SecretContent` excluded with `CountInSummary: false` per `T1.0.5`, tiered `HasLDPreload||IsDangerous -> CRITICAL` / `NoPassword -> HIGH` / `RiskLevel` for `SudoPrivileges`, unconditional `RiskLevel` for `Secrets`/`SudoersDropin`/`HistorySecrets`/`ShellRC`, boolean `IsDangerous -> CRITICAL` for `SSHKeys`/`Groups`/`SessionHijack`/`XAuthority`, and guarded `IsDangerous -> RiskLevel` for `SudoTokens`/`PAMResults`/`ProcEnvResults`) and the 5 frozen **Decision D3** SARIF rules (`TAL-SEC-001`, `TAL-SEC-002`, `TAL-SUDO-001`, `TAL-SUDO-002`, `TAL-PROC-001`). All extractor helpers are `<35` lines.
+- **M05.3d — Completeness Shrink & Legacy Parity Tests (`cmd/completeness_meta_test.go`, `models/contract_test.go`):** Removed the 13 `creds` sections from `descriptorPendingSections` in `cmd/completeness_meta_test.go` (`T1.2.6`) and extended `TestT1_2_1_NormalizedFindingsMatchLegacyAcrossRegisteredSections` (`52` registered sections across `fs` + `system` + `net` + `creds`).
+
+**Files changed:** `models/descriptors_creds.go` *(new)*, `models/contract_test.go`, `cmd/completeness_meta_test.go`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #141 — M05.3c Network Section Descriptors (`models/descriptors_net.go`, `models/contract_test.go`, `cmd/completeness_meta_test.go`)
 **Impact:** 🔧 Third domain slice of **M05.3** (`T1.2.1`, `T1.2.6`, **Decision D3**) — registers all 4 `net` domain `SectionDescriptor` entries in `models/descriptors_net.go` with frozen D3 SARIF metadata (`TAL-NFS-001`) and 1:1 legacy parity verification
 

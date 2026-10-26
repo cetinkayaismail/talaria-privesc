@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M05",
- "next_subpart": "M05: 3d. Credentials section descriptors (models/descriptors_creds.go).",
+ "next_subpart": "M05: 3e. Containers section descriptors (models/descriptors_containers.go).",
  "status": {
   "M00": "done",
   "M01": "done",
