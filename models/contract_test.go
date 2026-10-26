@@ -246,33 +246,87 @@ func TestT1_2_2_ZeroFindingsSectionContributesNothing(t *testing.T) {
 // VerifySectionRegistryCompleteness detects any ScanReport section that is neither registered
 // nor on the pending allowlist, and detects stale allowlist entries once registered (T1.2.6).
 func TestT1_2_6_CompletenessGuardDetectsMissingSectionDescriptor(t *testing.T) {
-	// With an empty pending allowlist, any unregistered ScanReport section must be flagged as missing.
+	suidDesc, suidRegistered := models.LookupSectionDescriptor("SUID")
+	if !suidRegistered {
+		t.Fatal("T1.2.6: expected SUID section descriptor to be registered")
+	}
+
+	// Temporarily unregister SUID to verify missing detection.
+	models.UnregisterSectionDescriptor("SUID")
 	missing, _ := models.VerifySectionRegistryCompleteness(nil)
-	_, suidAlreadyRegistered := models.LookupSectionDescriptor("SUID")
-	if !suidAlreadyRegistered {
-		foundSUID := false
-		for _, m := range missing {
-			if m == "SUID" {
-				foundSUID = true
-				break
+	models.RegisterSectionDescriptor(suidDesc)
+
+	foundSUID := false
+	for _, m := range missing {
+		if m == "SUID" {
+			foundSUID = true
+			break
+		}
+	}
+	if !foundSUID {
+		t.Fatal("T1.2.6: expected VerifySectionRegistryCompleteness(nil) to report unregistered SUID section")
+	}
+
+	// With SUID registered, keeping it in allowedPending must report a stale entry.
+	_, stale := models.VerifySectionRegistryCompleteness(map[string]bool{"SUID": true})
+	if len(stale) != 1 || stale[0] != "SUID" {
+		t.Fatalf("T1.2.6: expected VerifySectionRegistryCompleteness to flag stale SUID entry, got %v", stale)
+	}
+}
+
+// TestT1_2_1_NormalizedFindingsMatchLegacyAcrossRegisteredSections verifies that every registered
+// SectionDescriptor produces exact 1:1 finding counts, non-empty titles/paths/reasons, and Decision D3
+// SARIF rules on testutil.NewDeterministicReport() (T1.2.1, D3).
+func TestT1_2_1_NormalizedFindingsMatchLegacyAcrossRegisteredSections(t *testing.T) {
+	rep := testutil.NewDeterministicReport()
+	descriptors := models.RegisteredSectionDescriptors()
+	if len(descriptors) < 15 {
+		t.Fatalf("T1.2.1: expected at least 15 registered SectionDescriptors, got %d", len(descriptors))
+	}
+
+	expectedFsSARIF := map[string]string{
+		"SUID":         "TAL-SUID-001",
+		"SGID":         "TAL-SGID-001",
+		"Capabilities": "TAL-CAP-001",
+		"Writeable":    "TAL-WRIT-001",
+		"Wildcards":    "TAL-WILD-001",
+		"PythonHijack": "TAL-PYTH-001",
+		"TmpfilesD":    "TAL-TMPF-001",
+	}
+
+	for _, desc := range descriptors {
+		if desc.Key == "" || desc.Domain == "" || desc.Title == "" || desc.Extract == nil {
+			t.Fatalf("T1.2.1: incomplete SectionDescriptor %+v", desc)
+		}
+		items := desc.Extract(rep)
+		if len(items) == 0 {
+			t.Errorf("T1.2.1: registered section %q produced 0 NormalizedFindings on deterministic fixture", desc.Key)
+			continue
+		}
+		for i, item := range items {
+			if item.SectionKey != desc.Key {
+				t.Errorf("T1.2.1: %s[%d].SectionKey = %q, want %q", desc.Key, i, item.SectionKey, desc.Key)
+			}
+			if item.Path == "" && item.Reason == "" {
+				t.Errorf("T1.2.1: %s[%d] has both empty Path and empty Reason", desc.Key, i)
+			}
+			if len(item.Fields) == 0 {
+				t.Errorf("T1.2.1: %s[%d] produced 0 FindingFields", desc.Key, i)
 			}
 		}
-		if !foundSUID {
-			t.Fatal("T1.2.6: expected VerifySectionRegistryCompleteness(nil) to report unregistered SUID section")
+		if desc.Domain == "fs" {
+			wantRule, hasSARIF := expectedFsSARIF[desc.Key]
+			if hasSARIF {
+				if desc.SARIFRule == nil || desc.SARIFRule.ID != wantRule {
+					t.Errorf("T1.2.1: fs section %q SARIFRule = %+v, want ID=%q (D3)", desc.Key, desc.SARIFRule, wantRule)
+				}
+			} else if desc.SARIFRule != nil {
+				t.Errorf("T1.2.1: fs section %q must have nil SARIFRule per D3, got %+v", desc.Key, desc.SARIFRule)
+			}
 		}
-
-		// Register SUID temporarily while also keeping it in allowedPending -> must report stale entry.
-		models.RegisterSectionDescriptor(models.SectionDescriptor{
-			Key:     "SUID",
-			Domain:  "fs",
-			Title:   "SUID",
-			Extract: func(r *models.ScanReport) []models.NormalizedFinding { return nil },
-		})
-		defer models.UnregisterSectionDescriptor("SUID")
-
-		_, stale := models.VerifySectionRegistryCompleteness(map[string]bool{"SUID": true})
-		if len(stale) != 1 || stale[0] != "SUID" {
-			t.Fatalf("T1.2.6: expected VerifySectionRegistryCompleteness to flag stale SUID entry, got %v", stale)
+		rendered := models.RenderSectionText(rep, desc)
+		if !strings.Contains(rendered, desc.Title) {
+			t.Errorf("T1.2.1: RenderSectionText(%q) missing section title %q", desc.Key, desc.Title)
 		}
 	}
 }

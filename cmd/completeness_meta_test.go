@@ -86,11 +86,6 @@ var (
 	}
 	// M05.2/T1.2.6: Pending section descriptors shrink domain-by-domain across M05.3 (fs -> system -> net -> creds -> containers).
 	descriptorPendingSections = map[string]bool{
-		// Domain 1: fs (15)
-		"SUID": true, "SGID": true, "Capabilities": true, "Writeable": true,
-		"FilePermissions": true, "FilePermsExploit": true, "ELFRPathResults": true, "Fstab": true,
-		"MountResults": true, "TmpfilesD": true, "PATHHijack": true, "Wildcards": true,
-		"PythonHijack": true, "VenvWrapResults": true, "GitHooks": true,
 		// Domain 2: system (20)
 		"CronJobs": true, "CronDirResults": true, "SystemdTimers": true, "SystemdOverrides": true,
 		"Services": true, "Packages": true, "AtJobs": true, "Logrotate": true,

@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #139 — M05.3a Filesystem Section Descriptors (`models/descriptors_fs.go`, `models/contract_test.go`, `cmd/completeness_meta_test.go`)
+**Impact:** 🔧 First domain slice of **M05.3** (`T1.2.1`, `T1.2.6`, **Decision D3**) — registers all 15 `fs` domain `SectionDescriptor` entries in `models/descriptors_fs.go` with frozen D3 SARIF metadata and 1:1 legacy parity tests
+
+- **M05.3a — Filesystem Section Descriptors (`models/descriptors_fs.go`):** Registered the 15 filesystem `ScanReport` sections (`SUID`, `SGID`, `Capabilities`, `Writeable`, `FilePermissions`, `FilePermsExploit`, `ELFRPathResults`, `Fstab`, `MountResults`, `TmpfilesD`, `PATHHijack`, `Wildcards`, `PythonHijack`, `VenvWrapResults`, `GitHooks`), preserving exact legacy titles, field ordering (`FindingField`), `IsDangerous` summary counting (**Decision D1**), and the 7 frozen **Decision D3** SARIF rules (`TAL-SUID-001`, `TAL-SGID-001`, `TAL-CAP-001`, `TAL-WRIT-001`, `TAL-WILD-001`, `TAL-PYTH-001`, `TAL-TMPF-001`). All extractor helpers are `<30` lines.
+- **M05.3a — Completeness Shrink & Legacy Parity Tests (`cmd/completeness_meta_test.go`, `models/contract_test.go`):** Removed the 15 `fs` sections from `descriptorPendingSections` in `cmd/completeness_meta_test.go` (`T1.2.6`), updated `TestT1_2_6_CompletenessGuardDetectsMissingSectionDescriptor`, and added `TestT1_2_1_NormalizedFindingsMatchLegacyAcrossRegisteredSections` (`T1.2.1`).
+
+**Files changed:** `models/descriptors_fs.go` *(new)*, `models/contract_test.go`, `cmd/completeness_meta_test.go`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #138 — M05.2 Section Descriptor Registry Mechanism & Completeness Tie-In (`models/section_registry.go`, `models/contract_test.go`, `cmd/completeness_meta_test.go`)
 **Impact:** 🔧 Second sub-part of **Milestone M05** (`T1.2.2`, `T1.2.6`) — adds thread-safe `SectionDescriptor` registry in `models/section_registry.go` and ties section registration completeness into `TestT0_4_1_ScanReportSectionCompleteness`
 

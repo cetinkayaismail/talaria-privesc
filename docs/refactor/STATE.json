@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M05",
- "next_subpart": "M05: 3. Descriptors per domain (fs / system / net / creds / containers), one commit each.",
+ "next_subpart": "M05: 3b. System section descriptors (models/descriptors_system.go).",
  "status": {
   "M00": "done",
   "M01": "done",
