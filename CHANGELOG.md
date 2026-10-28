@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #148 — M06.2c Network Domain SARIF Migration (`core/sarif.go`)
+**Impact:** 🔧 Fourth sub-part of **Milestone M06** (`T1.3.5`, `T1.3.6`, **Decision D3**) — delegates `NFSExports` in `core/sarif.go` to section registry extractor while preserving byte-identical D3 SARIF output
+
+- **M06.2c — Network Domain Registry-Driven SARIF (`core/sarif.go`):** Replaced manual extraction loop in `core/sarif.go:GenerateSARIFReport` for `NFSExports` with `addSectionSARIFFindings(builder, report, "NFSExports")`. Updated `addNormalizedFinding` to preserve the exact legacy D3 SARIF rule attributes for `TAL-NFS-001` (`CRITICAL` severity and `/etc/exports` file location URI), keeping `report.golden.sarif` 100% byte-identical.
+
+**Files changed:** `core/sarif.go`, `CHANGELOG.md`
+
+---
+
 ### #147 — M06.2b System Domain SARIF Migration (`core/sarif.go`)
 **Impact:** 🔧 Third sub-part of **Milestone M06** (`T1.3.5`, `T1.3.6`, **Decision D3**) — delegates the 4 system domain sections (`CronJobs`, `CronDirResults`, `EnvFileResults`, `Logrotate`) in `core/sarif.go` to section registry extractors while preserving byte-identical D3 SARIF output
 

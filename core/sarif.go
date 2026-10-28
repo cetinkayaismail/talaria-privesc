@@ -233,6 +233,7 @@ func (b *sarifBuilder) addNormalizedFinding(f models.NormalizedFinding) {
 		return
 	}
 	rawSeverity := f.RawSeverity
+	path := f.Path
 	remediation := f.Remediation
 	complianceTag := f.ComplianceTag
 	switch f.SARIFRule.ID {
@@ -241,6 +242,9 @@ func (b *sarifBuilder) addNormalizedFinding(f models.NormalizedFinding) {
 	case "TAL-ENVF-001":
 		remediation = ""
 		complianceTag = "CIS-Linux-5.1.8"
+	case "TAL-NFS-001":
+		rawSeverity = "CRITICAL"
+		path = "/etc/exports"
 	}
 	b.addResult(
 		f.SARIFRule.ID,
@@ -248,7 +252,7 @@ func (b *sarifBuilder) addNormalizedFinding(f models.NormalizedFinding) {
 		f.SARIFRule.ShortDescription,
 		f.SARIFRule.FullDescription,
 		rawSeverity,
-		f.Path,
+		path,
 		f.SARIFMessage,
 		remediation,
 		complianceTag,
@@ -360,20 +364,8 @@ func GenerateSARIFReport(report *models.ScanReport) ([]byte, error) {
 	addSectionSARIFFindings(builder, report, "Wildcards")
 	addSectionSARIFFindings(builder, report, "PythonHijack")
 
-	// 9. NFS Exports (no_root_squash)
-	for _, n := range report.NFSExports {
-		if !n.HasNoRootSquash {
-			continue
-		}
-		msg := fmt.Sprintf("NFS export '%s' configured with no_root_squash: %s", n.Path, n.RiskSummary)
-		builder.addResult(
-			"TAL-NFS-001", "NFSNoRootSquash",
-			"NFS export allows client root privilege preservation (no_root_squash)",
-			"NFS share allows remote clients to upload and execute SUID root binaries.",
-			"CRITICAL", "/etc/exports", msg, n.Remediation, n.ComplianceTag, "",
-			[]string{"security", "privilege-escalation", "nfs"},
-		)
-	}
+	// 9. NFS Exports (no_root_squash) (net domain)
+	addSectionSARIFFindings(builder, report, "NFSExports")
 
 	// 10. Container Breakouts
 	for _, ce := range report.ContainerEscape {
