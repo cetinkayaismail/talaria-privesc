@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"encoding/json"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -9,6 +10,7 @@ import (
 	"reflect"
 	"testing"
 
+	"talaria/core"
 	"talaria/internal/testutil"
 	"talaria/models"
 )
@@ -201,3 +203,176 @@ func TestT1_3_13a_CountBySeverityBenchmarkVsBaseline(t *testing.T) {
 		t.Fatalf("T1.3.13a: CountBySeverity() exceeded D5 memory/alloc budget vs T0.6.2_TextReport50k: %v", err)
 	}
 }
+
+// SARIFRuleSnapshotEntry models a frozen rule ID and Name pair for Decision D3.
+type SARIFRuleSnapshotEntry struct {
+	ID   string
+	Name string
+}
+
+// ExpectedSARIFRuleIDSnapshot contains the complete ordered list of the 19 SARIF rule IDs
+// and names frozen under Decision D3. Any changes post-refactor require a dedicated commit and changelog entry.
+var ExpectedSARIFRuleIDSnapshot = []SARIFRuleSnapshotEntry{
+	{ID: "TAL-SEC-001", Name: "ExposedSensitiveFile"},
+	{ID: "TAL-SEC-002", Name: "HardcodedSecretContent"},
+	{ID: "TAL-SUID-001", Name: "DangerousSUIDBinary"},
+	{ID: "TAL-SGID-001", Name: "DangerousSGIDBinary"},
+	{ID: "TAL-SUDO-001", Name: "InsecureSudoRule"},
+	{ID: "TAL-SUDO-002", Name: "SudoTokenReuse"},
+	{ID: "TAL-CAP-001", Name: "DangerousFileCapability"},
+	{ID: "TAL-WRIT-001", Name: "WritableSystemFile"},
+	{ID: "TAL-CRON-001", Name: "VulnerableCronJob"},
+	{ID: "TAL-CRON-002", Name: "WritableCronDirectory"},
+	{ID: "TAL-WILD-001", Name: "WildcardInjection"},
+	{ID: "TAL-PYTH-001", Name: "PythonLibraryHijack"},
+	{ID: "TAL-NFS-001", Name: "NFSNoRootSquash"},
+	{ID: "TAL-CONT-001", Name: "ContainerEscapeVector"},
+	{ID: "TAL-ENVF-001", Name: "WritableEnvironmentFile"},
+	{ID: "TAL-LOGR-001", Name: "WritableLogrotateConfig"},
+	{ID: "TAL-PROC-001", Name: "ProcessEnvironmentSecret"},
+	{ID: "TAL-DOCKER-001", Name: "AccessibleDockerSocket"},
+	{ID: "TAL-TMPF-001", Name: "InsecureTmpfilesDropin"},
+}
+
+// TestT1_3_6_RuleIDSnapshot verifies that SARIF generation produces the exact 19 frozen rule IDs
+// and names in the exact order defined by Decision D3 (T1.3.6).
+func TestT1_3_6_RuleIDSnapshot(t *testing.T) {
+	report := testutil.NewDeterministicReport()
+	sarifBytes, err := core.GenerateSARIFReport(report)
+	if err != nil {
+		t.Fatalf("T1.3.6: GenerateSARIFReport failed: %v", err)
+	}
+
+	var logDoc core.SARIFLog
+	if err := json.Unmarshal(sarifBytes, &logDoc); err != nil {
+		t.Fatalf("T1.3.6: failed to parse SARIF JSON: %v", err)
+	}
+	if len(logDoc.Runs) == 0 {
+		t.Fatal("T1.3.6: no runs in SARIF log")
+	}
+
+	rules := logDoc.Runs[0].Tool.Driver.Rules
+	if len(rules) != len(ExpectedSARIFRuleIDSnapshot) {
+		t.Fatalf("T1.3.6: got %d rules, want %d", len(rules), len(ExpectedSARIFRuleIDSnapshot))
+	}
+
+	for i, want := range ExpectedSARIFRuleIDSnapshot {
+		got := rules[i]
+		if got.ID != want.ID || got.Name != want.Name {
+			t.Errorf("T1.3.6: rule[%d] = {ID: %q, Name: %q}, want {ID: %q, Name: %q}",
+				i, got.ID, got.Name, want.ID, want.Name)
+		}
+	}
+
+	seenInSnapshot := make(map[string]string, len(ExpectedSARIFRuleIDSnapshot))
+	for _, e := range ExpectedSARIFRuleIDSnapshot {
+		seenInSnapshot[e.ID] = e.Name
+	}
+	registeredSARIFRules := 0
+	for _, desc := range models.RegisteredSectionDescriptors() {
+		if desc.SARIFRule != nil {
+			registeredSARIFRules++
+			wantName, exists := seenInSnapshot[desc.SARIFRule.ID]
+			if !exists {
+				t.Errorf("T1.3.6: registered section %q has unexpected SARIF rule ID %q", desc.Key, desc.SARIFRule.ID)
+			} else if wantName != desc.SARIFRule.Name {
+				t.Errorf("T1.3.6: registered section %q rule ID %q has name %q, want %q", desc.Key, desc.SARIFRule.ID, desc.SARIFRule.Name, wantName)
+			}
+		}
+	}
+	if registeredSARIFRules != len(ExpectedSARIFRuleIDSnapshot) {
+		t.Errorf("T1.3.6: found %d registered sections with SARIFRule, want %d", registeredSARIFRules, len(ExpectedSARIFRuleIDSnapshot))
+	}
+}
+
+// TestT1_3_5_SARIFFieldsAndLocations verifies that every finding in the SARIF report has
+// valid rule mapping, level mapping, and location URI (T1.3.5).
+func TestT1_3_5_SARIFFieldsAndLocations(t *testing.T) {
+	report := testutil.NewDeterministicReport()
+	sarifBytes, err := core.GenerateSARIFReport(report)
+	if err != nil {
+		t.Fatalf("T1.3.5: GenerateSARIFReport failed: %v", err)
+	}
+
+	var logDoc core.SARIFLog
+	if err := json.Unmarshal(sarifBytes, &logDoc); err != nil {
+		t.Fatalf("T1.3.5: failed to unmarshal SARIF: %v", err)
+	}
+
+	run := logDoc.Runs[0]
+	for i, res := range run.Results {
+		if res.RuleIndex < 0 || res.RuleIndex >= len(run.Tool.Driver.Rules) {
+			t.Fatalf("T1.3.5: result[%d] has out-of-bounds RuleIndex %d", i, res.RuleIndex)
+		}
+		rule := run.Tool.Driver.Rules[res.RuleIndex]
+		if res.RuleID != rule.ID {
+			t.Errorf("T1.3.5: result[%d] RuleID %q does not match rule.ID %q", i, res.RuleID, rule.ID)
+		}
+		if res.Level != "error" && res.Level != "warning" && res.Level != "note" {
+			t.Errorf("T1.3.5: result[%d] has unexpected SARIF level %q", i, res.Level)
+		}
+		for _, loc := range res.Locations {
+			if loc.PhysicalLocation.ArtifactLocation.URI == "" {
+				t.Errorf("T1.3.5: result[%d] has empty artifact URI", i)
+			}
+		}
+	}
+}
+
+// TestT1_3_7_SARIFBoundaryConditions verifies SARIF generation with 0 findings, 1 finding,
+// and 50k synthetic findings without panics, producing valid schema-compliant SARIF JSON (T1.3.7).
+func TestT1_3_7_SARIFBoundaryConditions(t *testing.T) {
+	emptyReport := &models.ScanReport{
+		ScanTime:       "2026-10-28T00:00:00Z",
+		TargetUser:     "nobody",
+		TargetScanPath: "/",
+	}
+	emptySARIF, err := core.GenerateSARIFReport(emptyReport)
+	if err != nil {
+		t.Fatalf("T1.3.7: empty report failed: %v", err)
+	}
+	var emptyLog core.SARIFLog
+	if err := json.Unmarshal(emptySARIF, &emptyLog); err != nil {
+		t.Fatalf("T1.3.7: empty SARIF invalid JSON: %v", err)
+	}
+	if len(emptyLog.Runs[0].Results) != 0 {
+		t.Errorf("T1.3.7: empty report produced %d results, want 0", len(emptyLog.Runs[0].Results))
+	}
+
+	singleReport := &models.ScanReport{
+		ScanTime:       "2026-10-28T00:00:00Z",
+		TargetUser:     "nobody",
+		TargetScanPath: "/",
+		SUID: []models.SUIDResult{
+			{Path: "/usr/bin/python3", Reason: "GTFOBins escape", IsDangerous: true},
+		},
+	}
+	singleSARIF, err := core.GenerateSARIFReport(singleReport)
+	if err != nil {
+		t.Fatalf("T1.3.7: 1 finding report failed: %v", err)
+	}
+	var singleLog core.SARIFLog
+	if err := json.Unmarshal(singleSARIF, &singleLog); err != nil {
+		t.Fatalf("T1.3.7: 1 finding SARIF invalid JSON: %v", err)
+	}
+	if len(singleLog.Runs[0].Results) != 1 {
+		t.Errorf("T1.3.7: 1 finding report produced %d results, want 1", len(singleLog.Runs[0].Results))
+	}
+	if len(singleLog.Runs[0].Tool.Driver.Rules) != 1 {
+		t.Errorf("T1.3.7: 1 finding report produced %d rules, want 1", len(singleLog.Runs[0].Tool.Driver.Rules))
+	}
+
+	largeReport := testutil.NewLargeSyntheticReport(50000)
+	largeSARIF, err := core.GenerateSARIFReport(largeReport)
+	if err != nil {
+		t.Fatalf("T1.3.7: 50k finding report failed: %v", err)
+	}
+	var largeLog core.SARIFLog
+	if err := json.Unmarshal(largeSARIF, &largeLog); err != nil {
+		t.Fatalf("T1.3.7: 50k SARIF invalid JSON: %v", err)
+	}
+	if len(largeLog.Runs[0].Results) < 1000 {
+		t.Errorf("T1.3.7: 50k finding report produced only %d results", len(largeLog.Runs[0].Results))
+	}
+}
+

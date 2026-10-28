@@ -228,6 +228,37 @@ func (b *sarifBuilder) addResult(ruleID, ruleName, shortDesc, fullDesc, riskLeve
 	b.results = append(b.results, result)
 }
 
+func (b *sarifBuilder) addNormalizedFinding(f models.NormalizedFinding) {
+	if f.SARIFRule == nil {
+		return
+	}
+	b.addResult(
+		f.SARIFRule.ID,
+		f.SARIFRule.Name,
+		f.SARIFRule.ShortDescription,
+		f.SARIFRule.FullDescription,
+		f.RawSeverity,
+		f.Path,
+		f.SARIFMessage,
+		f.Remediation,
+		f.ComplianceTag,
+		f.ExploitHint,
+		f.SARIFRule.Tags,
+	)
+}
+
+func addSectionSARIFFindings(b *sarifBuilder, report *models.ScanReport, sectionKey string) {
+	desc, ok := models.LookupSectionDescriptor(sectionKey)
+	if !ok || desc.SARIFRule == nil || desc.Extract == nil {
+		return
+	}
+	for _, f := range desc.Extract(report) {
+		if f.SARIFRule != nil {
+			b.addNormalizedFinding(f)
+		}
+	}
+}
+
 func mapRiskToSARIFLevel(riskLevel string) string {
 	r := strings.ToUpper(riskLevel)
 	switch {
@@ -268,33 +299,9 @@ func GenerateSARIFReport(report *models.ScanReport) ([]byte, error) {
 		)
 	}
 
-	// 2. SUID / SGID
-	for _, su := range report.SUID {
-		if !su.IsDangerous {
-			continue
-		}
-		msg := fmt.Sprintf("Dangerous SUID binary '%s' allows root escalation: %s", su.Path, su.Reason)
-		builder.addResult(
-			"TAL-SUID-001", "DangerousSUIDBinary",
-			"Dangerous SUID binary with exploit vector discovered",
-			"Binary runs with effective root UID and contains known GTFOBins or shell bypass vectors.",
-			"CRITICAL", su.Path, msg, su.Remediation, su.ComplianceTag, su.ExploitHint,
-			[]string{"security", "privilege-escalation", "suid"},
-		)
-	}
-	for _, sg := range report.SGID {
-		if !sg.IsDangerous {
-			continue
-		}
-		msg := fmt.Sprintf("Dangerous SGID binary '%s' (owner group: %s): %s", sg.Path, sg.OwnerGroup, sg.Reason)
-		builder.addResult(
-			"TAL-SGID-001", "DangerousSGIDBinary",
-			"Dangerous SGID binary discovered",
-			"Binary runs with group privileges and contains exploitable execution vectors.",
-			"CRITICAL", sg.Path, msg, sg.Remediation, sg.ComplianceTag, sg.ExploitHint,
-			[]string{"security", "privilege-escalation", "sgid"},
-		)
-	}
+	// 2. SUID / SGID (fs domain)
+	addSectionSARIFFindings(builder, report, "SUID")
+	addSectionSARIFFindings(builder, report, "SGID")
 
 	// 3. Sudo Privileges & Tokens
 	for _, sp := range report.SudoPrivileges {
@@ -331,35 +338,9 @@ func GenerateSARIFReport(report *models.ScanReport) ([]byte, error) {
 		)
 	}
 
-	// 4. POSIX File Capabilities
-	for _, cap := range report.Capabilities {
-		if !cap.IsDangerous {
-			continue
-		}
-		msg := fmt.Sprintf("Dangerous Linux file capability '%s' on %s", cap.Capabilities, cap.Path)
-		builder.addResult(
-			"TAL-CAP-001", "DangerousFileCapability",
-			"Dangerous Linux capability granted to binary",
-			"Binary possesses elevated POSIX capabilities such as CAP_SETUID, CAP_DAC_OVERRIDE, or CAP_SYS_ADMIN.",
-			"CRITICAL", cap.Path, msg, cap.Remediation, cap.ComplianceTag, cap.ExploitHint,
-			[]string{"security", "privilege-escalation", "capabilities"},
-		)
-	}
-
-	// 5. Writable System Files
-	for _, w := range report.Writeable {
-		if !w.IsDangerous {
-			continue
-		}
-		msg := fmt.Sprintf("Writable system file '%s' (%s): %s", w.Path, w.Type, w.Reason)
-		builder.addResult(
-			"TAL-WRIT-001", "WritableSystemFile",
-			"Critical system file or script is user-writable",
-			"A privileged script, generator, or configuration file can be modified by unprivileged users.",
-			w.RiskLevel, w.Path, msg, w.Remediation, w.ComplianceTag, "",
-			[]string{"security", "privilege-escalation", "writable-file"},
-		)
-	}
+	// 4. POSIX File Capabilities & 5. Writable System Files (fs domain)
+	addSectionSARIFFindings(builder, report, "Capabilities")
+	addSectionSARIFFindings(builder, report, "Writeable")
 
 	// 6. Cron Jobs & Drop-in Directories
 	for _, c := range report.CronJobs {
@@ -389,35 +370,9 @@ func GenerateSARIFReport(report *models.ScanReport) ([]byte, error) {
 		)
 	}
 
-	// 7. Wildcards in Shell Scripts
-	for _, w := range report.Wildcards {
-		if !w.IsDangerous {
-			continue
-		}
-		msg := fmt.Sprintf("Wildcard injection vulnerability in '%s' via '%s' in directory '%s': %s", w.Command, w.VulnerableCmd, w.WorkingDir, w.Reason)
-		builder.addResult(
-			"TAL-WILD-001", "WildcardInjection",
-			"Shell script wildcard expansion parameter injection",
-			"Root script or cron job executes vulnerable command with wildcard * inside user-writable working directory.",
-			w.RiskLevel, w.SourceFile, msg, w.Remediation, w.ComplianceTag, w.ExploitHint,
-			[]string{"security", "privilege-escalation", "wildcard"},
-		)
-	}
-
-	// 8. Python Library & Search Path Hijacking
-	for _, p := range report.PythonHijack {
-		if !p.IsDangerous {
-			continue
-		}
-		msg := fmt.Sprintf("Python search path hijacking on '%s' (type: %s): %s", p.Path, p.Type, p.Reason)
-		builder.addResult(
-			"TAL-PYTH-001", "PythonLibraryHijack",
-			"Python sys.path or standard library directory writable",
-			"Root-owned Python script or global site-packages directory allows library injection.",
-			p.RiskLevel, p.Path, msg, p.Remediation, p.ComplianceTag, p.ExploitHint,
-			[]string{"security", "privilege-escalation", "python"},
-		)
-	}
+	// 7. Wildcards in Shell Scripts & 8. Python Hijacking (fs domain)
+	addSectionSARIFFindings(builder, report, "Wildcards")
+	addSectionSARIFFindings(builder, report, "PythonHijack")
 
 	// 9. NFS Exports (no_root_squash)
 	for _, n := range report.NFSExports {
@@ -508,19 +463,8 @@ func GenerateSARIFReport(report *models.ScanReport) ([]byte, error) {
 		)
 	}
 
-	for _, tf := range report.TmpfilesD {
-		if !tf.IsDangerous {
-			continue
-		}
-		msg := fmt.Sprintf("systemd-tmpfiles misconfiguration '%s' (%s): %s", tf.Path, tf.Type, tf.Reason)
-		builder.addResult(
-			"TAL-TMPF-001", "InsecureTmpfilesDropin",
-			"systemd-tmpfiles configuration allows root privilege escalation",
-			"A writable systemd-tmpfiles configuration or insecure directive allows an unprivileged user to modify root-owned system files.",
-			tf.RiskLevel, tf.Path, msg, tf.Remediation, tf.ComplianceTag, tf.ExploitHint,
-			[]string{"security", "privilege-escalation", "systemd", "tmpfiles"},
-		)
-	}
+	// 14. systemd-tmpfiles (fs domain)
+	addSectionSARIFFindings(builder, report, "TmpfilesD")
 
 	// Build Invocations with Enterprise Summary Metrics
 	invocations := []SARIFInvocation{

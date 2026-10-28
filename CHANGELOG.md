@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #146 — M06.2a Filesystem Domain SARIF Migration & D3 Rule Snapshot (`core/sarif.go`, `cmd/completeness_meta_test.go`, `cmd/differential_test.go`)
+**Impact:** 🔧 Second sub-part of **Milestone M06** (`T1.3.5`, `T1.3.6`, `T1.3.7`, **Decision D3**) — delegates the 7 filesystem domain sections (`SUID`, `SGID`, `Capabilities`, `Writeable`, `Wildcards`, `PythonHijack`, `TmpfilesD`) in `core/sarif.go` to section registry extractors, asserts 19/19 frozen D3 rule IDs/names, and adds SARIF field and boundary condition test suites
+
+- **M06.2a — Filesystem Domain Registry-Driven SARIF (`core/sarif.go`, `cmd/completeness_meta_test.go`):** Replaced manual finding extraction loops in `core/sarif.go:GenerateSARIFReport` for the 7 filesystem domain sections (`SUID`, `SGID`, `Capabilities`, `Writeable`, `Wildcards`, `PythonHijack`, `TmpfilesD`) with `addSectionSARIFFindings(builder, report, <key>)`. Added `addNormalizedFinding` helper mapping `models.NormalizedFinding` into SARIF results. Updated `cmd/completeness_meta_test.go` (`TestT0_4_1_ScanReportSectionCompleteness`) to recognize `desc.SARIFRule != nil` alongside AST selectors, keeping `section_wiring_completeness.golden.json` and `report.golden.sarif` byte-identical.
+- **M06.2a — Rule-ID Snapshot & Boundary Test Suites (`cmd/differential_test.go`):** Added `TestT1_3_6_RuleIDSnapshot` asserting that SARIF generation produces the exact 19 frozen rule IDs and names in the exact order specified under **Decision D3**. Added `TestT1_3_5_SARIFFieldsAndLocations` verifying rule and level mapping as well as physical artifact location URIs. Added `TestT1_3_7_SARIFBoundaryConditions` asserting panic-free, schema-valid SARIF output on empty (0 findings), single (1 finding), and 50k-finding synthetic reports.
+
+**Files changed:** `core/sarif.go`, `cmd/completeness_meta_test.go`, `cmd/differential_test.go`, `CHANGELOG.md`
+
+---
+
 ### #145 — M06.1 Canonical `CountBySeverity` & Call-Site Switch (`models/section_registry.go`, `cmd/report.go`, `core/reporting.go`, `cmd/differential_test.go`, `cmd/completeness_meta_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 First sub-part of **Milestone M06** (`T1.3.4a`, `T1.3.11a`, `T1.3.13a`, **Decision D1**, **Decision D5**) — establishes canonical `models.ScanReport.CountBySeverity()`, switches `cmd/report.go:EvaluatePolicy` and `core/reporting.go:PrintSummary` to registry counting, shrinks `PrintSummary` from 316 to 43 lines (deleting it from `scripts/length_baseline.txt`), and adds 1,000-seed differential verification
 

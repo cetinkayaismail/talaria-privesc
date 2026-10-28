@@ -187,8 +187,10 @@ func TestT0_4_1_ScanReportSectionCompleteness(t *testing.T) {
 			t.Errorf("T0.4.1: ScanReport.%s is not wired into core.BuildIntelligenceGraph", ft.Name)
 		}
 
+		desc, hasDesc := models.LookupSectionDescriptor(ft.Name)
+		hasSARIFRule := hasDesc && desc.SARIFRule != nil
 		ruleIDs := probeSectionSARIFRules(t, fullFixture, i)
-		inSARIF := sarifSel[ft.Name] && len(ruleIDs) > 0
+		inSARIF := (sarifSel[ft.Name] || hasSARIFRule) && len(ruleIDs) > 0
 		if inSARIF {
 			emittedCount++
 			if sarifExplicitNilRuleSections[ft.Name] {
