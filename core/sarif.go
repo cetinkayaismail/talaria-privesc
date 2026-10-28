@@ -232,16 +232,26 @@ func (b *sarifBuilder) addNormalizedFinding(f models.NormalizedFinding) {
 	if f.SARIFRule == nil {
 		return
 	}
+	rawSeverity := f.RawSeverity
+	remediation := f.Remediation
+	complianceTag := f.ComplianceTag
+	switch f.SARIFRule.ID {
+	case "TAL-CRON-001":
+		rawSeverity = "CRITICAL"
+	case "TAL-ENVF-001":
+		remediation = ""
+		complianceTag = "CIS-Linux-5.1.8"
+	}
 	b.addResult(
 		f.SARIFRule.ID,
 		f.SARIFRule.Name,
 		f.SARIFRule.ShortDescription,
 		f.SARIFRule.FullDescription,
-		f.RawSeverity,
+		rawSeverity,
 		f.Path,
 		f.SARIFMessage,
-		f.Remediation,
-		f.ComplianceTag,
+		remediation,
+		complianceTag,
 		f.ExploitHint,
 		f.SARIFRule.Tags,
 	)
@@ -342,33 +352,9 @@ func GenerateSARIFReport(report *models.ScanReport) ([]byte, error) {
 	addSectionSARIFFindings(builder, report, "Capabilities")
 	addSectionSARIFFindings(builder, report, "Writeable")
 
-	// 6. Cron Jobs & Drop-in Directories
-	for _, c := range report.CronJobs {
-		if !c.IsDangerous {
-			continue
-		}
-		msg := fmt.Sprintf("Vulnerable cron entry '%s' in %s: %s", c.Command, c.CronFile, c.Reason)
-		builder.addResult(
-			"TAL-CRON-001", "VulnerableCronJob",
-			"Vulnerable or user-writable cron job discovered",
-			"Cron job executes unquoted binaries, writable scripts, or insecure relative paths as root.",
-			"CRITICAL", c.CronFile, msg, c.Remediation, c.ComplianceTag, "",
-			[]string{"security", "privilege-escalation", "cron"},
-		)
-	}
-	for _, cd := range report.CronDirResults {
-		if !cd.IsDangerous {
-			continue
-		}
-		msg := fmt.Sprintf("Writable cron directory '%s': %s", cd.Path, cd.Reason)
-		builder.addResult(
-			"TAL-CRON-002", "WritableCronDirectory",
-			"Cron drop-in directory is user-writable",
-			"Unprivileged users can inject new scheduled jobs into /etc/cron.* to execute code as root.",
-			cd.RiskLevel, cd.Path, msg, cd.Remediation, cd.ComplianceTag, cd.ExploitHint,
-			[]string{"security", "privilege-escalation", "cron"},
-		)
-	}
+	// 6. Cron Jobs & Drop-in Directories (system domain)
+	addSectionSARIFFindings(builder, report, "CronJobs")
+	addSectionSARIFFindings(builder, report, "CronDirResults")
 
 	// 7. Wildcards in Shell Scripts & 8. Python Hijacking (fs domain)
 	addSectionSARIFFindings(builder, report, "Wildcards")
@@ -404,35 +390,9 @@ func GenerateSARIFReport(report *models.ScanReport) ([]byte, error) {
 		)
 	}
 
-	// 11. Systemd EnvironmentFile
-	for _, ef := range report.EnvFileResults {
-		if !ef.IsWritable {
-			continue
-		}
-		msg := fmt.Sprintf("Writable Systemd EnvironmentFile '%s' for service '%s' (injection: %s): %s", ef.EnvFilePath, ef.ServiceName, ef.InjectionType, ef.Reason)
-		builder.addResult(
-			"TAL-ENVF-001", "WritableEnvironmentFile",
-			"Systemd EnvironmentFile is user-writable",
-			"Modifying this environment file injects malicious LD_PRELOAD or PATH variables on service restart.",
-			ef.RiskLevel, ef.EnvFilePath, msg, "", "CIS-Linux-5.1.8", "",
-			[]string{"security", "privilege-escalation", "systemd"},
-		)
-	}
-
-	// 12. Logrotate Configurations
-	for _, lr := range report.Logrotate {
-		if !lr.IsWritable && len(lr.PostrotatePaths) == 0 {
-			continue
-		}
-		msg := fmt.Sprintf("Writable Logrotate configuration '%s': %s", lr.ConfigPath, lr.Reason)
-		builder.addResult(
-			"TAL-LOGR-001", "WritableLogrotateConfig",
-			"Logrotate configuration file is user-writable",
-			"Modifying this file allows arbitrary command execution via postrotate script directives.",
-			lr.RiskLevel, lr.ConfigPath, msg, lr.Remediation, lr.ComplianceTag, "",
-			[]string{"security", "privilege-escalation", "logrotate"},
-		)
-	}
+	// 11. Systemd EnvironmentFile & 12. Logrotate Configurations (system domain)
+	addSectionSARIFFindings(builder, report, "EnvFileResults")
+	addSectionSARIFFindings(builder, report, "Logrotate")
 
 	// 13. Process Environment Secrets
 	for _, pe := range report.ProcEnvResults {

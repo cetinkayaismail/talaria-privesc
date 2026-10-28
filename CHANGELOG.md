@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #147 — M06.2b System Domain SARIF Migration (`core/sarif.go`)
+**Impact:** 🔧 Third sub-part of **Milestone M06** (`T1.3.5`, `T1.3.6`, **Decision D3**) — delegates the 4 system domain sections (`CronJobs`, `CronDirResults`, `EnvFileResults`, `Logrotate`) in `core/sarif.go` to section registry extractors while preserving byte-identical D3 SARIF output
+
+- **M06.2b — System Domain Registry-Driven SARIF (`core/sarif.go`):** Replaced manual extraction loops in `core/sarif.go:GenerateSARIFReport` for the 4 system domain sections (`CronJobs`, `CronDirResults`, `EnvFileResults`, `Logrotate`) with calls to `addSectionSARIFFindings(builder, report, <key>)`. Updated `addNormalizedFinding` to preserve the exact legacy D3 SARIF rule attributes for `TAL-CRON-001` (`CRITICAL` severity) and `TAL-ENVF-001` (`CIS-Linux-5.1.8` compliance tag with empty remediation), keeping `report.golden.sarif` 100% byte-identical.
+
+**Files changed:** `core/sarif.go`, `CHANGELOG.md`
+
+---
+
 ### #146 — M06.2a Filesystem Domain SARIF Migration & D3 Rule Snapshot (`core/sarif.go`, `cmd/completeness_meta_test.go`, `cmd/differential_test.go`)
 **Impact:** 🔧 Second sub-part of **Milestone M06** (`T1.3.5`, `T1.3.6`, `T1.3.7`, **Decision D3**) — delegates the 7 filesystem domain sections (`SUID`, `SGID`, `Capabilities`, `Writeable`, `Wildcards`, `PythonHijack`, `TmpfilesD`) in `core/sarif.go` to section registry extractors, asserts 19/19 frozen D3 rule IDs/names, and adds SARIF field and boundary condition test suites
 
