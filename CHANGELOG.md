@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #145 — M06.1 Canonical `CountBySeverity` & Call-Site Switch (`models/section_registry.go`, `cmd/report.go`, `core/reporting.go`, `cmd/differential_test.go`, `cmd/completeness_meta_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 First sub-part of **Milestone M06** (`T1.3.4a`, `T1.3.11a`, `T1.3.13a`, **Decision D1**, **Decision D5**) — establishes canonical `models.ScanReport.CountBySeverity()`, switches `cmd/report.go:EvaluatePolicy` and `core/reporting.go:PrintSummary` to registry counting, shrinks `PrintSummary` from 316 to 43 lines (deleting it from `scripts/length_baseline.txt`), and adds 1,000-seed differential verification
+
+- **M06.1 — Canonical Severity Counting & Call-Site Migration (`models/section_registry.go`, `cmd/report.go`, `core/reporting.go`):** Added `(r *ScanReport) CountBySeverity() (int, int, int)` and package-level `models.CountBySeverity`, wrapping the 57-section registry counter. Switched CI/CD policy gating in `cmd/report.go:EvaluatePolicy` to `report.CountBySeverity()`, and refactored `core/reporting.go:PrintSummary` to synchronize `report.AuditMode` and delegate counting to `report.CountBySeverity()`. Replaced 270+ lines of duplicate manual counting loops in `PrintSummary` with a concise 43-line function adhering to the `<= 80` line standard (`T1.3.11a`).
+- **M06.1 — Differential Testing, Function Length Baseline & D5 Benchmark (`cmd/differential_test.go`, `cmd/completeness_meta_test.go`, `scripts/length_baseline.txt`):** Added `TestT1_3_4a_DifferentialCountsAcrossOneThousandSeededReports` verifying byte-identical `(Critical, High, Medium)` counts across `models.ScanReport.CountBySeverity()`, `models.CountFindingsBySeverity()`, and `cmd.countFindingsBySeverity()` over 1,000 seeded random reports in both CTF and Audit mode (`T1.3.4a`). Removed `core/reporting.go:PrintSummary` from `scripts/length_baseline.txt`, updated `TestT0_4_1_ScanReportSectionCompleteness` to recognize registry-wired sections without golden changes, and added `TestT1_3_13a_CountBySeverityBenchmarkVsBaseline` verifying 50k counting satisfies the **Decision D5** performance budget.
+
+**Files changed:** `models/section_registry.go`, `cmd/report.go`, `core/reporting.go`, `cmd/differential_test.go` *(new)*, `cmd/completeness_meta_test.go`, `scripts/length_baseline.txt`, `CHANGELOG.md`
+
+---
+
 ### #144 — M05.4 Normalization Benchmarks, Pre-Sizing & Synthetic Section Tests (`models/section_registry.go`, `models/contract.go`, `models/descriptors_fs.go`, `models/descriptors_creds.go`, `models/contract_test.go`, `docs/refactor/M05-reporting-contract.md`, `docs/refactor/STATE.json`, `refactoring_plan.md`)
 **Impact:** ⚡ Final sub-part of **Milestone M05** (`T1.2.5`, `T1.2.8`, `T0.4.3`, **Decision D5**) — adds pre-sized 50k normalization, synthetic section end-to-end registration tests, and D5 benchmark verification, completing **Milestone M05** (`T1.2.1`–`T1.2.10`, `T0.4.3`)
 

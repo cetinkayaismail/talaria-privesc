@@ -765,7 +765,7 @@ func EvaluatePolicy(report *models.ScanReport, failOn string) (bool, string) {
 
 	threshold := strings.ToUpper(failOn)
 
-	criticalCount, highCount, mediumCount := countFindingsBySeverity(report)
+	criticalCount, highCount, mediumCount := report.CountBySeverity()
 
 	switch threshold {
 	case "CRITICAL":

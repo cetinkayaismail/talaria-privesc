@@ -201,6 +201,20 @@ func (r *ScanReport) CountBySeverityFromRegistry() (int, int, int) {
 	return critical, high, medium
 }
 
+// CountBySeverity computes (Critical, High, Medium) across all registered section descriptors.
+// It is the canonical severity counter for ScanReport (Decision D1, M06).
+func (r *ScanReport) CountBySeverity() (int, int, int) {
+	return r.CountBySeverityFromRegistry()
+}
+
+// CountBySeverity computes (Critical, High, Medium) for report across all registered section descriptors.
+func CountBySeverity(report *ScanReport) (int, int, int) {
+	if report == nil {
+		return 0, 0, 0
+	}
+	return report.CountBySeverity()
+}
+
 // RenderSectionText renders the text report block for a single SectionDescriptor.
 // Sections with zero findings return "" and emit no header (T1.2.2).
 func RenderSectionText(r *ScanReport, desc SectionDescriptor) string {

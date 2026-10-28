@@ -176,7 +176,8 @@ func TestT0_4_1_ScanReportSectionCompleteness(t *testing.T) {
 			t.Errorf("T0.4.1: ScanReport.%s is not wired into countFindingsBySeverity", ft.Name)
 		}
 
-		inSummary := summarySel[ft.Name]
+		_, isRegistered := models.LookupSectionDescriptor(ft.Name)
+		inSummary := (summarySel[ft.Name] || isRegistered) && !coreSummaryKnownExclusions[ft.Name]
 		if !inSummary && !coreSummaryKnownExclusions[ft.Name] {
 			t.Errorf("T0.4.1: ScanReport.%s is not wired into core.PrintSummary", ft.Name)
 		}

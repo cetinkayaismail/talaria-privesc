@@ -163,7 +163,7 @@ Recommendation: proceed ONLY after M00–M02 exit criteria are green
 | M03 | Severity counter reconciliation (**D1**) | Phase 1 §1.0 | M01 | S | **YES (only one)** | ☑ | [M03](docs/refactor/M03-severity-reconciliation.md) |
 | M04 | Move result types to `models/` + permanent aliases (**D2**) | Phase 1 §1.1 | M01, M03 | M | none | ☑ | [M04](docs/refactor/M04-models-move.md) |
 | M05 | Reporting contract + self-registering section registry | Phase 1 §1.2 | M04 | M | none | ☑ | [M05](docs/refactor/M05-reporting-contract.md) |
-| M06 | Strangler I: severity counts + SARIF (**D3**) | Phase 1 §1.3 (1–2) | M05, M02 | M | none | ☐ | [M06](docs/refactor/M06-counts-and-sarif-migration.md) |
+| M06 | Strangler I: severity counts + SARIF (**D3**) | Phase 1 §1.3 (1–2) | M05, M02 | M | none | ◐ | [M06](docs/refactor/M06-counts-and-sarif-migration.md) |
 | M07 | Strangler II: text report + legacy deletion | Phase 1 §1.3 (3–4) | M06 | L | none | ☐ | [M07](docs/refactor/M07-text-report-migration.md) |
 | M08 | `cmd/` registry split + `Execute` | Phase 2 §2.1 | M01, M02 | M | none | ☐ | [M08](docs/refactor/M08-cmd-registry-split.md) |
 | M09 | Engine, chains, graph decomposition | Phase 2 §2.2 | M01, M02 | L | none | ☐ | [M09](docs/refactor/M09-engine-chains-graph.md) |
