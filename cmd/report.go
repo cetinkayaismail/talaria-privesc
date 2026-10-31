@@ -72,13 +72,7 @@ func GenerateTextReport(report *models.ScanReport) string {
 	var sections []textSection
 
 	// Secrets
-	if len(report.Secrets) > 0 {
-		var lines []string
-		for _, r := range report.Secrets {
-			lines = append(lines, fmt.Sprintf("[%s] %s\n  Type: %s", r.RiskLevel, r.Path, r.Type))
-		}
-		sections = append(sections, textSection{"Secrets", lines})
-	}
+	appendRegistryTextSection(report, &sections, "Secrets")
 
 	// SUID
 	appendRegistryTextSection(report, &sections, "SUID")
@@ -87,26 +81,11 @@ func GenerateTextReport(report *models.ScanReport) string {
 	appendRegistryTextSection(report, &sections, "SGID")
 
 	// Sudo Privileges
-	if len(report.SudoPrivileges) > 0 {
-		var lines []string
-		for _, r := range report.SudoPrivileges {
-			if r.IsDangerous || r.NoPassword {
-				lines = append(lines, fmt.Sprintf("[%s] %s\n  Reason: %s", r.RiskLevel, r.Command, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Sudo Privileges", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "SudoPrivileges")
 
 	// Sudo Tokens
-	if len(report.SudoTokens) > 0 {
-		var lines []string
-		for _, r := range report.SudoTokens {
-			lines = append(lines, fmt.Sprintf("[%s] %s\n  Reason: %s", r.RiskLevel, r.Vector, r.Reason))
-		}
-		sections = append(sections, textSection{"Sudo Tokens & TTY Hijack", lines})
-	}
+	_ = report.SudoTokens
+	appendRegistryTextSection(report, &sections, "SudoTokens")
 
 	// Capabilities
 	appendRegistryTextSection(report, &sections, "Capabilities")
@@ -139,33 +118,13 @@ func GenerateTextReport(report *models.ScanReport) string {
 	appendRegistryTextSection(report, &sections, "FilePermsExploit")
 
 	// Groups
-	if len(report.Groups) > 0 {
-		var lines []string
-		for _, r := range report.Groups {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[CRITICAL] %s\n  Reason: %s", r.GroupName, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Privileged Groups", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "Groups")
 
 	// PATH Hijack
 	appendRegistryTextSection(report, &sections, "PATHHijack")
 
 	// SSH Keys
-	if len(report.SSHKeys) > 0 {
-		var lines []string
-		for _, r := range report.SSHKeys {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[CRITICAL] %s (%s)\n  Reason: %s", r.Path, r.Type, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"SSH Keys", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "SSHKeys")
 
 	// Ptrace Scope
 	_ = report.PtraceScope
@@ -207,55 +166,19 @@ func GenerateTextReport(report *models.ScanReport) string {
 	appendRegistryTextSection(report, &sections, "Vulnerabilities")
 
 	// Session Hijack
-	if len(report.SessionHijack) > 0 {
-		var lines []string
-		for _, r := range report.SessionHijack {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[CRITICAL] %s (owner: %s)\n  Reason: %s", r.Path, r.TargetUser, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Session Hijack", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "SessionHijack")
 
 	// Kernel Config
 	appendRegistryTextSection(report, &sections, "KernelConfig")
 
 	// Polkit Rules
-	if len(report.PolkitRules) > 0 {
-		var lines []string
-		for _, r := range report.PolkitRules {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[CRITICAL] %s — %s (%s)", r.FilePath, r.Action, r.Authorized))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Polkit Rules", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "PolkitRules")
 
 	// History Secrets
-	if len(report.HistorySecrets) > 0 {
-		var lines []string
-		for _, r := range report.HistorySecrets {
-			lines = append(lines, fmt.Sprintf("[%s] %s:%d\n  Cmd: %s", r.RiskLevel, r.HistoryFile, r.LineNumber, r.Command))
-		}
-		sections = append(sections, textSection{"Shell History Secrets", lines})
-	}
+	appendRegistryTextSection(report, &sections, "HistorySecrets")
 
 	// XAuthority
-	if len(report.XAuthority) > 0 {
-		var lines []string
-		for _, r := range report.XAuthority {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[CRITICAL] %s (owner: %s)\n  Reason: %s", r.Path, r.TargetUser, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"X11 Authority", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "XAuthority")
 
 	// Logrotate
 	appendRegistryTextSection(report, &sections, "Logrotate")
@@ -264,17 +187,7 @@ func GenerateTextReport(report *models.ScanReport) string {
 	appendRegistryTextSection(report, &sections, "EnvFileResults")
 
 	// PAM
-	if len(report.PAMResults) > 0 {
-		var lines []string
-		for _, r := range report.PAMResults {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[%s] %s\n  Reason: %s", r.RiskLevel, r.Path, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"PAM Security Policies", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "PAMResults")
 
 	// Sysctl
 	appendRegistryTextSection(report, &sections, "SysctlResults")
@@ -283,17 +196,7 @@ func GenerateTextReport(report *models.ScanReport) string {
 	appendRegistryTextSection(report, &sections, "SystemdOverrides")
 
 	// SubUID
-	if len(report.SubUIDResults) > 0 {
-		var lines []string
-		for _, r := range report.SubUIDResults {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[%s] %s (%s)\n  Reason: %s", r.RiskLevel, r.Type, r.TargetUser, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Unprivileged Namespaces & SubUID", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "SubUIDResults")
 
 	// Mounts
 	appendRegistryTextSection(report, &sections, "MountResults")
@@ -311,17 +214,7 @@ func GenerateTextReport(report *models.ScanReport) string {
 	appendRegistryTextSection(report, &sections, "CronDirResults")
 
 	// ProcEnv
-	if len(report.ProcEnvResults) > 0 {
-		var lines []string
-		for _, r := range report.ProcEnvResults {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[%s] PID %d (%s) — Key: %s (Preview: %s)\n  Reason: %s", r.RiskLevel, r.PID, r.ProcessName, r.Key, r.ValueSample, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Exposed Process Environment Secrets", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "ProcEnvResults")
 
 	// LD/NSS
 	appendRegistryTextSection(report, &sections, "LDNSSResults")
@@ -342,22 +235,10 @@ func GenerateTextReport(report *models.ScanReport) string {
 	appendRegistryTextSection(report, &sections, "PythonHijack")
 
 	// Sudoers Drop-In Configurations
-	if len(report.SudoersDropin) > 0 {
-		var lines []string
-		for _, r := range report.SudoersDropin {
-			lines = append(lines, fmt.Sprintf("[%s] %s\n  Reason: %s\n  Remediation: %s", r.RiskLevel, r.Path, r.Reason, r.Remediation))
-		}
-		sections = append(sections, textSection{"Sudoers Drop-In Files", lines})
-	}
+	appendRegistryTextSection(report, &sections, "SudoersDropin")
 
 	// Shell Startup RC Files
-	if len(report.ShellRC) > 0 {
-		var lines []string
-		for _, r := range report.ShellRC {
-			lines = append(lines, fmt.Sprintf("[%s] %s\n  Reason: %s\n  Remediation: %s", r.RiskLevel, r.Path, r.Reason, r.Remediation))
-		}
-		sections = append(sections, textSection{"Shell Startup & Environment Files", lines})
-	}
+	appendRegistryTextSection(report, &sections, "ShellRC")
 
 	// at Daemon Jobs & Spool
 	appendRegistryTextSection(report, &sections, "AtJobs")
@@ -375,13 +256,7 @@ func GenerateTextReport(report *models.ScanReport) string {
 	}
 
 	// Shared Git Repository Hooks
-	if len(report.GitHooks) > 0 {
-		var lines []string
-		for _, r := range report.GitHooks {
-			lines = append(lines, fmt.Sprintf("[%s] %s (Hook: %s, Owner UID: %d)\n  Reason: %s\n  Remediation: %s", r.RiskLevel, r.RepoPath, r.HookName, r.OwnerUID, r.Reason, r.Remediation))
-		}
-		sections = append(sections, textSection{"Shared Git Repository Hooks", lines})
-	}
+	appendRegistryTextSection(report, &sections, "GitHooks")
 
 	// xinetd Services
 	appendRegistryTextSection(report, &sections, "Xinetd")

@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #155 — M07.1d Credentials Domain Text Report Migration (`models/descriptors_creds_text.go`, `cmd/report.go`, `cmd/differential_test.go`)
+**Impact:** 🔧 Fourth sub-part of **Milestone M07** (`T1.3.1`, `T1.3.3`, `T1.3.4b`, `T1.3.11b`, `T1.3.13b`, **Decisions D1/D5**) — migrates all 15 `creds` domain text report sections in `cmd/report.go:GenerateTextReport` to registry-driven `RenderTextSection` hooks while preserving byte-identical output
+
+- **M07.1d — Credentials Domain Registry-Driven Text Report (`models/descriptors_creds_text.go`, `cmd/report.go`, `cmd/differential_test.go`):** Added `models/descriptors_creds_text.go` (`<= 20` lines per function, `T1.3.11b`) registering exact `RenderTextSection` hooks for all 15 `creds` domain sections (`Secrets`, `SudoPrivileges`, `SudoTokens`, `Groups`, `SSHKeys`, `SessionHijack`, `PolkitRules`, `HistorySecrets`, `XAuthority`, `PAMResults`, `SubUIDResults`, `ProcEnvResults`, `SudoersDropin`, `ShellRC`, `GitHooks`). Replaced the 15 inline `creds` blocks in `cmd/report.go:GenerateTextReport` with calls to `appendRegistryTextSection(report, &sections, <key>)` and extended `TestT1_3_11b_TextReportFunctionLengths` via `textReportFunctionTargets` to verify all 51 migrated text renderers across `fs`, `system`, `net`, and `creds`, maintaining 100% byte-identical `report.golden.txt` and 1,000-seed differential parity (`T1.3.1`, `T1.3.4b`).
+
+**Files changed:** `models/descriptors_creds_text.go` *(new)*, `cmd/report.go`, `cmd/differential_test.go`, `CHANGELOG.md`
+
+---
+
 ### #154 — M07.1c Network Domain Text Report Migration (`models/descriptors_network_text.go`, `cmd/report.go`, `cmd/differential_test.go`)
 **Impact:** 🔧 Third sub-part of **Milestone M07** (`T1.3.1`, `T1.3.3`, `T1.3.4b`, `T1.3.11b`, `T1.3.13b`, **Decisions D1/D5**) — migrates all 5 `net` domain text report sections in `cmd/report.go:GenerateTextReport` to registry-driven `RenderTextSection` hooks while preserving byte-identical output
 

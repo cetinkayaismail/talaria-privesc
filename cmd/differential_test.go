@@ -597,6 +597,68 @@ func TestT1_3_4b_DifferentialTextReportAcrossOneThousandSeededReports(t *testing
 	}
 }
 
+var textReportFunctionTargets = []struct {
+	relPath string
+	fnName  string
+}{
+	{"cmd/report.go", "appendRegistryTextSection"},
+	// fs
+	{"models/descriptors_fs_text.go", "renderSUIDTextSection"},
+	{"models/descriptors_fs_text.go", "renderSGIDTextSection"},
+	{"models/descriptors_fs_text.go", "renderCapabilitiesTextSection"},
+	{"models/descriptors_fs_text.go", "renderWriteableTextSection"},
+	{"models/descriptors_fs_text.go", "renderFilePermissionsTextSection"},
+	{"models/descriptors_fs_text.go", "renderFilePermsExploitTextSection"},
+	{"models/descriptors_fs_text.go", "renderPATHHijackTextSection"},
+	{"models/descriptors_fs_text.go", "renderMountResultsTextSection"},
+	{"models/descriptors_fs_text.go", "renderELFRPathResultsTextSection"},
+	{"models/descriptors_fs_text.go", "renderLDNSSResultsTextSection"},
+	{"models/descriptors_fs_text.go", "renderVenvWrapResultsTextSection"},
+	{"models/descriptors_fs_text.go", "renderWildcardsTextSection"},
+	{"models/descriptors_fs_text.go", "renderPythonHijackTextSection"},
+	{"models/descriptors_fs_text.go", "renderFstabTextSection"},
+	// system
+	{"models/descriptors_system_text.go", "renderCronJobsTextSection"},
+	{"models/descriptors_system_text.go", "renderSystemdTimersTextSection"},
+	{"models/descriptors_system_text.go", "renderProcessesTextSection"},
+	{"models/descriptors_system_text.go", "renderPtraceScopeTextSection"},
+	{"models/descriptors_system_text.go", "renderServicesTextSection"},
+	{"models/descriptors_system_text.go", "renderPackagesTextSection"},
+	{"models/descriptors_system_text.go", "renderVulnerabilitiesTextSection"},
+	{"models/descriptors_system_text.go", "renderKernelConfigTextSection"},
+	{"models/descriptors_system_text.go", "renderLogrotateTextSection"},
+	{"models/descriptors_system_text.go", "renderEnvFileResultsTextSection"},
+	{"models/descriptors_system_text.go", "renderSysctlResultsTextSection"},
+	{"models/descriptors_system_text.go", "renderSystemdOverridesTextSection"},
+	{"models/descriptors_system_text.go", "renderAuditdResultsTextSection"},
+	{"models/descriptors_system_text.go", "renderUdevResultsTextSection"},
+	{"models/descriptors_system_text.go", "renderCronDirResultsTextSection"},
+	{"models/descriptors_system_text.go", "renderModprobeResultsTextSection"},
+	{"models/descriptors_system_text.go", "renderAtJobsTextSection"},
+	// net
+	{"models/descriptors_network_text.go", "renderNetworkConnectionsTextSection"},
+	{"models/descriptors_network_text.go", "renderNFSExportsTextSection"},
+	{"models/descriptors_network_text.go", "renderSocketsTextSection"},
+	{"models/descriptors_network_text.go", "renderCloudMetaResultsTextSection"},
+	{"models/descriptors_network_text.go", "renderXinetdTextSection"},
+	// creds
+	{"models/descriptors_creds_text.go", "renderSecretsTextSection"},
+	{"models/descriptors_creds_text.go", "renderSudoPrivilegesTextSection"},
+	{"models/descriptors_creds_text.go", "renderSudoTokensTextSection"},
+	{"models/descriptors_creds_text.go", "renderGroupsTextSection"},
+	{"models/descriptors_creds_text.go", "renderSSHKeysTextSection"},
+	{"models/descriptors_creds_text.go", "renderSessionHijackTextSection"},
+	{"models/descriptors_creds_text.go", "renderPolkitRulesTextSection"},
+	{"models/descriptors_creds_text.go", "renderHistorySecretsTextSection"},
+	{"models/descriptors_creds_text.go", "renderXAuthorityTextSection"},
+	{"models/descriptors_creds_text.go", "renderPAMResultsTextSection"},
+	{"models/descriptors_creds_text.go", "renderSubUIDResultsTextSection"},
+	{"models/descriptors_creds_text.go", "renderProcEnvResultsTextSection"},
+	{"models/descriptors_creds_text.go", "renderSudoersDropinTextSection"},
+	{"models/descriptors_creds_text.go", "renderShellRCTextSection"},
+	{"models/descriptors_creds_text.go", "renderGitHooksTextSection"},
+}
+
 // TestT1_3_11b_TextReportFunctionLengths verifies that text report helper functions satisfy the <= 80 line limit (T1.3.11b).
 func TestT1_3_11b_TextReportFunctionLengths(t *testing.T) {
 	repoRoot := testutil.RepoRoot(t)
@@ -628,45 +690,9 @@ func TestT1_3_11b_TextReportFunctionLengths(t *testing.T) {
 		}
 	}
 
-	checkFn("cmd/report.go", "appendRegistryTextSection")
-	checkFn("models/descriptors_fs_text.go", "renderSUIDTextSection")
-	checkFn("models/descriptors_fs_text.go", "renderSGIDTextSection")
-	checkFn("models/descriptors_fs_text.go", "renderCapabilitiesTextSection")
-	checkFn("models/descriptors_fs_text.go", "renderWriteableTextSection")
-	checkFn("models/descriptors_fs_text.go", "renderFilePermissionsTextSection")
-	checkFn("models/descriptors_fs_text.go", "renderFilePermsExploitTextSection")
-	checkFn("models/descriptors_fs_text.go", "renderPATHHijackTextSection")
-	checkFn("models/descriptors_fs_text.go", "renderMountResultsTextSection")
-	checkFn("models/descriptors_fs_text.go", "renderELFRPathResultsTextSection")
-	checkFn("models/descriptors_fs_text.go", "renderLDNSSResultsTextSection")
-	checkFn("models/descriptors_fs_text.go", "renderVenvWrapResultsTextSection")
-	checkFn("models/descriptors_fs_text.go", "renderWildcardsTextSection")
-	checkFn("models/descriptors_fs_text.go", "renderPythonHijackTextSection")
-	checkFn("models/descriptors_fs_text.go", "renderFstabTextSection")
-
-	checkFn("models/descriptors_system_text.go", "renderCronJobsTextSection")
-	checkFn("models/descriptors_system_text.go", "renderSystemdTimersTextSection")
-	checkFn("models/descriptors_system_text.go", "renderProcessesTextSection")
-	checkFn("models/descriptors_system_text.go", "renderPtraceScopeTextSection")
-	checkFn("models/descriptors_system_text.go", "renderServicesTextSection")
-	checkFn("models/descriptors_system_text.go", "renderPackagesTextSection")
-	checkFn("models/descriptors_system_text.go", "renderVulnerabilitiesTextSection")
-	checkFn("models/descriptors_system_text.go", "renderKernelConfigTextSection")
-	checkFn("models/descriptors_system_text.go", "renderLogrotateTextSection")
-	checkFn("models/descriptors_system_text.go", "renderEnvFileResultsTextSection")
-	checkFn("models/descriptors_system_text.go", "renderSysctlResultsTextSection")
-	checkFn("models/descriptors_system_text.go", "renderSystemdOverridesTextSection")
-	checkFn("models/descriptors_system_text.go", "renderAuditdResultsTextSection")
-	checkFn("models/descriptors_system_text.go", "renderUdevResultsTextSection")
-	checkFn("models/descriptors_system_text.go", "renderCronDirResultsTextSection")
-	checkFn("models/descriptors_system_text.go", "renderModprobeResultsTextSection")
-	checkFn("models/descriptors_system_text.go", "renderAtJobsTextSection")
-
-	checkFn("models/descriptors_network_text.go", "renderNetworkConnectionsTextSection")
-	checkFn("models/descriptors_network_text.go", "renderNFSExportsTextSection")
-	checkFn("models/descriptors_network_text.go", "renderSocketsTextSection")
-	checkFn("models/descriptors_network_text.go", "renderCloudMetaResultsTextSection")
-	checkFn("models/descriptors_network_text.go", "renderXinetdTextSection")
+	for _, tgt := range textReportFunctionTargets {
+		checkFn(tgt.relPath, tgt.fnName)
+	}
 }
 
 // TestT1_3_13b_TextReportBenchmarkVsBaseline verifies that GenerateTextReport() performance
