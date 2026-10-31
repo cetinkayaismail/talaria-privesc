@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #171 — M09b.4 Services & Filesystem Domain Attack Chains & `T2.2.2`/`T2.2.3` Suite (`core/chains_services_fs.go`, `core/intelligence.go`, `core/chains_m09_extra_test.go`)
+**Impact:** 🔧 Fifth sub-part of **Milestone M09** (`T2.2.1`, `T2.2.2`, `T2.2.3`) — extracts the 14 services & filesystem domain attack chains from `core/intelligence.go` into `core/chains_services_fs.go` (`<= 65` lines per function) and adds positive/negative unit tests
+
+- **M09b.4 — Services & Filesystem Attack Chains (`core/chains_services_fs.go`, `core/intelligence.go`, `core/chains_m09_extra_test.go`):** Extracted `WritableServiceChain`, `NfsNoRootSquashChain`, `PolkitDangerousRulesChain`, `EnvFileRootChain`, `ServiceBlankAuthChain`, `DBusPolicyRootChain`, `SystemdOverrideChain`, `UdevRootChain`, `PackageHookChain`, `FstabMountChain`, `GitHookRootChain`, `XinetdRootChain`, `NfsLocalMountChain`, and `ShmSuidDeliveryChain` into `core/chains_services_fs.go` (402 lines, every method `<= 65` lines) while preserving exact registration order (`0..51`) in `core/intelligence.go` (`T0.3.4`, `T0.2.7`). Added per-chain positive (`T2.2.2`) and negative (`T2.2.3`) unit tests for all 14 services/filesystem chains in `core/chains_m09_extra_test.go`.
+
+**Files changed:** `core/chains_services_fs.go` *(new)*, `core/chains_m09_extra_test.go`, `core/intelligence.go`, `CHANGELOG.md`
+
+---
+
 ### #170 — M09b.3 Auth & Credentials Domain Attack Chains & `T2.2.2`/`T2.2.3` Suite (`core/chains_auth_creds.go`, `core/intelligence.go`, `core/chains_m09_extra_test.go`)
 **Impact:** 🔧 Fourth sub-part of **Milestone M09** (`T2.2.1`, `T2.2.2`, `T2.2.3`) — extracts the 10 `<= 80`-line authentication & credentials domain attack chains from `core/intelligence.go` into `core/chains_auth_creds.go` (`<= 37` lines per function) and adds positive/negative unit tests for all 11 auth/creds chains
 

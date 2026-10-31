@@ -174,3 +174,169 @@ func TestT2_2_2_And_T2_2_3_AuthMotdSudoTokenAndPwdReuseChains(t *testing.T) {
 		t.Errorf("T2.2.3 PasswordReuse: expected 0 findings on empty report, got %d", len(res))
 	}
 }
+
+// TestT2_2_2_And_T2_2_3_ServicesFsCoreChains tests service, NFS, Polkit, EnvFile, and blank auth chains (T2.2.2/T2.2.3).
+func TestT2_2_2_And_T2_2_3_ServicesFsCoreChains(t *testing.T) {
+	// WritableServiceChain
+	svcChain := &WritableServiceChain{}
+	posSvc := &models.ScanReport{Writeable: []models.WriteableResult{{Type: "Writable Systemd Service", Path: "/etc/systemd/system/pwn.service"}}}
+	if res := svcChain.Evaluate(posSvc); len(res) != 1 || res[0].RiskLevel != "100% CONFIRMED" {
+		t.Errorf("T2.2.2 WritableService: expected 1 confirmed finding, got %+v", res)
+	}
+	negSvc := &models.ScanReport{Writeable: []models.WriteableResult{{Type: "Regular File", Path: "/tmp/foo"}}}
+	if res := svcChain.Evaluate(negSvc); len(res) != 0 {
+		t.Errorf("T2.2.3 WritableService: expected 0 findings, got %d", len(res))
+	}
+
+	// NfsNoRootSquashChain
+	nfsChain := &NfsNoRootSquashChain{}
+	posNfs := &models.ScanReport{NFSExports: []models.NFSExportResult{{IsDangerous: true, HasNoRootSquash: true, Path: "/exports"}}}
+	if res := nfsChain.Evaluate(posNfs); len(res) != 1 || res[0].RiskLevel != "100% CONFIRMED" {
+		t.Errorf("T2.2.2 NfsNoRootSquash: expected 1 confirmed finding, got %+v", res)
+	}
+	negNfs := &models.ScanReport{NFSExports: []models.NFSExportResult{{IsDangerous: false, HasNoRootSquash: false}}}
+	if res := nfsChain.Evaluate(negNfs); len(res) != 0 {
+		t.Errorf("T2.2.3 NfsNoRootSquash: expected 0 findings, got %d", len(res))
+	}
+
+	// PolkitDangerousRulesChain
+	pkChain := &PolkitDangerousRulesChain{}
+	posPk := &models.ScanReport{PolkitRules: []models.PolkitRuleResult{{IsDangerous: true, FilePath: "/etc/polkit-1/rules.d/49.rules", Action: "exec"}}}
+	if res := pkChain.Evaluate(posPk); len(res) != 1 || res[0].RiskLevel != "100% CONFIRMED" {
+		t.Errorf("T2.2.2 PolkitRules: expected 1 confirmed finding, got %+v", res)
+	}
+	negPk := &models.ScanReport{PolkitRules: []models.PolkitRuleResult{{IsDangerous: false}}}
+	if res := pkChain.Evaluate(negPk); len(res) != 0 {
+		t.Errorf("T2.2.3 PolkitRules: expected 0 findings, got %d", len(res))
+	}
+
+	// EnvFileRootChain
+	envChain := &EnvFileRootChain{}
+	posEnv := &models.ScanReport{EnvFileResults: []models.EnvFileResult{{IsWritable: true, InjectionType: "LD_PRELOAD", ServiceName: "app", EnvFilePath: "/etc/default/app"}}}
+	if res := envChain.Evaluate(posEnv); len(res) != 1 || res[0].RiskLevel != "100% CONFIRMED" {
+		t.Errorf("T2.2.2 EnvFileRoot: expected 1 confirmed finding, got %+v", res)
+	}
+	negEnv := &models.ScanReport{EnvFileResults: []models.EnvFileResult{{IsWritable: false}}}
+	if res := envChain.Evaluate(negEnv); len(res) != 0 {
+		t.Errorf("T2.2.3 EnvFileRoot: expected 0 findings, got %d", len(res))
+	}
+
+	// ServiceBlankAuthChain
+	blankChain := &ServiceBlankAuthChain{}
+	posBlank := &models.ScanReport{Services: []models.ServiceAuditResult{{IsDangerous: true, ServiceName: "redis"}}}
+	if res := blankChain.Evaluate(posBlank); len(res) != 1 || res[0].RiskLevel != "100% CONFIRMED" {
+		t.Errorf("T2.2.2 ServiceBlankAuth: expected 1 confirmed finding, got %+v", res)
+	}
+	negBlank := &models.ScanReport{Services: []models.ServiceAuditResult{{IsDangerous: false}}}
+	if res := blankChain.Evaluate(negBlank); len(res) != 0 {
+		t.Errorf("T2.2.3 ServiceBlankAuth: expected 0 findings, got %d", len(res))
+	}
+}
+
+// TestT2_2_2_And_T2_2_3_ServicesFsPolicyAndOverrideChains tests DBus, override, udev, package, and fstab chains (T2.2.2/T2.2.3).
+func TestT2_2_2_And_T2_2_3_ServicesFsPolicyAndOverrideChains(t *testing.T) {
+	// DBusPolicyRootChain
+	dbusChain := &DBusPolicyRootChain{}
+	posDbus := &models.ScanReport{DBusPolicy: []models.DBusPolicyResult{{IsDangerous: true, ServiceName: "org.daemon", RiskLevel: "CRITICAL"}}}
+	if res := dbusChain.Evaluate(posDbus); len(res) != 1 || res[0].RiskLevel != "100% CONFIRMED" {
+		t.Errorf("T2.2.2 DBusPolicy: expected 1 confirmed finding, got %+v", res)
+	}
+	negDbus := &models.ScanReport{DBusPolicy: []models.DBusPolicyResult{{IsDangerous: false}}}
+	if res := dbusChain.Evaluate(negDbus); len(res) != 0 {
+		t.Errorf("T2.2.3 DBusPolicy: expected 0 findings, got %d", len(res))
+	}
+
+	// SystemdOverrideChain
+	ovChain := &SystemdOverrideChain{}
+	posOv := &models.ScanReport{SystemdOverrides: []models.SystemdOverrideResult{{IsDangerous: true, Path: "/etc/systemd/system/f.service.d/o.conf", ServiceName: "f", RiskLevel: "100% CONFIRMED"}}}
+	if res := ovChain.Evaluate(posOv); len(res) != 1 || res[0].RiskLevel != "100% CONFIRMED" {
+		t.Errorf("T2.2.2 SystemdOverride: expected 1 confirmed finding, got %+v", res)
+	}
+	negOv := &models.ScanReport{SystemdOverrides: []models.SystemdOverrideResult{{IsDangerous: false}}}
+	if res := ovChain.Evaluate(negOv); len(res) != 0 {
+		t.Errorf("T2.2.3 SystemdOverride: expected 0 findings, got %d", len(res))
+	}
+
+	// UdevRootChain
+	udevChain := &UdevRootChain{}
+	posUdev := &models.ScanReport{UdevResults: []models.UdevResult{{IsDangerous: true, RuleFile: "/etc/udev/rules.d/99.rules", Directive: "RUN+=", RiskLevel: "100% CONFIRMED"}}}
+	if res := udevChain.Evaluate(posUdev); len(res) != 1 || res[0].RiskLevel != "100% CONFIRMED" {
+		t.Errorf("T2.2.2 UdevRoot: expected 1 confirmed finding, got %+v", res)
+	}
+	negUdev := &models.ScanReport{UdevResults: []models.UdevResult{{IsDangerous: false}}}
+	if res := udevChain.Evaluate(negUdev); len(res) != 0 {
+		t.Errorf("T2.2.3 UdevRoot: expected 0 findings, got %d", len(res))
+	}
+
+	// PackageHookChain
+	pkgChain := &PackageHookChain{}
+	posPkg := &models.ScanReport{Packages: []models.PackageAuditResult{{IsDangerous: true, Name: "apt", Path: "/etc/apt/apt.conf.d/99", RiskLevel: "100% CONFIRMED"}}}
+	if res := pkgChain.Evaluate(posPkg); len(res) != 1 || res[0].RiskLevel != "100% CONFIRMED" {
+		t.Errorf("T2.2.2 PackageHook: expected 1 confirmed finding, got %+v", res)
+	}
+	negPkg := &models.ScanReport{Packages: []models.PackageAuditResult{{IsDangerous: false}}}
+	if res := pkgChain.Evaluate(negPkg); len(res) != 0 {
+		t.Errorf("T2.2.3 PackageHook: expected 0 findings, got %d", len(res))
+	}
+
+	// FstabMountChain
+	fstabChain := &FstabMountChain{}
+	posFs := &models.ScanReport{Fstab: []models.FstabResult{{MountPoint: "/mnt/share", FSType: "ext4", IsDangerous: true}}}
+	if res := fstabChain.Evaluate(posFs); len(res) != 1 || res[0].RiskLevel != "POTENTIAL - SUID PAYLOAD DELIVERY" {
+		t.Errorf("T2.2.2 FstabMount: expected 1 confirmed finding, got %+v", res)
+	}
+	if res := fstabChain.Evaluate(&models.ScanReport{}); len(res) != 0 {
+		t.Errorf("T2.2.3 FstabMount: expected 0 findings on empty report, got %d", len(res))
+	}
+}
+
+// TestT2_2_2_And_T2_2_3_ServicesFsGitXinetdAndMountChains tests GitHook, Xinetd, NfsLocal, and ShmSuid chains (T2.2.2/T2.2.3).
+func TestT2_2_2_And_T2_2_3_ServicesFsGitXinetdAndMountChains(t *testing.T) {
+	// GitHookRootChain
+	gitChain := &GitHookRootChain{}
+	posGit := &models.ScanReport{GitHooks: []models.GitHookResult{{RepoPath: "/opt/repo", HookName: "post-merge", HookPath: "/opt/repo/.git/hooks/post-merge", IsDangerous: true}}}
+	if res := gitChain.Evaluate(posGit); len(res) != 1 || res[0].RiskLevel != "100% CONFIRMED" {
+		t.Errorf("T2.2.2 GitHookRoot: expected 1 confirmed finding, got %+v", res)
+	}
+	if res := gitChain.Evaluate(&models.ScanReport{}); len(res) != 0 {
+		t.Errorf("T2.2.3 GitHookRoot: expected 0 findings on empty report, got %d", len(res))
+	}
+
+	// XinetdRootChain
+	xinetdChain := &XinetdRootChain{}
+	posXinetd := &models.ScanReport{Xinetd: []models.XinetdResult{{ServiceName: "backdoor", ConfigFile: "/etc/xinetd.d/backdoor", IsDangerous: true}}}
+	if res := xinetdChain.Evaluate(posXinetd); len(res) != 1 || res[0].RiskLevel != "100% CONFIRMED" {
+		t.Errorf("T2.2.2 XinetdRoot: expected 1 confirmed finding, got %+v", res)
+	}
+	if res := xinetdChain.Evaluate(&models.ScanReport{}); len(res) != 0 {
+		t.Errorf("T2.2.3 XinetdRoot: expected 0 findings on empty report, got %d", len(res))
+	}
+
+	// NfsLocalMountChain
+	nfsLocalChain := &NfsLocalMountChain{}
+	posLocal := &models.ScanReport{
+		NFSExports: []models.NFSExportResult{{Path: "/shared", HasNoRootSquash: true}},
+		Fstab:      []models.FstabResult{{FSType: "nfs", Device: "/shared", MountPoint: "/mnt/nfs"}},
+	}
+	if res := nfsLocalChain.Evaluate(posLocal); len(res) != 1 || res[0].RiskLevel != "100% CONFIRMED" {
+		t.Errorf("T2.2.2 NfsLocalMount: expected 1 confirmed finding, got %+v", res)
+	}
+	negLocal := &models.ScanReport{
+		NFSExports: []models.NFSExportResult{{Path: "/shared", HasNoRootSquash: false}},
+		Fstab:      []models.FstabResult{{FSType: "ext4"}},
+	}
+	if res := nfsLocalChain.Evaluate(negLocal); len(res) != 0 {
+		t.Errorf("T2.2.3 NfsLocalMount: expected 0 findings, got %d", len(res))
+	}
+
+	// ShmSuidDeliveryChain
+	shmChain := &ShmSuidDeliveryChain{}
+	posShm := &models.ScanReport{MountResults: []models.MountResult{{IsDangerous: true, MountPoint: "/dev/shm", MissingFlag: "nosuid"}}}
+	if res := shmChain.Evaluate(posShm); len(res) != 1 || res[0].RiskLevel != "POTENTIAL" {
+		t.Errorf("T2.2.2 ShmSuidDelivery: expected 1 confirmed finding, got %+v", res)
+	}
+	negShm := &models.ScanReport{MountResults: []models.MountResult{{IsDangerous: false}}}
+	if res := shmChain.Evaluate(negShm); len(res) != 0 {
+		t.Errorf("T2.2.3 ShmSuidDelivery: expected 0 findings, got %d", len(res))
+	}
+}
