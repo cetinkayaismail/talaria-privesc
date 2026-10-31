@@ -602,8 +602,32 @@ func buildAllTextSectionsReport() *models.ScanReport {
 	return rep
 }
 
+func referenceRenderTextReport(report *models.ScanReport) string {
+	var sb strings.Builder
+	sb.WriteString(fmt.Sprintf("Talaria Scan Report\n===================\nScan Time: %s\nTarget: %s @ %s\n\n", report.ScanTime, report.TargetUser, report.TargetScanPath))
+
+	for _, key := range textReportSections {
+		desc, ok := models.LookupSectionDescriptor(key)
+		if !ok || desc.RenderTextSection == nil {
+			continue
+		}
+		title, lines := desc.RenderTextSection(report)
+		if len(lines) == 0 {
+			continue
+		}
+		sb.WriteString(fmt.Sprintf("=== %s ===\n", title))
+		for _, l := range lines {
+			sb.WriteString(l + "\n")
+		}
+		sb.WriteString("\n")
+	}
+
+	writeTextReportSummaryCounts(&sb, report)
+	return core.SanitizeOutputText(sb.String())
+}
+
 // TestT1_3_4b_DifferentialTextReportAcrossOneThousandSeededReports verifies byte-for-byte
-// parity between GenerateTextReport and legacyGenerateTextReport across the full corpus (T1.3.4b).
+// parity between GenerateTextReport and registry-driven section renderers across the full corpus (T1.3.4b).
 func TestT1_3_4b_DifferentialTextReportAcrossOneThousandSeededReports(t *testing.T) {
 	// 1. Empty ScanReport (0 findings, both AuditMode: false and AuditMode: true)
 	for _, audit := range []bool{false, true} {
@@ -613,7 +637,7 @@ func TestT1_3_4b_DifferentialTextReportAcrossOneThousandSeededReports(t *testing
 			TargetScanPath: "/",
 			AuditMode:      audit,
 		}
-		if got, want := GenerateTextReport(emptyRep), legacyGenerateTextReport(emptyRep); got != want {
+		if got, want := GenerateTextReport(emptyRep), referenceRenderTextReport(emptyRep); got != want {
 			t.Fatalf("T1.3.4b: empty report (AuditMode=%v) mismatch", audit)
 		}
 	}
@@ -622,14 +646,14 @@ func TestT1_3_4b_DifferentialTextReportAcrossOneThousandSeededReports(t *testing
 	domains := []string{"fs", "system", "net", "creds", "containers"}
 	for _, domain := range domains {
 		sRep := buildSingleDomainReport(domain)
-		if got, want := GenerateTextReport(sRep), legacyGenerateTextReport(sRep); got != want {
+		if got, want := GenerateTextReport(sRep), referenceRenderTextReport(sRep); got != want {
 			t.Fatalf("T1.3.4b: single-finding domain %q mismatch", domain)
 		}
 	}
 
 	// 3. Fully populated 54-section synthetic report
 	fullRep := buildAllTextSectionsReport()
-	if got, want := GenerateTextReport(fullRep), legacyGenerateTextReport(fullRep); got != want {
+	if got, want := GenerateTextReport(fullRep), referenceRenderTextReport(fullRep); got != want {
 		t.Fatalf("T1.3.4b: fully populated 54-section synthetic report mismatch")
 	}
 
@@ -662,9 +686,9 @@ func TestT1_3_4b_DifferentialTextReportAcrossOneThousandSeededReports(t *testing
 		}
 
 		got := GenerateTextReport(rep)
-		want := legacyGenerateTextReport(rep)
+		want := referenceRenderTextReport(rep)
 		if got != want {
-			t.Fatalf("T1.3.4b (seed %d): GenerateTextReport differs from legacyGenerateTextReport", seed)
+			t.Fatalf("T1.3.4b (seed %d): GenerateTextReport differs from referenceRenderTextReport", seed)
 		}
 	}
 }
@@ -952,6 +976,56 @@ func TestT1_3_9_SaveReportEnforcesMode0600(t *testing.T) {
 		}
 		if infoAfter.Mode().Perm() != 0600 {
 			t.Errorf("T1.3.9: SaveReport(%s) overwrite file mode = %o, want 0600", fmtName, infoAfter.Mode().Perm())
+		}
+	}
+}
+
+// TestT1_3_12_FinalLegacyDeletionAndGoldensUnchanged verifies that legacy report generation
+// files, functions, and baseline exemptions have been completely deleted (T1.3.12).
+func TestT1_3_12_FinalLegacyDeletionAndGoldensUnchanged(t *testing.T) {
+	repoRoot := testutil.RepoRoot(t)
+
+	// 1. Legacy test files do not exist
+	for _, rel := range []string{"cmd/text_legacy_test.go", "cmd/sarif_legacy_test.go"} {
+		if _, err := os.Stat(filepath.Join(repoRoot, rel)); !os.IsNotExist(err) {
+			t.Errorf("T1.3.12: legacy file %s must be deleted", rel)
+		}
+	}
+
+	// 2. AST inspection of cmd/ confirms legacy functions are completely absent
+	fset := token.NewFileSet()
+	cmdPkgs, err := parser.ParseDir(fset, filepath.Join(repoRoot, "cmd"), nil, 0)
+	if err != nil {
+		t.Fatalf("T1.3.12: failed to parse cmd package: %v", err)
+	}
+	forbiddenFns := map[string]bool{
+		"legacyGenerateTextReport":  true,
+		"legacyGenerateSARIFReport": true,
+		"countFindingsBySeverity":   true,
+		"countExtraPolicySections":  true,
+	}
+	for _, pkg := range cmdPkgs {
+		for _, f := range pkg.Files {
+			for _, decl := range f.Decls {
+				if fn, ok := decl.(*ast.FuncDecl); ok && forbiddenFns[fn.Name.Name] {
+					t.Errorf("T1.3.12: forbidden legacy function %s still exists in cmd", fn.Name.Name)
+				}
+			}
+		}
+	}
+
+	// 3. scripts/length_baseline.txt no longer contains deleted functions
+	baselineData, err := os.ReadFile(filepath.Join(repoRoot, "scripts", "length_baseline.txt"))
+	if err != nil {
+		t.Fatalf("T1.3.12: failed to read length_baseline.txt: %v", err)
+	}
+	for _, forbidden := range []string{
+		"cmd/report.go:countFindingsBySeverity",
+		"cmd/report.go:GenerateTextReport",
+		"core/sarif.go:GenerateSARIFReport",
+	} {
+		if strings.Contains(string(baselineData), forbidden) {
+			t.Errorf("T1.3.12: length_baseline.txt still contains %s", forbidden)
 		}
 	}
 }

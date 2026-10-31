@@ -85,6 +85,9 @@ var textReportSections = []string{
 
 // GenerateTextReport formats the ScanReport into human-readable text covering all scanner sections.
 func GenerateTextReport(report *models.ScanReport) string {
+	if report == nil {
+		return ""
+	}
 	var sb strings.Builder
 	sb.WriteString(fmt.Sprintf("Talaria Scan Report\n===================\nScan Time: %s\nTarget: %s @ %s\n\n", report.ScanTime, report.TargetUser, report.TargetScanPath))
 

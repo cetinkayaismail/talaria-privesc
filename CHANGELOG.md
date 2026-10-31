@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #159 — M07.4 Delete Legacy Text Report Blocks, `T1.3.12` Verification, Lab E2E & Multi-Agent Audit (`cmd/text_legacy_test.go`, `cmd/differential_test.go`, `cmd/report.go`)
+**Impact:** 🔧 Final sub-part of **Milestone M07** (`T1.3.4b`, `T1.3.12`, **Decision D4 Tier 2**) — deletes test-only `cmd/text_legacy_test.go` (-715 lines), adds `TestT1_3_12_FinalLegacyDeletionAndGoldensUnchanged`, verifies Docker Lab E2E parity, and completes the 5-specialist `audit-orchestrator` review closing Phase 1 (`M00–M07`)
+
+- **M07.4 — Legacy Text Report Deletion & `T1.3.12` Verification (`cmd/text_legacy_test.go`, `cmd/differential_test.go`, `cmd/report.go`):** Deleted `cmd/text_legacy_test.go` (-715 lines), updated `TestT1_3_4b_DifferentialTextReportAcrossOneThousandSeededReports` to verify `GenerateTextReport` directly against registered `RenderTextSection` descriptors across the full corpus, added `TestT1_3_12_FinalLegacyDeletionAndGoldensUnchanged` verifying the complete removal of legacy counters/SARIF/text generators and baseline exemptions, and added a defensive `if report == nil` guard in `cmd/report.go:GenerateTextReport`. Verified Docker Lab E2E (`scripts/lab_e2e.sh`, **D4 Tier 2**) and passed all 5 `audit-orchestrator` specialist gates (`Architecture`, `Security`, `Optimization`, `QA`, `Bugfix & Hygiene`).
+
+**Files changed:** `cmd/text_legacy_test.go` *(deleted)*, `cmd/differential_test.go`, `cmd/report.go`, `CHANGELOG.md`
+
+---
+
 ### #158 — M07.3 Full-Corpus Text Report Differential Verification (`cmd/differential_test.go`)
 **Impact:** 🔧 Seventh sub-part of **Milestone M07** (`T1.3.4b`) — expands `TestT1_3_4b_DifferentialTextReportAcrossOneThousandSeededReports` to verify byte-identical parity between `GenerateTextReport` and `legacyGenerateTextReport` across empty reports, single-finding domain reports (`fs`, `system`, `net`, `creds`, `containers`), a fully populated 54-section report, and 1,000 seeded random reports
 
