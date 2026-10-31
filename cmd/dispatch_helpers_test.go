@@ -375,8 +375,8 @@ func TestT2_1_12_PhaseOrderingPhase1CompletesBeforePhase2Starts(t *testing.T) {
 	}
 }
 
-// TestT2_1_3_FilesystemModulesAgainstEmptyFixtureRoot tests filesystem modules against an empty root directory (T2.1.3).
-func TestT2_1_3_FilesystemModulesAgainstEmptyFixtureRoot(t *testing.T) {
+// TestT2_1_3_ModulesAgainstEmptyFixtureRoot tests migrated modules against an empty root directory (T2.1.3).
+func TestT2_1_3_ModulesAgainstEmptyFixtureRoot(t *testing.T) {
 	emptyRoot := testutil.EmptyFixtureRoot(t)
 	var mu sync.Mutex
 	rep := &models.ScanReport{}
@@ -387,25 +387,25 @@ func TestT2_1_3_FilesystemModulesAgainstEmptyFixtureRoot(t *testing.T) {
 		Timeout: 5 * time.Second,
 	}
 
-	for _, desc := range filesystemModuleDescriptors() {
+	modules := append(filesystemModuleDescriptors(), credentialsModuleDescriptors()...)
+	for _, desc := range modules {
 		if err := desc.Run(ctx); err != nil {
 			t.Errorf("T2.1.3: module %s failed on empty root: %v", desc.Name, err)
 		}
 	}
 
-	if len(rep.SUID) != 0 {
-		t.Errorf("T2.1.3: SUID findings on empty root: %d", len(rep.SUID))
+	if len(rep.SUID) != 0 || len(rep.SGID) != 0 || len(rep.Capabilities) != 0 {
+		t.Errorf("T2.1.3: unexpected filesystem findings on empty root: suid=%d, sgid=%d, caps=%d",
+			len(rep.SUID), len(rep.SGID), len(rep.Capabilities))
 	}
-	if len(rep.SGID) != 0 {
-		t.Errorf("T2.1.3: SGID findings on empty root: %d", len(rep.SGID))
-	}
-	if len(rep.Capabilities) != 0 {
-		t.Errorf("T2.1.3: Capabilities findings on empty root: %d", len(rep.Capabilities))
+	if len(rep.Secrets) != 0 || len(rep.SecretContent) != 0 {
+		t.Errorf("T2.1.3: unexpected secrets on empty root: files=%d, content=%d",
+			len(rep.Secrets), len(rep.SecretContent))
 	}
 }
 
-// TestT2_1_4_FilesystemModulesAgainstPositiveFixture tests filesystem modules against MaterializeFixtureRoot (T2.1.4).
-func TestT2_1_4_FilesystemModulesAgainstPositiveFixture(t *testing.T) {
+// TestT2_1_4_ModulesAgainstPositiveFixture tests migrated modules against MaterializeFixtureRoot (T2.1.4).
+func TestT2_1_4_ModulesAgainstPositiveFixture(t *testing.T) {
 	scanners.InitUserContext()
 	root := testutil.MaterializeFixtureRoot(t)
 	var mu sync.Mutex
@@ -417,19 +417,18 @@ func TestT2_1_4_FilesystemModulesAgainstPositiveFixture(t *testing.T) {
 		Timeout: 5 * time.Second,
 	}
 
-	for _, desc := range filesystemModuleDescriptors() {
+	modules := append(filesystemModuleDescriptors(), credentialsModuleDescriptors()...)
+	for _, desc := range modules {
 		if err := desc.Run(ctx); err != nil {
 			t.Errorf("T2.1.4: module %s failed on fixture root: %v", desc.Name, err)
 		}
 	}
 
-	if len(rep.SUID) == 0 {
-		t.Errorf("T2.1.4: expected positive SUID findings, got 0")
+	if len(rep.SUID) == 0 || len(rep.SGID) == 0 || len(rep.Writeable) == 0 {
+		t.Errorf("T2.1.4: missing positive filesystem findings: suid=%d, sgid=%d, writeable=%d",
+			len(rep.SUID), len(rep.SGID), len(rep.Writeable))
 	}
-	if len(rep.SGID) == 0 {
-		t.Errorf("T2.1.4: expected positive SGID findings, got 0")
-	}
-	if len(rep.Writeable) == 0 {
-		t.Errorf("T2.1.4: expected positive Writeable findings, got 0")
+	if len(rep.Secrets) == 0 {
+		t.Errorf("T2.1.4: expected positive secrets findings, got 0")
 	}
 }

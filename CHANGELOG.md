@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #162 — M08.2b Credentials Domain Module Runners (`cmd/modules_credentials.go`, `cmd/dispatch.go`, `cmd/dispatch_helpers_test.go`)
+**Impact:** 🔧 Third sub-part of **Milestone M08** (`T2.1.1`, `T2.1.2`, `T2.1.3`, `T2.1.4`, `T2.1.5`) — extracts the 9 credentials domain module runners (`secrets`, `sudo`, `groups`, `sshkeys`, `sessions`, `history`, `pam`, `procenv`, `sudoers_dropin`) from `cmd/dispatch.go` into `cmd/modules_credentials.go` (`<= 45` lines per function)
+
+- **M08.2b — Credentials Module Runners (`cmd/modules_credentials.go`, `cmd/dispatch.go`, `cmd/dispatch_helpers_test.go`):** Created `cmd/modules_credentials.go` (327 lines, every function `<= 45` lines) containing `credentialsModuleDescriptors()` and named runner functions (`runSecretsModule`, `scanTargetSecrets`, `scanRootSecrets`, `scanMailSpools`, `runSudoModule`, `runGroupsModule`, `runSSHKeysModule`, `runSessionsModule`, `runHistoryModule`, `runPAMModule`, `runProcEnvModule`, `runSudoersDropinModule`). Rewired the 9 credentials descriptors in `cmd/dispatch.go:BuildModuleRegistry` and extended `TestT2_1_3_ModulesAgainstEmptyFixtureRoot` / `TestT2_1_4_ModulesAgainstPositiveFixture` to cover the credentials domain while preserving exact registry order (`T0.3.1`) and console output golden parity (`T0.2.9`).
+
+**Files changed:** `cmd/modules_credentials.go` *(new)*, `cmd/dispatch.go`, `cmd/dispatch_helpers_test.go`, `CHANGELOG.md`
+
+---
+
 ### #161 — M08.2a Filesystem Domain Module Runners & `T2.1.3`/`T2.1.4` Fixture Tests (`cmd/modules_filesystem.go`, `cmd/dispatch.go`, `cmd/dispatch_helpers_test.go`)
 **Impact:** 🔧 Second sub-part of **Milestone M08** (`T2.1.1`, `T2.1.2`, `T2.1.3`, `T2.1.4`) — extracts the 10 filesystem module runners (`suid`, `sgid`, `capabilities`, `writeable`, `filepermissions`, `filepermsexploit`, `mounts`, `elfrpath`, `fstab`, `tmpfiles_d`) from `cmd/dispatch.go` into `cmd/modules_filesystem.go` (`<= 35` lines per function) and adds empty/positive fixture tests
 

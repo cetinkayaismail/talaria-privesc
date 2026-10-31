@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -45,77 +44,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 			Name:    "secrets",
 			Phase:   1,
 			NeedsIO: true,
-			Run: func(ctx *DispatchContext) error {
-				var searchTargets []string
-				if ctx.Config.RootPath != "/" {
-					searchTargets = []string{ctx.Config.RootPath}
-				} else {
-					ctfPaths := []string{
-						"/home", "/var/www", "/opt", "/srv", "/etc",
-						"/etc/openvpn", "/etc/vpn", "/etc/irssi",
-						"/var/www/html", "/opt/app", "/srv/app",
-						"/var/backups", "/tmp", "/dev/shm",
-					}
-					if _, err := os.Stat("/root"); err == nil {
-						ctfPaths = append(ctfPaths, "/root")
-					}
-					searchTargets = ctfPaths
-				}
-
-				for _, target := range searchTargets {
-					if _, err := os.Stat(target); os.IsNotExist(err) {
-						continue
-					}
-					files, content := scanners.ScanSecrets(target)
-					ctx.Mu.Lock()
-					ctx.Report.Secrets = append(ctx.Report.Secrets, files...)
-					ctx.Report.SecretContent = append(ctx.Report.SecretContent, content...)
-					ctx.Mu.Unlock()
-
-					if len(files) > 0 {
-						ctx.Out.PrintSectionHeader(fmt.Sprintf("Secrets: %s", target))
-						for _, f := range files {
-							ctx.Out.PrintFinding(f.RiskLevel, "Secret Found", map[string]string{
-								"Type": f.Type,
-								"Path": f.Path,
-							}, f.Remediation)
-						}
-					}
-				}
-
-				rootFiles, rootContent := scanners.ScanRootSecrets(ctx.Config.RootPath)
-				if len(rootFiles) > 0 {
-					ctx.Mu.Lock()
-					ctx.Report.Secrets = append(ctx.Report.Secrets, rootFiles...)
-					ctx.Report.SecretContent = append(ctx.Report.SecretContent, rootContent...)
-					ctx.Mu.Unlock()
-
-					ctx.Out.PrintSectionHeader("Root Secrets")
-					for _, f := range rootFiles {
-						ctx.Out.PrintFinding("CRITICAL", "Root Secret Found", map[string]string{
-							"Type": f.Type,
-							"Path": f.Path,
-						}, f.Remediation)
-					}
-				}
-
-				mailFiles, mailContent := scanners.ScanMailSpools(ctx.Config.RootPath)
-				if len(mailFiles) > 0 {
-					ctx.Mu.Lock()
-					ctx.Report.Secrets = append(ctx.Report.Secrets, mailFiles...)
-					ctx.Report.SecretContent = append(ctx.Report.SecretContent, mailContent...)
-					ctx.Mu.Unlock()
-
-					ctx.Out.PrintSectionHeader("User Mailbox Spools (/var/mail)")
-					for _, f := range mailFiles {
-						ctx.Out.PrintFinding(f.RiskLevel, "Mailbox Spool Found", map[string]string{
-							"Type": f.Type,
-							"Path": f.Path,
-						}, f.Remediation)
-					}
-				}
-				return nil
-			},
+			Run:     runSecretsModule,
 		},
 		{
 			Name:    "suid",
@@ -242,46 +171,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 			Aliases: []string{"sudotokens", "sudokens"},
 			Phase:   1,
 			NeedsIO: false,
-			Run: func(ctx *DispatchContext) error {
-				results, err := scanners.ScanSudoPrivileges(ctx.Timeout, ctx.Config.SudoPassword)
-				if err == nil {
-					ctx.Mu.Lock()
-					ctx.Report.SudoPrivileges = results
-					ctx.Mu.Unlock()
-					if len(results) > 0 {
-						ctx.Out.PrintSectionHeader("Sudo Privileges")
-						for _, r := range results {
-							if r.NoPassword {
-								ctx.Out.PrintFinding("CRITICAL", "NOPASSWD Sudo", map[string]string{
-									"Command": r.Command,
-									"RunAs":   r.RunAs,
-								}, r.Remediation)
-							} else {
-								ctx.Out.PrintFinding("INFO", "Sudo Command", map[string]string{
-									"Command": r.Command,
-									"RunAs":   r.RunAs,
-								}, r.Remediation)
-							}
-						}
-					}
-				}
-
-				tokenResults, err := scanners.ScanSudoTokensAndTTY()
-				if err == nil {
-					ctx.Mu.Lock()
-					ctx.Report.SudoTokens = tokenResults
-					ctx.Mu.Unlock()
-					for _, r := range tokenResults {
-						if r.IsDangerous {
-							ctx.Out.PrintFinding(r.RiskLevel, r.Vector, map[string]string{
-								"Target": r.Path,
-								"Reason": r.Reason,
-							}, r.Remediation)
-						}
-					}
-				}
-				return nil
-			},
+			Run:     runSudoModule,
 		},
 		{
 			Name:    "capabilities",
@@ -535,30 +425,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 			Name:    "groups",
 			Phase:   1,
 			NeedsIO: false,
-			Run: func(ctx *DispatchContext) error {
-				results, err := scanners.ScanGroups()
-				if err == nil {
-					ctx.Mu.Lock()
-					ctx.Report.Groups = results
-					ctx.Mu.Unlock()
-
-					sec := core.NewSection("Group Memberships")
-					for _, r := range results {
-						if r.IsDangerous {
-							hint := ""
-							if !ctx.Config.AuditMode && r.ExploitHint != "" {
-								hint = r.ExploitHint
-							}
-							sec.AddFinding("CRITICAL", "Privileged Group Membership", map[string]string{
-								"Group":  r.GroupName,
-								"Reason": r.Reason,
-							}, hint)
-						}
-					}
-					ctx.Out.FlushSection(sec)
-				}
-				return nil
-			},
+			Run:     runGroupsModule,
 		},
 		{
 			Name:    "services",
@@ -669,38 +536,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 			Name:    "sshkeys",
 			Phase:   1,
 			NeedsIO: true,
-			Run: func(ctx *DispatchContext) error {
-				results, _ := scanners.ScanSSHKeys()
-				ctx.Mu.Lock()
-				ctx.Report.SSHKeys = results
-				ctx.Mu.Unlock()
-				if len(results) > 0 {
-					ctx.Out.PrintSectionHeader("SSH Keys")
-					for _, r := range results {
-						if r.IsDangerous {
-							if r.Type == "private_key" {
-								ctx.Out.PrintFinding("CRITICAL", "SSH Private Key Exposed", map[string]string{
-									"Path":    r.Path,
-									"Owner":   r.TargetUser,
-									"Preview": r.Preview,
-								}, fmt.Sprintf("chmod 400 %s && ssh -i %s %s@localhost", r.Path, r.Path, r.TargetUser))
-							} else {
-								ctx.Out.PrintFinding("CRITICAL", "SSH Key Vector", map[string]string{
-									"Path":   r.Path,
-									"Type":   r.Type,
-									"Reason": r.Reason,
-								}, "")
-							}
-						} else if r.Type == "private_key" && r.Preview == "" {
-							ctx.Out.PrintFinding("INFO", "SSH Private Key Found (not readable)", map[string]string{
-								"Path":  r.Path,
-								"Owner": r.TargetUser,
-							}, "")
-						}
-					}
-				}
-				return nil
-			},
+			Run:     runSSHKeysModule,
 		},
 		{
 			Name:    "ptrace",
@@ -790,46 +626,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 			Aliases: []string{"xauthority", "xauth"},
 			Phase:   1,
 			NeedsIO: false,
-			Run: func(ctx *DispatchContext) error {
-				results, err := scanners.ScanSessionHijack()
-				if err == nil {
-					ctx.Mu.Lock()
-					ctx.Report.SessionHijack = results
-					ctx.Mu.Unlock()
-					if len(results) > 0 {
-						ctx.Out.PrintSectionHeader("Session Hijack")
-						for _, r := range results {
-							if r.IsDangerous {
-								ctx.Out.PrintFinding("CRITICAL", "Session Hijack Vector", map[string]string{
-									"Socket": r.Path,
-									"Owner":  r.TargetUser,
-									"Reason": r.Reason,
-								}, "")
-							}
-						}
-					}
-				}
-
-				xauthResults, err := scanners.ScanXAuthority()
-				if err == nil && len(xauthResults) > 0 {
-					ctx.Mu.Lock()
-					ctx.Report.XAuthority = xauthResults
-					ctx.Mu.Unlock()
-					if len(xauthResults) > 0 {
-						ctx.Out.PrintSectionHeader("X11 Authority")
-						for _, r := range xauthResults {
-							if r.IsDangerous {
-								ctx.Out.PrintFinding("CRITICAL", "X11 Session Hijack", map[string]string{
-									"Path":   r.Path,
-									"Owner":  r.TargetUser,
-									"Reason": r.Reason,
-								}, "")
-							}
-						}
-					}
-				}
-				return nil
-			},
+			Run:     runSessionsModule,
 		},
 		{
 			Name:    "kernelconfig",
@@ -887,57 +684,13 @@ func BuildModuleRegistry() []ModuleDescriptor {
 			Name:    "history",
 			Phase:   1,
 			NeedsIO: false,
-			Run: func(ctx *DispatchContext) error {
-				results, err := scanners.ScanHistoryFiles()
-				if err == nil {
-					ctx.Mu.Lock()
-					ctx.Report.HistorySecrets = results
-					ctx.Mu.Unlock()
-					if len(results) > 0 {
-						ctx.Out.PrintSectionHeader("Shell History Secrets")
-						for _, r := range results {
-							ctx.Out.PrintFinding(r.RiskLevel, "Discovered Shell History Secret", map[string]string{
-								"User":   r.User,
-								"File":   r.HistoryFile,
-								"Line":   strconv.Itoa(r.LineNumber),
-								"Cmd":    r.Command,
-								"Reason": r.Reason,
-							}, "")
-						}
-					}
-				}
-				return nil
-			},
+			Run:     runHistoryModule,
 		},
 		{
 			Name:    "pam",
 			Phase:   1,
 			NeedsIO: false,
-			Run: func(ctx *DispatchContext) error {
-				results, err := scanners.ScanPAM()
-				if err == nil {
-					ctx.Mu.Lock()
-					ctx.Report.PAMResults = results
-					ctx.Mu.Unlock()
-					if len(results) > 0 {
-						ctx.Out.PrintSectionHeader("PAM Security Policies")
-						for _, r := range results {
-							if r.IsDangerous {
-								hint := ""
-								if !ctx.Config.AuditMode {
-									hint = r.ExploitHint
-								}
-								ctx.Out.PrintFinding(r.RiskLevel, "PAM Misconfiguration", map[string]string{
-									"Path":   r.Path,
-									"Type":   r.Type,
-									"Reason": r.Reason,
-								}, hint)
-							}
-						}
-					}
-				}
-				return nil
-			},
+			Run:     runPAMModule,
 		},
 		{
 			Name:    "sysctl",
@@ -1294,62 +1047,14 @@ func BuildModuleRegistry() []ModuleDescriptor {
 			Name:    "procenv",
 			Phase:   2,
 			NeedsIO: false,
-			Run: func(ctx *DispatchContext) error {
-				ctx.Mu.Lock()
-				procs := ctx.Report.Processes
-				ctx.Mu.Unlock()
-				results, err := scanners.ScanProcEnvAuditor(procs)
-				if err == nil {
-					ctx.Mu.Lock()
-					ctx.Report.ProcEnvResults = results
-					ctx.Mu.Unlock()
-					if len(results) > 0 {
-						ctx.Out.PrintSectionHeader("Process Environment Exposed Secrets (/proc)")
-						for _, r := range results {
-							if r.IsDangerous {
-								hint := ""
-								if !ctx.Config.AuditMode {
-									hint = r.ExploitHint
-								}
-								ctx.Out.PrintFinding(r.RiskLevel, "Exposed Secret in Process Environ", map[string]string{
-									"PID":     strconv.Itoa(r.PID),
-									"Process": r.ProcessName,
-									"Key":     r.Key,
-									"Preview": r.ValueSample,
-									"Reason":  r.Reason,
-								}, hint)
-							}
-						}
-					}
-				}
-				return nil
-			},
+			Run:     runProcEnvModule,
 		},
 		{
 			Name:    "sudoers_dropin",
 			Aliases: []string{"sudoers_d", "sudoersdropin"},
 			Phase:   1,
 			NeedsIO: false,
-			Run: func(ctx *DispatchContext) error {
-				results, err := scanners.ScanSudoersDropin()
-				if err == nil && len(results) > 0 {
-					ctx.Mu.Lock()
-					ctx.Report.SudoersDropin = results
-					ctx.Mu.Unlock()
-					ctx.Out.PrintSectionHeader("Sudoers Drop-In Audit (/etc/sudoers.d)")
-					for _, r := range results {
-						hint := ""
-						if !ctx.Config.AuditMode {
-							hint = r.ExploitHint
-						}
-						ctx.Out.PrintFinding(r.RiskLevel, "Sudoers Drop-In Writable", map[string]string{
-							"Path":   r.Path,
-							"Reason": r.Reason,
-						}, hint)
-					}
-				}
-				return nil
-			},
+			Run:     runSudoersDropinModule,
 		},
 		{
 			Name:    "shell_rc",
