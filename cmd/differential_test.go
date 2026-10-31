@@ -643,6 +643,24 @@ func TestT1_3_11b_TextReportFunctionLengths(t *testing.T) {
 	checkFn("models/descriptors_fs_text.go", "renderWildcardsTextSection")
 	checkFn("models/descriptors_fs_text.go", "renderPythonHijackTextSection")
 	checkFn("models/descriptors_fs_text.go", "renderFstabTextSection")
+
+	checkFn("models/descriptors_system_text.go", "renderCronJobsTextSection")
+	checkFn("models/descriptors_system_text.go", "renderSystemdTimersTextSection")
+	checkFn("models/descriptors_system_text.go", "renderProcessesTextSection")
+	checkFn("models/descriptors_system_text.go", "renderPtraceScopeTextSection")
+	checkFn("models/descriptors_system_text.go", "renderServicesTextSection")
+	checkFn("models/descriptors_system_text.go", "renderPackagesTextSection")
+	checkFn("models/descriptors_system_text.go", "renderVulnerabilitiesTextSection")
+	checkFn("models/descriptors_system_text.go", "renderKernelConfigTextSection")
+	checkFn("models/descriptors_system_text.go", "renderLogrotateTextSection")
+	checkFn("models/descriptors_system_text.go", "renderEnvFileResultsTextSection")
+	checkFn("models/descriptors_system_text.go", "renderSysctlResultsTextSection")
+	checkFn("models/descriptors_system_text.go", "renderSystemdOverridesTextSection")
+	checkFn("models/descriptors_system_text.go", "renderAuditdResultsTextSection")
+	checkFn("models/descriptors_system_text.go", "renderUdevResultsTextSection")
+	checkFn("models/descriptors_system_text.go", "renderCronDirResultsTextSection")
+	checkFn("models/descriptors_system_text.go", "renderModprobeResultsTextSection")
+	checkFn("models/descriptors_system_text.go", "renderAtJobsTextSection")
 }
 
 // TestT1_3_13b_TextReportBenchmarkVsBaseline verifies that GenerateTextReport() performance

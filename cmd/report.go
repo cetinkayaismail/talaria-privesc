@@ -115,30 +115,10 @@ func GenerateTextReport(report *models.ScanReport) string {
 	appendRegistryTextSection(report, &sections, "Writeable")
 
 	// Cron Jobs
-	if len(report.CronJobs) > 0 {
-		var lines []string
-		for _, r := range report.CronJobs {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[CRITICAL] %s\n  Reason: %s", r.Command, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Cron Jobs", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "CronJobs")
 
 	// Systemd Timers
-	if len(report.SystemdTimers) > 0 {
-		var lines []string
-		for _, r := range report.SystemdTimers {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[CRITICAL] %s\n  Reason: %s", r.Path, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Systemd Timers", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "SystemdTimers")
 
 	// Network Connections
 	if len(report.NetworkConnections) > 0 {
@@ -171,17 +151,7 @@ func GenerateTextReport(report *models.ScanReport) string {
 	}
 
 	// Processes
-	if len(report.Processes) > 0 {
-		var lines []string
-		for _, r := range report.Processes {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[CRITICAL] PID %d (%s) — %s", r.PID, r.User, r.Command))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Processes", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "Processes")
 
 	// Sockets
 	if len(report.Sockets) > 0 {
@@ -232,11 +202,8 @@ func GenerateTextReport(report *models.ScanReport) string {
 	}
 
 	// Ptrace Scope
-	if report.PtraceScope != nil && report.PtraceScope.IsDangerous {
-		sections = append(sections, textSection{"Ptrace Scope", []string{
-			fmt.Sprintf("[CRITICAL] Scope: %d\n  Reason: %s", report.PtraceScope.Scope, report.PtraceScope.Reason),
-		}})
-	}
+	_ = report.PtraceScope
+	appendRegistryTextSection(report, &sections, "PtraceScope")
 
 	// Container Escape
 	if len(report.ContainerEscape) > 0 {
@@ -265,59 +232,13 @@ func GenerateTextReport(report *models.ScanReport) string {
 	}
 
 	// Services
-	if len(report.Services) > 0 {
-		var lines []string
-		for _, r := range report.Services {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[CRITICAL] %s\n  Reason: %s", r.ServiceName, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Local Services", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "Services")
 
 	// Packages
-	if len(report.Packages) > 0 {
-		var lines []string
-		for _, r := range report.Packages {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[%s] %s\n  Reason: %s", r.RiskLevel, r.Name, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Package Managers", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "Packages")
 
 	// Vulnerabilities
-	if len(report.Vulnerabilities) > 0 {
-		var lines []string
-		for _, r := range report.Vulnerabilities {
-			if r.IsDangerous {
-				for _, v := range r.Vulnerabilities {
-					if r.Software == "Kernel" {
-						sev := "INFO"
-						if !report.AuditMode && v.IsCritical {
-							sev = "CRITICAL"
-						}
-						note := ""
-						if v.ContainerNote != "" {
-							note = fmt.Sprintf(" [%s]", v.ContainerNote)
-						} else if report.AuditMode {
-							note = " [Advisory: Unverified heuristic]"
-						}
-						lines = append(lines, fmt.Sprintf("[%s] %s — %s (%s %s)%s", sev, v.CVE, v.Name, r.Software, r.Version, note))
-					} else {
-						lines = append(lines, fmt.Sprintf("[CRITICAL] %s — %s (%s %s)", v.CVE, v.Name, r.Software, r.Version))
-					}
-				}
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"System Vulnerabilities", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "Vulnerabilities")
 
 	// Session Hijack
 	if len(report.SessionHijack) > 0 {
@@ -333,17 +254,7 @@ func GenerateTextReport(report *models.ScanReport) string {
 	}
 
 	// Kernel Config
-	if len(report.KernelConfig) > 0 {
-		var lines []string
-		for _, r := range report.KernelConfig {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[%s] %s\n  Reason: %s", r.RiskLevel, r.ConfigKey, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Kernel Config", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "KernelConfig")
 
 	// Polkit Rules
 	if len(report.PolkitRules) > 0 {
@@ -381,22 +292,10 @@ func GenerateTextReport(report *models.ScanReport) string {
 	}
 
 	// Logrotate
-	if len(report.Logrotate) > 0 {
-		var lines []string
-		for _, r := range report.Logrotate {
-			lines = append(lines, fmt.Sprintf("[%s] %s\n  Reason: %s", r.RiskLevel, r.ConfigPath, r.Reason))
-		}
-		sections = append(sections, textSection{"Logrotate", lines})
-	}
+	appendRegistryTextSection(report, &sections, "Logrotate")
 
 	// EnvironmentFile
-	if len(report.EnvFileResults) > 0 {
-		var lines []string
-		for _, r := range report.EnvFileResults {
-			lines = append(lines, fmt.Sprintf("[%s] %s → %s\n  Reason: %s", r.RiskLevel, r.ServiceFile, r.EnvFilePath, r.Reason))
-		}
-		sections = append(sections, textSection{"Systemd EnvironmentFile", lines})
-	}
+	appendRegistryTextSection(report, &sections, "EnvFileResults")
 
 	// PAM
 	if len(report.PAMResults) > 0 {
@@ -412,30 +311,10 @@ func GenerateTextReport(report *models.ScanReport) string {
 	}
 
 	// Sysctl
-	if len(report.SysctlResults) > 0 {
-		var lines []string
-		for _, r := range report.SysctlResults {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[%s] %s = %s (expected %s)\n  Reason: %s", r.RiskLevel, r.Key, r.CurrentValue, r.ExpectedVal, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Kernel Sysctl Hardening", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "SysctlResults")
 
 	// Systemd Overrides
-	if len(report.SystemdOverrides) > 0 {
-		var lines []string
-		for _, r := range report.SystemdOverrides {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[%s] %s (%s)\n  Reason: %s", r.RiskLevel, r.Path, r.ServiceName, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Systemd Unit Overrides", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "SystemdOverrides")
 
 	// SubUID
 	if len(report.SubUIDResults) > 0 {
@@ -457,43 +336,13 @@ func GenerateTextReport(report *models.ScanReport) string {
 	appendRegistryTextSection(report, &sections, "ELFRPathResults")
 
 	// Auditd
-	if len(report.AuditdResults) > 0 {
-		var lines []string
-		for _, r := range report.AuditdResults {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[%s] %s (%d rules)\n  Reason: %s", r.RiskLevel, r.DaemonName, r.RuleCount, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Active System Audit Daemons", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "AuditdResults")
 
 	// Udev
-	if len(report.UdevResults) > 0 {
-		var lines []string
-		for _, r := range report.UdevResults {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[%s] %s (%s)\n  Reason: %s", r.RiskLevel, r.RuleFile, r.Directive, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Udev Event Rules", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "UdevResults")
 
 	// Cron Dirs
-	if len(report.CronDirResults) > 0 {
-		var lines []string
-		for _, r := range report.CronDirResults {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[%s] %s\n  Reason: %s", r.RiskLevel, r.Path, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Cron & Timer Directory Permissions", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "CronDirResults")
 
 	// ProcEnv
 	if len(report.ProcEnvResults) > 0 {
@@ -512,17 +361,7 @@ func GenerateTextReport(report *models.ScanReport) string {
 	appendRegistryTextSection(report, &sections, "LDNSSResults")
 
 	// Modprobe
-	if len(report.ModprobeResults) > 0 {
-		var lines []string
-		for _, r := range report.ModprobeResults {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[%s] %s\n  Reason: %s", r.RiskLevel, r.Path, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Modprobe Kernel Module Rules", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "ModprobeResults")
 
 	// Cloud Meta
 	if len(report.CloudMetaResults) > 0 {
@@ -565,13 +404,7 @@ func GenerateTextReport(report *models.ScanReport) string {
 	}
 
 	// at Daemon Jobs & Spool
-	if len(report.AtJobs) > 0 {
-		var lines []string
-		for _, r := range report.AtJobs {
-			lines = append(lines, fmt.Sprintf("[%s] %s\n  Reason: %s\n  Remediation: %s", r.RiskLevel, r.Path, r.Reason, r.Remediation))
-		}
-		sections = append(sections, textSection{"at Daemon Scheduled Jobs", lines})
-	}
+	appendRegistryTextSection(report, &sections, "AtJobs")
 
 	// Fstab Persistent Mounts
 	appendRegistryTextSection(report, &sections, "Fstab")

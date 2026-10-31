@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #153 — M07.1b System Domain Text Report Migration (`models/descriptors_system_text.go`, `cmd/report.go`, `cmd/differential_test.go`)
+**Impact:** 🔧 Second sub-part of **Milestone M07** (`T1.3.1`, `T1.3.3`, `T1.3.4b`, `T1.3.11b`, `T1.3.13b`, **Decisions D1/D5**) — migrates all 17 `system` domain text report sections in `cmd/report.go:GenerateTextReport` to registry-driven `RenderTextSection` hooks while preserving byte-identical output
+
+- **M07.1b — System Domain Registry-Driven Text Report (`models/descriptors_system_text.go`, `cmd/report.go`, `cmd/differential_test.go`):** Added `models/descriptors_system_text.go` (`<= 30` lines per function, `T1.3.11b`) registering exact `RenderTextSection` hooks for all 17 `system` domain sections (`CronJobs`, `SystemdTimers`, `Processes`, `PtraceScope`, `Services`, `Packages`, `Vulnerabilities`, `KernelConfig`, `Logrotate`, `EnvFileResults`, `SysctlResults`, `SystemdOverrides`, `AuditdResults`, `UdevResults`, `CronDirResults`, `ModprobeResults`, `AtJobs`). Replaced the 17 inline `system` blocks in `cmd/report.go:GenerateTextReport` with calls to `appendRegistryTextSection(report, &sections, <key>)` and extended `TestT1_3_11b_TextReportFunctionLengths` to verify all 17 system renderers, maintaining 100% byte-identical `report.golden.txt` and 1,000-seed differential parity (`T1.3.1`, `T1.3.4b`).
+
+**Files changed:** `models/descriptors_system_text.go` *(new)*, `cmd/report.go`, `cmd/differential_test.go`, `CHANGELOG.md`
+
+---
+
 ### #152 — M07.1a Filesystem Domain Text Report Migration & M07 Text Differential/Perf Suite (`models/section_registry.go`, `models/descriptors_fs_text.go`, `cmd/report.go`, `cmd/text_legacy_test.go`, `cmd/differential_test.go`)
 **Impact:** 🔧 First sub-part of **Milestone M07** (`T1.3.1`, `T1.3.3`, `T1.3.4b`, `T1.3.11b`, `T1.3.13b`, **Decisions D1/D5**) — migrates all 14 `fs` domain text report sections in `cmd/report.go:GenerateTextReport` to registry-driven `RenderTextSection` hooks and adds the M07 section-order, 1,000-seed text differential, function-length, and D5 50k text report benchmark tests
 
