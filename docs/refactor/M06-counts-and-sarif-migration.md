@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :-- | :-- |
-| Status | not started |
+| Status | done (10d6907) |
 | Depends on | M05, M02 |
 | Blocks | M07 |
 | Size | medium |
@@ -48,9 +48,9 @@ SARIF rule/artifact mapping; preserving the exact 19-section SARIF scope and inv
 - M05 exit criteria met; M02 baselines available.
 
 ## Exit criteria
-- T1.3.2, T1.3.4a, T1.3.5, T1.3.6, T1.3.7, T1.3.10, T1.3.11a, T1.3.13a green.
-- Legacy `countFindingsBySeverity`/`PrintSummary` counting and legacy SARIF generator deleted; goldens unchanged.
-- **Lab E2E (D4 Tier 2)** is run at the end of this milestone.
+- [x] T1.3.2, T1.3.4a, T1.3.5, T1.3.6, T1.3.7, T1.3.10, T1.3.11a, T1.3.13a green.
+- [x] Legacy `countFindingsBySeverity`/`PrintSummary` counting and legacy SARIF generator deleted; goldens unchanged.
+- [x] **Lab E2E (D4 Tier 2)** is run at the end of this milestone.
 
 ## Rollback
 - Revert the last migrated-section commit (or the deletion commit); legacy path remains until then.
