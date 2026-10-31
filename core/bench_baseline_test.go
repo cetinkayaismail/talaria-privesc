@@ -6,20 +6,7 @@ import (
 	"testing"
 
 	"talaria/internal/testutil"
-	"talaria/models"
 )
-
-func evaluateRegisteredChains(report *models.ScanReport) int {
-	total := 0
-	for _, c := range registeredChains {
-		res := evaluateChainDeterministic(c, report)
-		for i := range res {
-			enrichTriggerAndMitre(&res[i])
-		}
-		total += len(res)
-	}
-	return total
-}
 
 func BenchmarkT0_6_3_GraphBuildFixture(b *testing.B) {
 	report := testutil.NewDeterministicReport()
@@ -38,7 +25,7 @@ func BenchmarkT0_6_3_ChainsFixture(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		if n := evaluateRegisteredChains(report); n == 0 {
+		if n := len(evaluateRegisteredChains(report)); n == 0 {
 			b.Fatal("zero chains")
 		}
 	}
@@ -50,7 +37,7 @@ func BenchmarkT0_6_3_GraphAndChains50k(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		g := BuildIntelligenceGraph(report)
-		n := evaluateRegisteredChains(report)
+		n := len(evaluateRegisteredChains(report))
 		if len(g.Nodes) == 0 && n == 0 {
 			b.Fatal("empty graph and chains")
 		}

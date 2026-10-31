@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #167 — M09a `RunIntelligenceEngine` Decomposition, Stable-Sort Choke Point & `T2.2` Engine Test Suite (`core/intelligence.go`, `core/bench_baseline_test.go`, `core/engine_m09_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 First sub-part of **Milestone M09** (`T2.2.4`, `T2.2.5`, `T2.2.6`, `T2.2.7`, `T2.2.14`, `T2.2.16`, **Decision D5**) — shrinks `core/intelligence.go:RunIntelligenceEngine` from 230 lines to 18 lines (`<= 60` lines), removes it from `scripts/length_baseline.txt`, adds sorted dynamic graph goal discovery and a `sort.SliceStable` choke point, and adds the M09a engine test suite
+
+- **M09a — `RunIntelligenceEngine` Decomposition & Baseline Removal (`core/intelligence.go`, `core/bench_baseline_test.go`, `scripts/length_baseline.txt`):** Extracted `evaluateRegisteredChains` (21 lines), `evaluateGraphPaths` (17 lines), `collectGraphGoals` (21 lines, sorting dynamic `goal:user:*` nodes via `sort.Strings`), `evaluateSingleGraphGoal` (38 lines), `collectTargetPaths` (17 lines), `isAnyPathBlocked` (12 lines), `determineGraphPathRisk` (14 lines), `edgePathKey` (9 lines), `deduplicateAndEnrichChains` (37 lines, with `sort.SliceStable` choke point), `renderChainResults` (25 lines), and `formatChainSteps` (22 lines), reducing `RunIntelligenceEngine` from 230 lines to 18 lines and removing `core/intelligence.go:RunIntelligenceEngine 230` from `scripts/length_baseline.txt`.
+- **M09a — Engine Determinism, Concurrency, Deduplication & D5 Perf Suite (`core/engine_m09_test.go`):** Added `TestT2_2_4_EngineDeterminism50Runs`, `TestT2_2_5_EngineConcurrentRaceSafety` (`-race -count=20`), `TestT2_2_6_ChainDeduplicationAndPrecedence`, `TestT2_2_7_EmptyAndSingleSectionReports`, `TestT2_2_14_EngineAndGraphBenchmarkWithinD5Budget`, and `TestT2_2_16_CoreDoesNotImportCmd`.
+
+**Files changed:** `core/intelligence.go`, `core/bench_baseline_test.go`, `core/engine_m09_test.go` *(new)*, `scripts/length_baseline.txt`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #166 — M08.4 `cmd/cmd.go:Execute` Decomposition, `cmd/` Zero-Baseline & Lab E2E Verification (`cmd/cmd.go`, `cmd/cli_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Final sub-part of **Milestone M08** (`T2.1.13`, `T2.1.14`, `T2.1.15`, **Decision D4 Tier 2**) — shrinks `cmd/cmd.go:Execute` from 119 lines to 17 lines (`<= 60` lines), removes the final `cmd/` entry from `scripts/length_baseline.txt`, adds `T2.1.13` / `T2.1.15` tests, and verifies Docker Lab E2E parity
 

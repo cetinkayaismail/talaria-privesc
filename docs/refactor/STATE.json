@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M09",
- "next_subpart": "M09: 1. M09a engine functions + stable-sort choke point.",
+ "next_subpart": "M09: 2. M09b: one chain domain file per commit (5 commits).",
  "status": {
   "M00": "done",
   "M01": "done",

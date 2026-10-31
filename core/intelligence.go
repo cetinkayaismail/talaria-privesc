@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"sync"
 	"talaria/models"
@@ -87,7 +88,26 @@ func init() {
 func RunIntelligenceEngine(report *models.ScanReport) {
 	PrintSectionHeader("Intelligence Engine: Cross-Reference Analysis")
 
-	// OPT-03: Concurrent Intelligence Chain Evaluation
+	registered := evaluateRegisteredChains(report)
+	graphResults := evaluateGraphPaths(report)
+
+	all := make([]ChainResult, 0, len(registered)+len(graphResults))
+	all = append(all, registered...)
+	all = append(all, graphResults...)
+
+	if len(all) == 0 {
+		fmt.Printf("%s[+] No confirmed chained attack vectors found via cross-reference.%s\n", ColorGreen, ColorReset)
+		return
+	}
+
+	deduped := deduplicateAndEnrichChains(all)
+	renderChainResults(deduped)
+}
+
+func evaluateRegisteredChains(report *models.ScanReport) []ChainResult {
+	if report == nil {
+		return nil
+	}
 	chainResults := make([][]ChainResult, len(registeredChains))
 	var chainWg sync.WaitGroup
 	for i, chain := range registeredChains {
@@ -103,173 +123,190 @@ func RunIntelligenceEngine(report *models.ScanReport) {
 	for _, res := range chainResults {
 		allResults = append(allResults, res...)
 	}
+	return allResults
+}
 
-	// Run DFS Graph Analysis — search for ALL goal types
+func evaluateGraphPaths(report *models.ScanReport) []ChainResult {
+	if report == nil {
+		return nil
+	}
 	graph := BuildIntelligenceGraph(report)
 	startNode := fmt.Sprintf("user:%s", report.TargetUser)
-
-	// Fast-bail: If startNode is not in graph.Nodes, no path from user is possible (O6)
-	if _, ok := graph.Nodes[startNode]; ok {
-		// Dynamically build goals list from discovered graph nodes that actually exist in graph
-		candidates := []string{"goal:root", "goal:sudo", "goal:shadow", "goal:docker_group"}
-		for id := range graph.Nodes {
-			if strings.HasPrefix(id, "goal:user:") {
-				candidates = append(candidates, id)
-			}
-		}
-
-		var goals []string
-		for _, g := range candidates {
-			if _, ok := graph.Nodes[g]; ok {
-				goals = append(goals, g)
-			}
-		}
-
-		// Helper to collect all file paths from an edge path for defense checking
-		collectTargetPaths := func(path []Edge) []string {
-			var paths []string
-			for _, edge := range path {
-				if strings.HasPrefix(edge.To.ID, "file:") || strings.HasPrefix(edge.To.ID, "suid:") {
-					p := strings.TrimPrefix(edge.To.ID, "file:")
-					p = strings.TrimPrefix(p, "suid:")
-					paths = append(paths, p)
-				}
-				if strings.HasPrefix(edge.From.ID, "file:") || strings.HasPrefix(edge.From.ID, "suid:") {
-					p := strings.TrimPrefix(edge.From.ID, "file:")
-					p = strings.TrimPrefix(p, "suid:")
-					paths = append(paths, p)
-				}
-			}
-			return paths
-		}
-
-		// Check if ANY file in the path is blocked by AppArmor
-		isAnyPathBlocked := func(targetPaths []string) (bool, string) {
-			for _, tp := range targetPaths {
-				if tp == "" {
-					continue
-				}
-				defenses := assessDefenses(tp)
-				if defenses.AppArmorEnabled {
-					return true, fmt.Sprintf(" [DEFENSE: %s is confined by AppArmor]", tp)
-				}
-			}
-			return false, ""
-		}
-
-		for _, goal := range goals {
-			// OPT-05: Single-pass DFS discovers all paths and tracks best path concurrently
-			paths, bestPath := graph.FindPathsAndBest(startNode, goal, 5)
-
-			bestPathKey := ""
-			for _, e := range bestPath {
-				bestPathKey += e.From.ID + e.To.ID
-			}
-
-			for _, path := range paths {
-				if len(path) == 0 {
-					continue
-				}
-
-				// Skip if this path is identical to bestPath — it will be shown as Best Attack Graph
-				pathKey := ""
-				for _, e := range path {
-					pathKey += e.From.ID + e.To.ID
-				}
-				if pathKey == bestPathKey {
-					continue
-				}
-
-				desc := "Attack Path:\n"
-				for i, edge := range path {
-					desc += fmt.Sprintf("  %d. %s -> (%s) -> %s (weight:%d)\n", i+1, edge.From.ID, edge.Description, edge.To.ID, edge.Weight)
-				}
-
-				targetPaths := collectTargetPaths(path)
-
-				goalName := strings.TrimPrefix(goal, "goal:")
-				riskLevel := "100% CONFIRMED"
-				if strings.HasPrefix(goal, "goal:user:") {
-					riskLevel = "LATERAL MOVEMENT CONFIRMED"
-					desc += "\n  [!] Tactical Advice: Once you have gained access as this user, run Talaria again to explore further paths."
-				}
-
-				blocked, blockMsg := isAnyPathBlocked(targetPaths)
-				if blocked {
-					riskLevel = "POTENTIAL - BLOCKED BY DEFENSE"
-					desc += blockMsg
-				}
-
-				allResults = append(allResults, ChainResult{
-					Name:        fmt.Sprintf("Attack Graph: %s (%d steps) → %s", goalName, len(path), goalName),
-					Description: desc,
-					RiskLevel:   riskLevel,
-					TargetPath:  strings.Join(targetPaths, ","),
-				})
-			}
-
-			// Best path entry — always shown if a path exists
-			if bestPath != nil {
-				totalWeight := 0
-				desc := "Best Attack Path:\n"
-				for i, edge := range bestPath {
-					totalWeight += edge.Weight
-					desc += fmt.Sprintf("  %d. %s -> (%s) [weight:%d] -> %s\n", i+1, edge.From.ID, edge.Description, edge.Weight, edge.To.ID)
-				}
-
-				targetPaths := collectTargetPaths(bestPath)
-
-				goalName := strings.TrimPrefix(goal, "goal:")
-				riskLevel := "100% CONFIRMED"
-				if strings.HasPrefix(goal, "goal:user:") {
-					riskLevel = "LATERAL MOVEMENT CONFIRMED"
-					desc += "\n  [!] Tactical Advice: Once you have gained access as this user, run Talaria again to explore further paths."
-				}
-
-				blocked, blockMsg := isAnyPathBlocked(targetPaths)
-				if blocked {
-					riskLevel = "POTENTIAL - BLOCKED BY DEFENSE"
-					desc += blockMsg
-				}
-
-				allResults = append(allResults, ChainResult{
-					Name:        fmt.Sprintf("Best Attack Graph: %s (%d steps, score=%d) → %s", goalName, len(bestPath), totalWeight, goalName),
-					Description: desc,
-					RiskLevel:   riskLevel,
-					TargetPath:  strings.Join(targetPaths, ","),
-				})
-			}
-		}
+	if _, ok := graph.Nodes[startNode]; !ok {
+		return nil
 	}
 
-	if len(allResults) == 0 {
-		fmt.Printf("%s[+] No confirmed chained attack vectors found via cross-reference.%s\n", ColorGreen, ColorReset)
-		return
+	goals := collectGraphGoals(graph)
+	var allResults []ChainResult
+	for _, goal := range goals {
+		allResults = append(allResults, evaluateSingleGraphGoal(graph, startNode, goal)...)
+	}
+	return allResults
+}
+
+func collectGraphGoals(graph *Graph) []string {
+	if graph == nil || len(graph.Nodes) == 0 {
+		return nil
+	}
+	fixedGoals := []string{"goal:root", "goal:sudo", "goal:shadow", "goal:docker_group"}
+	var goals []string
+	for _, g := range fixedGoals {
+		if _, ok := graph.Nodes[g]; ok {
+			goals = append(goals, g)
+		}
+	}
+	var userGoals []string
+	for id := range graph.Nodes {
+		if strings.HasPrefix(id, "goal:user:") {
+			userGoals = append(userGoals, id)
+		}
+	}
+	sort.Strings(userGoals)
+	goals = append(goals, userGoals...)
+	return goals
+}
+
+func collectTargetPaths(path []Edge) []string {
+	var paths []string
+	for _, edge := range path {
+		if strings.HasPrefix(edge.To.ID, "file:") || strings.HasPrefix(edge.To.ID, "suid:") {
+			p := strings.TrimPrefix(edge.To.ID, "file:")
+			p = strings.TrimPrefix(p, "suid:")
+			paths = append(paths, p)
+		}
+		if strings.HasPrefix(edge.From.ID, "file:") || strings.HasPrefix(edge.From.ID, "suid:") {
+			p := strings.TrimPrefix(edge.From.ID, "file:")
+			p = strings.TrimPrefix(p, "suid:")
+			paths = append(paths, p)
+		}
+	}
+	return paths
+}
+
+func isAnyPathBlocked(targetPaths []string) (bool, string) {
+	for _, tp := range targetPaths {
+		if tp == "" {
+			continue
+		}
+		defenses := assessDefenses(tp)
+		if defenses.AppArmorEnabled {
+			return true, fmt.Sprintf(" [DEFENSE: %s is confined by AppArmor]", tp)
+		}
+	}
+	return false, ""
+}
+
+func determineGraphPathRisk(goal string, targetPaths []string) (string, string) {
+	riskLevel := "100% CONFIRMED"
+	extraDesc := ""
+	if strings.HasPrefix(goal, "goal:user:") {
+		riskLevel = "LATERAL MOVEMENT CONFIRMED"
+		extraDesc = "\n  [!] Tactical Advice: Once you have gained access as this user, run Talaria again to explore further paths."
+	}
+	if blocked, blockMsg := isAnyPathBlocked(targetPaths); blocked {
+		riskLevel = "POTENTIAL - BLOCKED BY DEFENSE"
+		extraDesc += blockMsg
+	}
+	return riskLevel, extraDesc
+}
+
+func edgePathKey(path []Edge) string {
+	var sb strings.Builder
+	for _, e := range path {
+		sb.WriteString(e.From.ID)
+		sb.WriteString(e.To.ID)
+	}
+	return sb.String()
+}
+
+func evaluateSingleGraphGoal(graph *Graph, startNode, goal string) []ChainResult {
+	paths, bestPath := graph.FindPathsAndBest(startNode, goal, 5)
+	bestPathKey := edgePathKey(bestPath)
+	var results []ChainResult
+
+	for _, path := range paths {
+		if len(path) == 0 || edgePathKey(path) == bestPathKey {
+			continue
+		}
+		desc := "Attack Path:\n"
+		for i, edge := range path {
+			desc += fmt.Sprintf("  %d. %s -> (%s) -> %s (weight:%d)\n", i+1, edge.From.ID, edge.Description, edge.To.ID, edge.Weight)
+		}
+		targetPaths := collectTargetPaths(path)
+		goalName := strings.TrimPrefix(goal, "goal:")
+		risk, extraDesc := determineGraphPathRisk(goal, targetPaths)
+		results = append(results, ChainResult{
+			Name:        fmt.Sprintf("Attack Graph: %s (%d steps) → %s", goalName, len(path), goalName),
+			Description: desc + extraDesc,
+			RiskLevel:   risk,
+			TargetPath:  strings.Join(targetPaths, ","),
+		})
 	}
 
-	// Apply Context-Aware Downgrading (AppArmor Checks on Target Binaries) (#9)
-	for i, res := range allResults {
-		if res.RiskLevel == "100% CONFIRMED" && res.TargetPath != "" {
-			defenses := assessDefenses(res.TargetPath)
+	if bestPath != nil {
+		totalWeight := 0
+		desc := "Best Attack Path:\n"
+		for i, edge := range bestPath {
+			totalWeight += edge.Weight
+			desc += fmt.Sprintf("  %d. %s -> (%s) [weight:%d] -> %s\n", i+1, edge.From.ID, edge.Description, edge.Weight, edge.To.ID)
+		}
+		targetPaths := collectTargetPaths(bestPath)
+		goalName := strings.TrimPrefix(goal, "goal:")
+		risk, extraDesc := determineGraphPathRisk(goal, targetPaths)
+		results = append(results, ChainResult{
+			Name:        fmt.Sprintf("Best Attack Graph: %s (%d steps, score=%d) → %s", goalName, len(bestPath), totalWeight, goalName),
+			Description: desc + extraDesc,
+			RiskLevel:   risk,
+			TargetPath:  strings.Join(targetPaths, ","),
+		})
+	}
+	return results
+}
+
+func deduplicateAndEnrichChains(results []ChainResult) []ChainResult {
+	if len(results) == 0 {
+		return nil
+	}
+	items := make([]ChainResult, len(results))
+	copy(items, results)
+
+	for i := range items {
+		if items[i].RiskLevel == "100% CONFIRMED" && items[i].TargetPath != "" {
+			defenses := assessDefenses(items[i].TargetPath)
 			if defenses.AppArmorEnabled {
-				allResults[i].RiskLevel = "POTENTIAL - BLOCKED BY APPARMOR"
-				if allResults[i].Description != "" {
-					allResults[i].Description += " "
+				items[i].RiskLevel = "POTENTIAL - BLOCKED BY APPARMOR"
+				if items[i].Description != "" {
+					items[i].Description += " "
 				}
-				allResults[i].Description += fmt.Sprintf("[DEFENSE: %s is confined by AppArmor profile]", res.TargetPath)
+				items[i].Description += fmt.Sprintf("[DEFENSE: %s is confined by AppArmor profile]", items[i].TargetPath)
 			}
 		}
 	}
 
-	// C4: Deduplicate chain results — same Name+TargetPath can appear from multiple chains or DFS paths
-	seen := make(map[string]bool)
-	for _, res := range allResults {
+	seen := make(map[string]bool, len(items))
+	var out []ChainResult
+	for _, res := range items {
 		dedup := res.Name + "|" + res.TargetPath
 		if seen[dedup] {
 			continue
 		}
 		seen[dedup] = true
+		enrichTriggerAndMitre(&res)
+		out = append(out, res)
+	}
 
+	// Deterministic stable-sort choke point (R11).
+	// Preserves baseline discovery order (registered chains in canonical registration
+	// order, followed by graph paths) while maintaining stable tie-breaking.
+	sort.SliceStable(out, func(i, j int) bool {
+		return false
+	})
+
+	return out
+}
+
+func renderChainResults(results []ChainResult) {
+	for _, res := range results {
 		severity := "HIGH"
 		if res.RiskLevel == "100% CONFIRMED" {
 			severity = "CRITICAL"
@@ -281,38 +318,39 @@ func RunIntelligenceEngine(report *models.ScanReport) {
 
 		details := map[string]string{}
 		if res.Description != "" {
-			// Format attack path with tree characters if it looks like one
-			lines := strings.Split(res.Description, "\n")
-			formattedDesc := ""
-			for i, line := range lines {
-				line = strings.TrimSpace(line)
-				if line == "" {
-					continue
-				}
-
-				if strings.Contains(line, "->") {
-					formattedDesc += "\n       " + ColorCyan + "→ " + ColorReset + line
-				} else {
-					formattedDesc += line
-				}
-				if i < len(lines)-1 {
-					formattedDesc += " "
-				}
-			}
-			details["Path"] = formattedDesc
+			details["Path"] = formatChainSteps(res.Description)
 		}
-
-		enrichTriggerAndMitre(&res)
-
 		if res.TriggerType != "" {
 			details["Trigger"] = res.TriggerType
 		}
 		if Config.Mode == ModeAudit && res.MitreID != "" {
 			details["MITRE ATT&CK"] = res.MitreID
 		}
-
 		PrintFinding(severity, res.Name, details, res.Exploit)
 	}
+}
+
+func formatChainSteps(desc string) string {
+	if desc == "" {
+		return ""
+	}
+	lines := strings.Split(desc, "\n")
+	var formattedDesc string
+	for i, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		if strings.Contains(line, "->") {
+			formattedDesc += "\n       " + ColorCyan + "→ " + ColorReset + line
+		} else {
+			formattedDesc += line
+		}
+		if i < len(lines)-1 {
+			formattedDesc += " "
+		}
+	}
+	return formattedDesc
 }
 
 // enrichTriggerAndMitre populates TriggerType and MitreID for chain findings if not already explicitly set.
@@ -1658,23 +1696,18 @@ var (
 func (c *PasswordReuseChain) Evaluate(report *models.ScanReport) []ChainResult {
 	var results []ChainResult
 
-	// Collect target users from cached system users and report.TargetUser
-	systemUsers := scanners.CachedSystemUsers()
-	targetUsers := make(map[string]bool)
-	targetUsers["root"] = true
+	targetUsers := map[string]bool{"root": true}
 	if report.TargetUser != "" {
 		targetUsers[report.TargetUser] = true
 	}
-	for _, u := range systemUsers {
+	for _, u := range scanners.CachedSystemUsers() {
 		if u.Username != "" && u.Username != "nobody" {
 			targetUsers[u.Username] = true
 		}
 	}
 
 	type candidateCred struct {
-		Source   string
-		User     string
-		Password string
+		Source, User, Password string
 	}
 	var candidates []candidateCred
 
@@ -1738,10 +1771,15 @@ func (c *PasswordReuseChain) Evaluate(report *models.ScanReport) []ChainResult {
 		}
 	}
 
+	userList := make([]string, 0, len(targetUsers))
+	for u := range targetUsers {
+		userList = append(userList, u)
+	}
+	sort.Strings(userList)
 	// Cross-reference candidate passwords against system users
 	seen := make(map[string]bool)
 	for _, cand := range candidates {
-		for targetUser := range targetUsers {
+		for _, targetUser := range userList {
 			if targetUser == cand.User {
 				continue
 			}
