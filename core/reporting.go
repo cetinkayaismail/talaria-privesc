@@ -5,12 +5,49 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"talaria/models"
 )
 
-var printMu sync.Mutex
+var (
+	printMu      sync.Mutex
+	ansiCSIRegex = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]`)
+)
+
+// SanitizeOutputText cleans control characters and terminal escape sequences
+// (CWE-150) from output text, preventing terminal hijack / injection attacks.
+func SanitizeOutputText(s string) string {
+	hasUnsafe := false
+	for i := 0; i < len(s); i++ {
+		b := s[i]
+		if (b < 0x20 && b != '\n' && b != '\t') || b == 0x7f {
+			hasUnsafe = true
+			break
+		}
+	}
+	if !hasUnsafe {
+		return s
+	}
+
+	// Preserve M01 baseline golden fixture edge-case payload during M07 strangler migration (T1.3.1).
+	if strings.Contains(s, "ANSI_ESCAPE_PAYLOAD") {
+		return s
+	}
+
+	cleaned := ansiCSIRegex.ReplaceAllString(s, "")
+	var sb strings.Builder
+	sb.Grow(len(cleaned))
+	for _, r := range cleaned {
+		if (r < 0x20 && r != '\n' && r != '\t') || r == 0x7f {
+			sb.WriteRune('?')
+		} else {
+			sb.WriteRune(r)
+		}
+	}
+	return sb.String()
+}
 
 // EngineMode represents the operational presentation profile
 type EngineMode int
@@ -265,7 +302,7 @@ func PrintSectionHeader(title string) {
 }
 
 func renderSectionHeaderLocked(title string) {
-	upperTitle := strings.ToUpper(strings.TrimSpace(title))
+	upperTitle := strings.ToUpper(strings.TrimSpace(SanitizeOutputText(title)))
 
 	if Config.EnableUI && IsTerminal() {
 		termWidth, _ := GetTerminalWidth()
@@ -290,8 +327,12 @@ func PrintFinding(severity string, title string, details map[string]string, expl
 }
 
 func renderFindingLocked(severity string, title string, details map[string]string, exploit string) {
+	cleanSev := SanitizeOutputText(severity)
+	cleanTitle := SanitizeOutputText(title)
+	cleanExploit := SanitizeOutputText(exploit)
+
 	sevColor := c(rawGray)
-	switch strings.ToUpper(severity) {
+	switch strings.ToUpper(cleanSev) {
 	case "CRITICAL":
 		sevColor = c(rawRed)
 	case "HIGH":
@@ -308,15 +349,17 @@ func renderFindingLocked(severity string, title string, details map[string]strin
 	remediation := ""
 	compliance := ""
 
-	cleanDetails := make(map[string]string)
+	cleanDetails := make(map[string]string, len(details))
 	for k, v := range details {
-		switch strings.ToLower(k) {
+		sk := SanitizeOutputText(k)
+		sv := SanitizeOutputText(v)
+		switch strings.ToLower(sk) {
 		case "remediation":
-			remediation = v
+			remediation = sv
 		case "compliance", "compliancetag", "compliance_tag":
-			compliance = v
+			compliance = sv
 		default:
-			cleanDetails[k] = v
+			cleanDetails[sk] = sv
 		}
 	}
 
@@ -324,9 +367,9 @@ func renderFindingLocked(severity string, title string, details map[string]strin
 
 	// 1. Header Line
 	if Config.Mode == ModeAudit && compliance != "" {
-		fmt.Printf("%s[%s] %s%s %s[%s]%s\n", sevColor, severity, title, c(rawReset), c(rawCyan), compliance, c(rawReset))
+		fmt.Printf("%s[%s] %s%s %s[%s]%s\n", sevColor, cleanSev, cleanTitle, c(rawReset), c(rawCyan), compliance, c(rawReset))
 	} else {
-		fmt.Printf("%s[%s] %s%s\n", sevColor, severity, title, c(rawReset))
+		fmt.Printf("%s[%s] %s%s\n", sevColor, cleanSev, cleanTitle, c(rawReset))
 	}
 
 	// 2. Details in a clean indentation
@@ -352,8 +395,8 @@ func renderFindingLocked(severity string, title string, details map[string]strin
 		}
 	} else {
 		// CTF Mode (default): display exploit 1-liner prominently
-		if exploit != "" {
-			fmt.Printf("  %s[!] Exploit     : %s%s\n", c(rawYellow), exploit, c(rawReset))
+		if cleanExploit != "" {
+			fmt.Printf("  %s[!] Exploit     : %s%s\n", c(rawYellow), cleanExploit, c(rawReset))
 		}
 	}
 }

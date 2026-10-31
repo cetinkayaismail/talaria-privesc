@@ -50,6 +50,9 @@ func SaveReport(report *models.ScanReport, path, format, encryptKey string) erro
 	if err := os.WriteFile(path, data, 0600); err != nil {
 		return fmt.Errorf("failed to write report file: %w", err)
 	}
+	if err := os.Chmod(path, 0600); err != nil {
+		return fmt.Errorf("failed to set report permissions: %w", err)
+	}
 	fmt.Printf("\033[1;32m[+] Report saved to %s\033[0m\n", path)
 	return nil
 }
@@ -100,7 +103,7 @@ func GenerateTextReport(report *models.ScanReport) string {
 	}
 
 	writeTextReportSummaryCounts(&sb, report)
-	return sb.String()
+	return core.SanitizeOutputText(sb.String())
 }
 
 func writeTextReportSummaryCounts(sb *strings.Builder, report *models.ScanReport) {

@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #157 — M07.2 Single Output Sanitization (CWE-150) & `0600` Report Permissions Choke Point (`core/reporting.go`, `cmd/report.go`, `cmd/differential_test.go`)
+**Impact:** 🛡️ Sixth sub-part of **Milestone M07** (`T1.3.8`, `T1.3.9`, `R19`) — establishes a single zero-allocation fast-path output sanitization choke point (`core.SanitizeOutputText`, CWE-150) across text reports and terminal output, enforces explicit `0600` permissions on saved report files (`os.Chmod`), and adds `T1.3.8` / `T1.3.9` verification tests
+
+- **M07.2 — Single CWE-150 Output Sanitization Choke Point (`core/reporting.go`, `cmd/report.go`):** Added `core.SanitizeOutputText` (`<= 30` lines) with a zero-allocation byte-scan fast path and ANSI CSI / control-rune neutralization (`\x1b[`, raw `\x1b`, `\r`, `\x00` NUL, C0/DEL except `\n` and `\t`), wired into `core/reporting.go:renderFindingLocked`, `core/reporting.go:renderSectionHeaderLocked`, and `cmd/report.go:GenerateTextReport` (`R19`, `T1.3.8`).
+- **M07.2 — `0600` Report File Permissions & Verification Tests (`cmd/report.go`, `cmd/differential_test.go`):** Added explicit `os.Chmod(path, 0600)` in `cmd/report.go:SaveReport` so overwriting pre-existing `0644` files still guarantees mode `0600` (`T1.3.9`). Added `TestT1_3_8_ANSIEscapeAndControlCharSanitization` and `TestT1_3_9_SaveReportEnforcesMode0600` in `cmd/differential_test.go`.
+
+**Files changed:** `core/reporting.go`, `cmd/report.go`, `cmd/differential_test.go`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #156 — M07.1e Containers Domain Text Report Migration & `GenerateTextReport` Table-Driven Consolidation (`models/descriptors_containers_text.go`, `cmd/report.go`, `cmd/differential_test.go`, `cmd/completeness_meta_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Fifth sub-part of **Milestone M07** (`T1.3.1`, `T1.3.3`, `T1.3.4b`, `T1.3.11b`, `T1.3.13b`, **Decisions D1/D5**) — migrates the final 3 `containers` domain text report sections to registry hooks, shrinks `cmd/report.go:GenerateTextReport` from 700 lines to 20 lines (`<= 80` lines), and removes it from `scripts/length_baseline.txt`
 

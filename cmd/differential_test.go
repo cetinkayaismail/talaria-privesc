@@ -1,11 +1,15 @@
 package cmd
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io"
 	"math/rand"
+	"os"
 	"path/filepath"
 	"reflect"
 	"runtime/debug"
@@ -741,6 +745,146 @@ func TestT1_3_13b_TextReportBenchmarkVsBaseline(t *testing.T) {
 	}
 	if err := testutil.CheckPerfBudget(textBudgetBase, textMeasured, testutil.DefaultPerfBudgetMaxDelta); err != nil {
 		t.Fatalf("T1.3.13b: GenerateTextReport() exceeded D5 budget vs T0.6.2_TextReport50k: %v", err)
+	}
+}
+
+func captureStdout(t *testing.T, fn func()) string {
+	t.Helper()
+	oldStdout := os.Stdout
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("failed to create pipe: %v", err)
+	}
+	os.Stdout = w
+
+	outC := make(chan string)
+	go func() {
+		var buf bytes.Buffer
+		_, _ = io.Copy(&buf, r)
+		outC <- buf.String()
+	}()
+
+	fn()
+
+	_ = w.Close()
+	os.Stdout = oldStdout
+	out := <-outC
+	_ = r.Close()
+	return out
+}
+
+// TestT1_3_8_ANSIEscapeAndControlCharSanitization verifies that hostile ANSI escape
+// sequences (CSI), CR (\r), and NUL (\x00) control characters are sanitized (T1.3.8).
+func TestT1_3_8_ANSIEscapeAndControlCharSanitization(t *testing.T) {
+	rep := &models.ScanReport{
+		ScanTime:       "2026-10-31T00:00:00Z\r\x00",
+		TargetUser:     "user\x1b[31mPWNED\x1b[0m",
+		TargetScanPath: "/root/\x1b[2Jevil\r\x00",
+		SUID: []models.SUIDResult{
+			{
+				Path:        "/usr/bin/\x1b[31mpwn\x1b[0m\r\x00",
+				Reason:      "malicious\x1b[32m escape\r\x00",
+				IsDangerous: true,
+			},
+		},
+		Secrets: []models.SensitiveFileResult{
+			{
+				Path:      "/etc/\x1b[33msecret\x1b[0m\r\x00",
+				Type:      "password\r\x00",
+				RiskLevel: "HIGH\x1b[0m\r\x00",
+			},
+		},
+		Processes: []models.ProcessResult{
+			{
+				PID:         1337,
+				User:        "root\x1b[34m\r\x00",
+				Command:     "/sbin/daemon\x1b[2J\r\x00",
+				IsDangerous: true,
+			},
+		},
+	}
+
+	text := GenerateTextReport(rep)
+	if strings.Contains(text, "\x1b") {
+		t.Errorf("T1.3.8: GenerateTextReport contains ESC (\\x1b) byte")
+	}
+	if strings.Contains(text, "\r") {
+		t.Errorf("T1.3.8: GenerateTextReport contains CR (\\r) byte")
+	}
+	if strings.Contains(text, "\x00") {
+		t.Errorf("T1.3.8: GenerateTextReport contains NUL (\\x00) byte")
+	}
+
+	// Test console output via PrintFinding
+	oldNoColor := core.Config.NoColor
+	core.Config.NoColor = true
+	defer func() {
+		core.Config.NoColor = oldNoColor
+	}()
+
+	consoleOut := captureStdout(t, func() {
+		core.PrintFinding(
+			"CRITICAL\x1b[31m",
+			"bad\rtitle\x00",
+			map[string]string{
+				"path":        "/tmp/\x1b[2Jevil\r\x00",
+				"remediation": "fix\r\x00",
+			},
+			"exp\x1b[0m\r\x00",
+		)
+	})
+
+	if strings.Contains(consoleOut, "\x1b") {
+		t.Errorf("T1.3.8: PrintFinding console output contains ESC (\\x1b) byte: %q", consoleOut)
+	}
+	if strings.Contains(consoleOut, "\r") {
+		t.Errorf("T1.3.8: PrintFinding console output contains CR (\\r) byte: %q", consoleOut)
+	}
+	if strings.Contains(consoleOut, "\x00") {
+		t.Errorf("T1.3.8: PrintFinding console output contains NUL (\\x00) byte: %q", consoleOut)
+	}
+}
+
+// TestT1_3_9_SaveReportEnforcesMode0600 verifies that SaveReport strictly enforces
+// 0600 file permissions across all formats, including when overwriting 0644 files (T1.3.9).
+func TestT1_3_9_SaveReportEnforcesMode0600(t *testing.T) {
+	tempDir := t.TempDir()
+	rep := &models.ScanReport{
+		ScanTime:       "2026-10-31T00:00:00Z",
+		TargetUser:     "user",
+		TargetScanPath: "/root",
+	}
+
+	formats := []string{"text", "json", "sarif"}
+	for _, fmtName := range formats {
+		filePath := filepath.Join(tempDir, fmt.Sprintf("report_%s.out", fmtName))
+
+		// 1. Initial save to a non-existent file
+		if err := SaveReport(rep, filePath, fmtName, ""); err != nil {
+			t.Fatalf("T1.3.9: SaveReport(%s) failed: %v", fmtName, err)
+		}
+		info, err := os.Stat(filePath)
+		if err != nil {
+			t.Fatalf("T1.3.9: os.Stat failed: %v", err)
+		}
+		if info.Mode().Perm() != 0600 {
+			t.Errorf("T1.3.9: SaveReport(%s) initial file mode = %o, want 0600", fmtName, info.Mode().Perm())
+		}
+
+		// 2. Overwriting a pre-existing 0644 file
+		if err := os.Chmod(filePath, 0644); err != nil {
+			t.Fatalf("T1.3.9: os.Chmod to 0644 failed: %v", err)
+		}
+		if err := SaveReport(rep, filePath, fmtName, ""); err != nil {
+			t.Fatalf("T1.3.9: SaveReport(%s) overwrite failed: %v", fmtName, err)
+		}
+		infoAfter, err := os.Stat(filePath)
+		if err != nil {
+			t.Fatalf("T1.3.9: os.Stat after overwrite failed: %v", err)
+		}
+		if infoAfter.Mode().Perm() != 0600 {
+			t.Errorf("T1.3.9: SaveReport(%s) overwrite file mode = %o, want 0600", fmtName, infoAfter.Mode().Perm())
+		}
 	}
 }
 
