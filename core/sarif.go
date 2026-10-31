@@ -237,6 +237,9 @@ func (b *sarifBuilder) addNormalizedFinding(f models.NormalizedFinding) {
 	remediation := f.Remediation
 	complianceTag := f.ComplianceTag
 	switch f.SARIFRule.ID {
+	case "TAL-CONT-001":
+		rawSeverity = "HIGH"
+		path = ""
 	case "TAL-CRON-001":
 		rawSeverity = "CRITICAL"
 	case "TAL-ENVF-001":
@@ -292,76 +295,29 @@ func mapRiskToSARIFLevel(riskLevel string) string {
 	}
 }
 
+// sarifSections defines the exact 20 ScanReport sections mapping to the 19 frozen
+// Decision D3 SARIF rules, evaluated in deterministic order.
+var sarifSections = []string{
+	"Secrets", "SecretContent",
+	"SUID", "SGID",
+	"SudoPrivileges", "SudoTokens", "SudoersDropin",
+	"Capabilities", "Writeable",
+	"CronJobs", "CronDirResults",
+	"Wildcards", "PythonHijack",
+	"NFSExports",
+	"ContainerEscape",
+	"EnvFileResults", "Logrotate",
+	"ProcEnvResults",
+	"DockerSockets",
+	"TmpfilesD",
+}
+
 // GenerateSARIFReport serializes a ScanReport into standardized SARIF v2.1.0 JSON.
 func GenerateSARIFReport(report *models.ScanReport) ([]byte, error) {
 	builder := newSARIFBuilder()
-
-	// 1. Secrets (creds domain)
-	addSectionSARIFFindings(builder, report, "Secrets")
-	addSectionSARIFFindings(builder, report, "SecretContent")
-
-	// 2. SUID / SGID (fs domain)
-	addSectionSARIFFindings(builder, report, "SUID")
-	addSectionSARIFFindings(builder, report, "SGID")
-
-	// 3. Sudo Privileges & Tokens (creds domain)
-	addSectionSARIFFindings(builder, report, "SudoPrivileges")
-	addSectionSARIFFindings(builder, report, "SudoTokens")
-	addSectionSARIFFindings(builder, report, "SudoersDropin")
-
-	// 4. POSIX File Capabilities & 5. Writable System Files (fs domain)
-	addSectionSARIFFindings(builder, report, "Capabilities")
-	addSectionSARIFFindings(builder, report, "Writeable")
-
-	// 6. Cron Jobs & Drop-in Directories (system domain)
-	addSectionSARIFFindings(builder, report, "CronJobs")
-	addSectionSARIFFindings(builder, report, "CronDirResults")
-
-	// 7. Wildcards in Shell Scripts & 8. Python Hijacking (fs domain)
-	addSectionSARIFFindings(builder, report, "Wildcards")
-	addSectionSARIFFindings(builder, report, "PythonHijack")
-
-	// 9. NFS Exports (no_root_squash) (net domain)
-	addSectionSARIFFindings(builder, report, "NFSExports")
-
-	// 10. Container Breakouts
-	for _, ce := range report.ContainerEscape {
-		if !ce.IsDangerous {
-			continue
-		}
-		msg := fmt.Sprintf("Container breakout vector '%s': %s", ce.Vector, ce.Reason)
-		builder.addResult(
-			"TAL-CONT-001", "ContainerEscapeVector",
-			"Exposed Docker socket or privileged container escape vector",
-			"Container possesses mounted docker.sock, dangerous capabilities, or host IPC namespaces.",
-			"HIGH", "", msg, ce.Remediation, ce.ComplianceTag, "",
-			[]string{"security", "container", "docker"},
-		)
+	for _, sec := range sarifSections {
+		addSectionSARIFFindings(builder, report, sec)
 	}
-
-	// 11. Systemd EnvironmentFile & 12. Logrotate Configurations (system domain)
-	addSectionSARIFFindings(builder, report, "EnvFileResults")
-	addSectionSARIFFindings(builder, report, "Logrotate")
-
-	// 13. Process Environment Secrets (creds domain)
-	addSectionSARIFFindings(builder, report, "ProcEnvResults")
-
-	for _, ds := range report.DockerSockets {
-		if !ds.IsDangerous {
-			continue
-		}
-		msg := fmt.Sprintf("Accessible container daemon socket '%s': %s", ds.Path, ds.Reason)
-		builder.addResult(
-			"TAL-DOCKER-001", "AccessibleDockerSocket",
-			"Accessible container daemon socket allows root filesystem takeover",
-			"The Docker/Container UNIX domain socket is writable or accessible by an unprivileged user, granting root access via container mounts.",
-			ds.RiskLevel, ds.Path, msg, ds.Remediation, ds.ComplianceTag, ds.ExploitHint,
-			[]string{"security", "privilege-escalation", "docker", "containers"},
-		)
-	}
-
-	// 14. systemd-tmpfiles (fs domain)
-	addSectionSARIFFindings(builder, report, "TmpfilesD")
 
 	// Build Invocations with Enterprise Summary Metrics
 	invocations := []SARIFInvocation{

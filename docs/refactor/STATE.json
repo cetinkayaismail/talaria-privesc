@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M06",
- "next_subpart": "M06: 2e. SARIF migration: containers domain group.",
+ "next_subpart": "M06: 3. Delete legacy counters and legacy SARIF + run Lab E2E.",
  "status": {
   "M00": "done",
   "M01": "done",

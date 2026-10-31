@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #150 — M06.2e Containers Domain SARIF Migration, 1,000-Seed SARIF Differential & `GenerateSARIFReport` Length Shrink (`core/sarif.go`, `cmd/differential_test.go`, `cmd/sarif_legacy_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Sixth sub-part of **Milestone M06** (`T1.3.4a`, `T1.3.5`, `T1.3.6`, `T1.3.11a`, **Decision D3**) — delegates the final 2 `containers` domain SARIF sections (`ContainerEscape`, `DockerSockets`) to section registry extractors, shrinks `core/sarif.go:GenerateSARIFReport` from 318 to 45 lines (`<= 80` lines), removes it from `scripts/length_baseline.txt`, and verifies byte-identical SARIF output across 1,000 seeded random reports
+
+- **M06.2e — Containers Domain Registry-Driven SARIF & `GenerateSARIFReport` Shrink (`core/sarif.go`, `scripts/length_baseline.txt`):** Replaced manual extraction loops in `core/sarif.go:GenerateSARIFReport` for `ContainerEscape` (`TAL-CONT-001`) and `DockerSockets` (`TAL-DOCKER-001`) and consolidated the 20 ordered section calls into `sarifSections`, reducing `GenerateSARIFReport` from 318 lines to 45 lines (`<= 80` lines, `T1.3.11a`) and removing `core/sarif.go:GenerateSARIFReport` from `scripts/length_baseline.txt`. Updated `addNormalizedFinding` to preserve the exact legacy D3 SARIF rule attributes for `TAL-CONT-001` (`HIGH` severity and omitted physical artifact location), keeping `report.golden.sarif` 100% byte-identical.
+- **M06.2e — 1,000-Seed SARIF Differential & Function-Length Guard (`cmd/differential_test.go`, `cmd/sarif_legacy_test.go`):** Added test-only `legacyGenerateSARIFReport` in `cmd/sarif_legacy_test.go` (retained until deletion in `M06.3`) and extended `TestT1_3_4a_DifferentialCountsAcrossOneThousandSeededReports` to assert byte-identical SARIF output across all 1,000 seeded random reports (`T1.3.4a`). Extended `TestT1_3_11a_SeverityCountingFunctionLengths` to assert `core/sarif.go:GenerateSARIFReport <= 80` lines (`T1.3.11a`).
+
+**Files changed:** `core/sarif.go`, `cmd/differential_test.go`, `cmd/sarif_legacy_test.go` *(new)*, `scripts/length_baseline.txt`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #149 — M06.2d Credentials Domain SARIF Migration (`core/sarif.go`)
 **Impact:** 🔧 Fifth sub-part of **Milestone M06** (`T1.3.5`, `T1.3.6`, **Decision D3**) — delegates the 5 `creds` domain SARIF sections (`Secrets`, `SecretContent`, `SudoPrivileges`, `SudoTokens`, `ProcEnvResults`) in `core/sarif.go` to section registry extractors while preserving byte-identical D3 SARIF output
 

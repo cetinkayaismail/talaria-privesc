@@ -67,6 +67,19 @@ func TestT1_3_4a_DifferentialCountsAcrossOneThousandSeededReports(t *testing.T) 
 			t.Fatalf("T1.3.4a (iter %d, audit=%v): CountBySeverity() = (%d, %d, %d), want (%d, %d, %d) from cmd.countFindingsBySeverity",
 				iter, isAudit, gotC, gotH, gotM, cmdC, cmdH, cmdM)
 		}
+
+		newSARIF, errNew := core.GenerateSARIFReport(rep)
+		if errNew != nil {
+			t.Fatalf("T1.3.4a (iter %d): GenerateSARIFReport failed: %v", iter, errNew)
+		}
+		legacySARIF, errLeg := legacyGenerateSARIFReport(rep)
+		if errLeg != nil {
+			t.Fatalf("T1.3.4a (iter %d): legacyGenerateSARIFReport failed: %v", iter, errLeg)
+		}
+		if string(newSARIF) != string(legacySARIF) {
+			t.Fatalf("T1.3.4a (iter %d): SARIF mismatch between registry and legacy:\n--- GOT (registry) ---\n%s\n--- WANT (legacy) ---\n%s",
+				iter, string(newSARIF), string(legacySARIF))
+		}
 	}
 }
 
@@ -121,6 +134,39 @@ func populateRandomElem(rng *rand.Rand, elem reflect.Value) {
 	if np := elem.FieldByName("NoPassword"); np.IsValid() && np.CanSet() && np.Kind() == reflect.Bool {
 		np.SetBool(rng.Intn(3) == 0)
 	}
+	if vf := elem.FieldByName("Vector"); vf.IsValid() && vf.CanSet() && vf.Kind() == reflect.String {
+		vf.SetString("PrivilegedContainer")
+	}
+	if rf := elem.FieldByName("Reason"); rf.IsValid() && rf.CanSet() && rf.Kind() == reflect.String {
+		rf.SetString("Vector allows root escape")
+	}
+	if sf := elem.FieldByName("Snippet"); sf.IsValid() && sf.CanSet() && sf.Kind() == reflect.String {
+		sf.SetString("token=12345")
+	}
+	if rf := elem.FieldByName("Remediation"); rf.IsValid() && rf.CanSet() && rf.Kind() == reflect.String {
+		rf.SetString("chmod 0600 /path")
+	}
+	if cf := elem.FieldByName("ComplianceTag"); cf.IsValid() && cf.CanSet() && cf.Kind() == reflect.String {
+		cf.SetString("CIS-Docker-5.4")
+	}
+	if ef := elem.FieldByName("ExploitHint"); ef.IsValid() && ef.CanSet() && ef.Kind() == reflect.String {
+		ef.SetString("run exploit command")
+	}
+	if pf := elem.FieldByName("ConfigPath"); pf.IsValid() && pf.CanSet() && pf.Kind() == reflect.String {
+		pf.SetString("/etc/logrotate.d/test")
+	}
+	if ef := elem.FieldByName("EnvFilePath"); ef.IsValid() && ef.CanSet() && ef.Kind() == reflect.String {
+		ef.SetString("/etc/default/app")
+	}
+	if sf := elem.FieldByName("ServiceName"); sf.IsValid() && sf.CanSet() && sf.Kind() == reflect.String {
+		sf.SetString("app.service")
+	}
+	if it := elem.FieldByName("InjectionType"); it.IsValid() && it.CanSet() && it.Kind() == reflect.String {
+		it.SetString("LD_PRELOAD")
+	}
+	if iw := elem.FieldByName("IsWritable"); iw.IsValid() && iw.CanSet() && iw.Kind() == reflect.Bool {
+		iw.SetBool(rng.Intn(2) == 1)
+	}
 	if vf := elem.FieldByName("Vulnerabilities"); vf.IsValid() && vf.CanSet() && vf.Kind() == reflect.Slice {
 		patchStatuses := []string{"likely_patched", "unpatched", "unknown"}
 		sub := models.KernelVulnerability{
@@ -166,6 +212,7 @@ func TestT1_3_11a_SeverityCountingFunctionLengths(t *testing.T) {
 
 	checkFn("models/section_registry.go", "CountBySeverity")
 	checkFn("core/reporting.go", "PrintSummary")
+	checkFn("core/sarif.go", "GenerateSARIFReport")
 }
 
 // TestT1_3_13a_CountBySeverityBenchmarkVsBaseline verifies that CountBySeverity() performance
