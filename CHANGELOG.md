@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #163 — M08.2c Services & Cron Domain Module Runners (`cmd/modules_services_cron.go`, `cmd/dispatch.go`, `cmd/dispatch_helpers_test.go`)
+**Impact:** 🔧 Fourth sub-part of **Milestone M08** (`T2.1.1`, `T2.1.2`, `T2.1.3`, `T2.1.4`) — extracts the 12 services & cron domain module runners (`cronjobs`, `initscripts`, `logrotate`, `environmentfile`, `services`, `polkit`, `systemdoverrides`, `udev`, `crondirs`, `auditd`, `at_jobs`, `xinetd`) from `cmd/dispatch.go` into `cmd/modules_services_cron.go` (`<= 45` lines per function)
+
+- **M08.2c — Services & Cron Module Runners (`cmd/modules_services_cron.go`, `cmd/dispatch.go`, `cmd/dispatch_helpers_test.go`):** Created `cmd/modules_services_cron.go` (359 lines, every function `<= 45` lines) containing `servicesCronModuleDescriptors()` and named runner functions (`runCronJobsModule`, `scanCronJobsList`, `scanSystemdTimersList`, `scanWildcardInjectionsList`, `runInitScriptsModule`, `runLogrotateModule`, `runEnvironmentFileModule`, `runServicesModule`, `runPolkitModule`, `runSystemdOverridesModule`, `runUdevModule`, `runCronDirsModule`, `runAuditdModule`, `runAtJobsModule`, `runXinetdModule`). Rewired the 12 services & cron descriptors in `cmd/dispatch.go:BuildModuleRegistry` (shrinking `cmd/dispatch.go` from 1,313 to 995 lines) and extended `TestT2_1_3_ModulesAgainstEmptyFixtureRoot` / `TestT2_1_4_ModulesAgainstPositiveFixture` to cover the services & cron domain while preserving exact registry order (`T0.3.1`) and console output golden parity (`T0.2.9`).
+
+**Files changed:** `cmd/modules_services_cron.go` *(new)*, `cmd/dispatch.go`, `cmd/dispatch_helpers_test.go`, `CHANGELOG.md`
+
+---
+
 ### #162 — M08.2b Credentials Domain Module Runners (`cmd/modules_credentials.go`, `cmd/dispatch.go`, `cmd/dispatch_helpers_test.go`)
 **Impact:** 🔧 Third sub-part of **Milestone M08** (`T2.1.1`, `T2.1.2`, `T2.1.3`, `T2.1.4`, `T2.1.5`) — extracts the 9 credentials domain module runners (`secrets`, `sudo`, `groups`, `sshkeys`, `sessions`, `history`, `pam`, `procenv`, `sudoers_dropin`) from `cmd/dispatch.go` into `cmd/modules_credentials.go` (`<= 45` lines per function)
 

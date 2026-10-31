@@ -94,77 +94,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 			Aliases: []string{"cron", "wildcards"},
 			Phase:   1,
 			NeedsIO: true,
-			Run: func(ctx *DispatchContext) error {
-				sec := core.NewSection("Cron Jobs & Timers")
-
-				results, err := scanners.ScanCronJobs()
-				if err == nil {
-					ctx.Mu.Lock()
-					ctx.Report.CronJobs = results
-					ctx.Mu.Unlock()
-					for _, r := range results {
-						risk := r.RiskLevel
-						if risk == "" {
-							if r.IsDangerous {
-								risk = "CRITICAL"
-							} else if r.IsRootJob {
-								risk = "INFO"
-							}
-						}
-						if r.IsDangerous {
-							title := "CronJob Found"
-							if strings.Contains(strings.ToLower(r.Reason), "anomalous") || strings.Contains(strings.ToLower(r.Reason), "suspicious") {
-								title = "Suspicious Root CronJob"
-							}
-							sec.AddFinding(risk, title, map[string]string{
-								"Command": r.Command,
-								"Reason":  r.Reason,
-							}, r.Remediation)
-						} else if r.IsRootJob {
-							sec.AddFinding("INFO", "Root CronJob", map[string]string{
-								"Command": r.Command,
-							}, r.Remediation)
-						}
-					}
-				}
-
-				systemdResults, err := scanners.ScanSystemdTimers()
-				if err == nil {
-					ctx.Mu.Lock()
-					ctx.Report.SystemdTimers = systemdResults
-					ctx.Mu.Unlock()
-					for _, r := range systemdResults {
-						if r.IsDangerous {
-							sec.AddFinding("CRITICAL", "Systemd Timer Found", map[string]string{
-								"Path":   r.Path,
-								"Reason": r.Reason,
-							}, r.Remediation)
-						}
-					}
-				}
-
-				wildcardResults, err := scanners.ScanWildcardInjections()
-				if err == nil {
-					ctx.Mu.Lock()
-					ctx.Report.Wildcards = wildcardResults
-					ctx.Mu.Unlock()
-					for _, r := range wildcardResults {
-						if r.IsDangerous {
-							sec.AddFinding(r.RiskLevel, "Wildcard Injection Target", map[string]string{
-								"Command":     r.Command,
-								"Utility":     r.VulnerableCmd,
-								"WorkingDir":  r.WorkingDir,
-								"Source":      r.SourceFile,
-								"Reason":      r.Reason,
-								"ExploitHint": r.ExploitHint,
-							}, r.Remediation)
-						}
-					}
-				}
-
-				ctx.Out.FlushSection(sec)
-				return nil
-			},
+			Run:     runCronJobsModule,
 		},
 		{
 			Name:    "sudo",
@@ -305,82 +235,21 @@ func BuildModuleRegistry() []ModuleDescriptor {
 			Aliases: []string{"sysv", "init"},
 			Phase:   1,
 			NeedsIO: true,
-			Run: func(ctx *DispatchContext) error {
-				results, err := scanners.ScanInitScripts()
-				if err != nil {
-					return err
-				}
-				ctx.Mu.Lock()
-				ctx.Report.Writeable = append(ctx.Report.Writeable, results...)
-				ctx.Mu.Unlock()
-				if len(results) > 0 {
-					ctx.Out.PrintSectionHeader("SysV Init Scripts")
-					for _, r := range results {
-						ctx.Out.PrintFinding(r.RiskLevel, "Writable SysV Init Script", map[string]string{
-							"Path":   r.Path,
-							"Type":   r.Type,
-							"Reason": r.Reason,
-						}, r.Remediation)
-					}
-				}
-				return nil
-			},
+			Run:     runInitScriptsModule,
 		},
 		{
 			Name:    "logrotate",
 			Aliases: []string{"logrotated"},
 			Phase:   1,
 			NeedsIO: true,
-			Run: func(ctx *DispatchContext) error {
-				results, err := scanners.ScanLogrotate()
-				if err != nil {
-					return err
-				}
-				ctx.Mu.Lock()
-				ctx.Report.Logrotate = results
-				ctx.Mu.Unlock()
-				if len(results) > 0 {
-					ctx.Out.PrintSectionHeader("Logrotate Configurations")
-					for _, r := range results {
-						ctx.Out.PrintFinding(r.RiskLevel, "Writable Logrotate Config", map[string]string{
-							"Path":   r.ConfigPath,
-							"Reason": r.Reason,
-						}, "")
-					}
-				}
-				return nil
-			},
+			Run:     runLogrotateModule,
 		},
 		{
 			Name:    "environmentfile",
 			Aliases: []string{"envfile", "envfiles"},
 			Phase:   1,
 			NeedsIO: true,
-			Run: func(ctx *DispatchContext) error {
-				results, err := scanners.ScanSystemdEnvFiles()
-				if err != nil {
-					return err
-				}
-				ctx.Mu.Lock()
-				ctx.Report.EnvFileResults = results
-				ctx.Mu.Unlock()
-				if len(results) > 0 {
-					ctx.Out.PrintSectionHeader("Systemd EnvironmentFile")
-					for _, r := range results {
-						hint := ""
-						if ctx.Config != nil && !ctx.Config.AuditMode {
-							hint = fmt.Sprintf("echo 'LD_PRELOAD=/tmp/evil.so' >> %s && systemctl restart %s", r.EnvFilePath, r.ServiceName)
-						}
-						ctx.Out.PrintFinding(r.RiskLevel, "Writable Systemd EnvironmentFile", map[string]string{
-							"ServiceFile": r.ServiceFile,
-							"EnvFile":     r.EnvFilePath,
-							"Injection":   r.InjectionType,
-							"Reason":      r.Reason,
-						}, hint)
-					}
-				}
-				return nil
-			},
+			Run:     runEnvironmentFileModule,
 		},
 		{
 			Name:    "sockets",
@@ -431,30 +300,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 			Name:    "services",
 			Phase:   1,
 			NeedsIO: false,
-			Run: func(ctx *DispatchContext) error {
-				results, err := scanners.ScanLocalServices()
-				if err == nil {
-					ctx.Mu.Lock()
-					ctx.Report.Services = results
-					ctx.Mu.Unlock()
-					if len(results) > 0 {
-						ctx.Out.PrintSectionHeader("Local Services")
-						for _, r := range results {
-							if r.IsDangerous {
-								hint := ""
-								if !ctx.Config.AuditMode && r.ExploitHint != "" {
-									hint = r.ExploitHint
-								}
-								ctx.Out.PrintFinding("CRITICAL", "Service Vulnerability", map[string]string{
-									"Service": r.ServiceName,
-									"Reason":  r.Reason,
-								}, hint)
-							}
-						}
-					}
-				}
-				return nil
-			},
+			Run:     runServicesModule,
 		},
 		{
 			Name:    "packages",
@@ -657,28 +503,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 			Name:    "polkit",
 			Phase:   1,
 			NeedsIO: false,
-			Run: func(ctx *DispatchContext) error {
-				results, err := scanners.ScanPolkitRules()
-				if err == nil {
-					ctx.Mu.Lock()
-					ctx.Report.PolkitRules = results
-					ctx.Mu.Unlock()
-					if len(results) > 0 {
-						ctx.Out.PrintSectionHeader("Polkit Rules")
-						for _, r := range results {
-							if r.IsDangerous {
-								ctx.Out.PrintFinding("CRITICAL", "Dangerous Polkit Rule", map[string]string{
-									"File":       r.FilePath,
-									"Action":     r.Action,
-									"Authorized": r.Authorized,
-									"Reason":     r.Reason,
-								}, "")
-							}
-						}
-					}
-				}
-				return nil
-			},
+			Run:     runPolkitModule,
 		},
 		{
 			Name:    "history",
@@ -727,32 +552,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 			Name:    "systemdoverrides",
 			Phase:   1,
 			NeedsIO: false,
-			Run: func(ctx *DispatchContext) error {
-				results, err := scanners.ScanSystemdOverrides()
-				if err == nil {
-					ctx.Mu.Lock()
-					ctx.Report.SystemdOverrides = results
-					ctx.Mu.Unlock()
-					if len(results) > 0 {
-						ctx.Out.PrintSectionHeader("Systemd Unit Overrides & Drop-ins")
-						for _, r := range results {
-							if r.IsDangerous {
-								hint := ""
-								if !ctx.Config.AuditMode {
-									hint = r.ExploitHint
-								}
-								ctx.Out.PrintFinding(r.RiskLevel, "Systemd Override Vulnerability", map[string]string{
-									"Service": r.ServiceName,
-									"Path":    r.Path,
-									"Type":    r.Type,
-									"Reason":  r.Reason,
-								}, hint)
-							}
-						}
-					}
-				}
-				return nil
-			},
+			Run:     runSystemdOverridesModule,
 		},
 		{
 			Name:    "subuid",
@@ -794,61 +594,13 @@ func BuildModuleRegistry() []ModuleDescriptor {
 			Name:    "udev",
 			Phase:   1,
 			NeedsIO: false,
-			Run: func(ctx *DispatchContext) error {
-				results, err := scanners.ScanUdevAuditor()
-				if err == nil {
-					ctx.Mu.Lock()
-					ctx.Report.UdevResults = results
-					ctx.Mu.Unlock()
-					if len(results) > 0 {
-						ctx.Out.PrintSectionHeader("Udev Event Rules & Execution Targets")
-						for _, r := range results {
-							if r.IsDangerous {
-								hint := ""
-								if !ctx.Config.AuditMode {
-									hint = r.ExploitHint
-								}
-								ctx.Out.PrintFinding(r.RiskLevel, "Udev Rule Vulnerability", map[string]string{
-									"RuleFile":  r.RuleFile,
-									"Directive": r.Directive,
-									"Target":    r.Path,
-									"Reason":    r.Reason,
-								}, hint)
-							}
-						}
-					}
-				}
-				return nil
-			},
+			Run:     runUdevModule,
 		},
 		{
 			Name:    "crondirs",
 			Phase:   1,
 			NeedsIO: false,
-			Run: func(ctx *DispatchContext) error {
-				results, err := scanners.ScanCronDirsAuditor()
-				if err == nil {
-					ctx.Mu.Lock()
-					ctx.Report.CronDirResults = results
-					ctx.Mu.Unlock()
-					if len(results) > 0 {
-						ctx.Out.PrintSectionHeader("Cron & Timer Directory Permissions")
-						for _, r := range results {
-							if r.IsDangerous {
-								hint := ""
-								if !ctx.Config.AuditMode {
-									hint = r.ExploitHint
-								}
-								ctx.Out.PrintFinding(r.RiskLevel, "Cron Directory Writable", map[string]string{
-									"Path":   r.Path,
-									"Reason": r.Reason,
-								}, hint)
-							}
-						}
-					}
-				}
-				return nil
-			},
+			Run:     runCronDirsModule,
 		},
 		{
 			Name:    "ldnss",
@@ -1014,34 +766,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 			Name:    "auditd",
 			Phase:   2,
 			NeedsIO: false,
-			Run: func(ctx *DispatchContext) error {
-				ctx.Mu.Lock()
-				procs := ctx.Report.Processes
-				ctx.Mu.Unlock()
-				results, err := scanners.ScanAuditdAuditor(procs)
-				if err == nil {
-					ctx.Mu.Lock()
-					ctx.Report.AuditdResults = results
-					ctx.Mu.Unlock()
-					if len(results) > 0 {
-						ctx.Out.PrintSectionHeader("Active System Audit Daemons & Logging")
-						for _, r := range results {
-							if r.IsDangerous {
-								hint := ""
-								if !ctx.Config.AuditMode {
-									hint = r.ExploitHint
-								}
-								ctx.Out.PrintFinding(r.RiskLevel, "Audit Daemon Active", map[string]string{
-									"Daemon": r.DaemonName,
-									"Rules":  fmt.Sprintf("%d active rules", r.RuleCount),
-									"Reason": r.Reason,
-								}, hint)
-							}
-						}
-					}
-				}
-				return nil
-			},
+			Run:     runAuditdModule,
 		},
 		{
 			Name:    "procenv",
@@ -1087,26 +812,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 			Aliases: []string{"atjobs", "atdaemon"},
 			Phase:   1,
 			NeedsIO: false,
-			Run: func(ctx *DispatchContext) error {
-				results, err := scanners.ScanAtJobInjection()
-				if err == nil && len(results) > 0 {
-					ctx.Mu.Lock()
-					ctx.Report.AtJobs = results
-					ctx.Mu.Unlock()
-					ctx.Out.PrintSectionHeader("at Daemon Spool & Scheduled Jobs Audit")
-					for _, r := range results {
-						hint := ""
-						if !ctx.Config.AuditMode {
-							hint = r.ExploitHint
-						}
-						ctx.Out.PrintFinding(r.RiskLevel, "at Daemon Access / Spool Misconfiguration", map[string]string{
-							"Path":   r.Path,
-							"Reason": r.Reason,
-						}, hint)
-					}
-				}
-				return nil
-			},
+			Run:     runAtJobsModule,
 		},
 		{
 			Name:    "fstab",
@@ -1183,31 +889,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 			Aliases: []string{"xinetd_service"},
 			Phase:   1,
 			NeedsIO: false,
-			Run: func(ctx *DispatchContext) error {
-				results, err := scanners.ScanXinetd()
-				if err == nil && len(results) > 0 {
-					ctx.Mu.Lock()
-					ctx.Report.Xinetd = results
-					ctx.Mu.Unlock()
-					ctx.Out.PrintSectionHeader("xinetd Service Configuration Audit")
-					for _, r := range results {
-						hint := ""
-						if !ctx.Config.AuditMode {
-							hint = r.ExploitHint
-						}
-						fields := map[string]string{
-							"ConfigFile": r.ConfigFile,
-							"Service":    r.ServiceName,
-							"Reason":     r.Reason,
-						}
-						if r.ServerBinary != "" {
-							fields["ServerBinary"] = r.ServerBinary
-						}
-						ctx.Out.PrintFinding(r.RiskLevel, "xinetd Misconfiguration", fields, hint)
-					}
-				}
-				return nil
-			},
+			Run:     runXinetdModule,
 		},
 		{
 			Name:    "docker_socket",
