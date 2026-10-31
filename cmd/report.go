@@ -121,50 +121,16 @@ func GenerateTextReport(report *models.ScanReport) string {
 	appendRegistryTextSection(report, &sections, "SystemdTimers")
 
 	// Network Connections
-	if len(report.NetworkConnections) > 0 {
-		var lines []string
-		for _, r := range report.NetworkConnections {
-			if r.State == "LISTEN" {
-				severity := "INFO"
-				if r.RiskLevel != "" {
-					severity = r.RiskLevel
-				}
-				lines = append(lines, fmt.Sprintf("[%s] %s:%d (%s) — %s", severity, r.LocalAddr, r.LocalPort, r.Protocol, r.ProcessName))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Network Connections", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "NetworkConnections")
 
 	// NFS Exports
-	if len(report.NFSExports) > 0 {
-		var lines []string
-		for _, r := range report.NFSExports {
-			if r.HasNoRootSquash {
-				lines = append(lines, fmt.Sprintf("[CRITICAL] %s — no_root_squash", r.Path))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"NFS Exports", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "NFSExports")
 
 	// Processes
 	appendRegistryTextSection(report, &sections, "Processes")
 
 	// Sockets
-	if len(report.Sockets) > 0 {
-		var lines []string
-		for _, r := range report.Sockets {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[CRITICAL] %s — %s", r.Path, r.Service))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Sockets", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "Sockets")
 
 	// File Permissions
 	appendRegistryTextSection(report, &sections, "FilePermissions")
@@ -364,17 +330,7 @@ func GenerateTextReport(report *models.ScanReport) string {
 	appendRegistryTextSection(report, &sections, "ModprobeResults")
 
 	// Cloud Meta
-	if len(report.CloudMetaResults) > 0 {
-		var lines []string
-		for _, r := range report.CloudMetaResults {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[%s] %s — %s", r.RiskLevel, r.Provider, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Cloud Metadata & Kubernetes", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "CloudMetaResults")
 
 	// VenvWrap
 	appendRegistryTextSection(report, &sections, "VenvWrapResults")
@@ -428,13 +384,7 @@ func GenerateTextReport(report *models.ScanReport) string {
 	}
 
 	// xinetd Services
-	if len(report.Xinetd) > 0 {
-		var lines []string
-		for _, r := range report.Xinetd {
-			lines = append(lines, fmt.Sprintf("[%s] %s (Config: %s, Binary: %s)\n  Reason: %s\n  Remediation: %s", r.RiskLevel, r.ServiceName, r.ConfigFile, r.ServerBinary, r.Reason, r.Remediation))
-		}
-		sections = append(sections, textSection{"xinetd Service Configurations", lines})
-	}
+	appendRegistryTextSection(report, &sections, "Xinetd")
 
 	// Render all sections
 	for _, sec := range sections {

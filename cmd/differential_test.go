@@ -661,6 +661,12 @@ func TestT1_3_11b_TextReportFunctionLengths(t *testing.T) {
 	checkFn("models/descriptors_system_text.go", "renderCronDirResultsTextSection")
 	checkFn("models/descriptors_system_text.go", "renderModprobeResultsTextSection")
 	checkFn("models/descriptors_system_text.go", "renderAtJobsTextSection")
+
+	checkFn("models/descriptors_network_text.go", "renderNetworkConnectionsTextSection")
+	checkFn("models/descriptors_network_text.go", "renderNFSExportsTextSection")
+	checkFn("models/descriptors_network_text.go", "renderSocketsTextSection")
+	checkFn("models/descriptors_network_text.go", "renderCloudMetaResultsTextSection")
+	checkFn("models/descriptors_network_text.go", "renderXinetdTextSection")
 }
 
 // TestT1_3_13b_TextReportBenchmarkVsBaseline verifies that GenerateTextReport() performance
