@@ -11,19 +11,21 @@ import (
 // ScanReport section (or a synthetic test section). Each domain registers its descriptors
 // alongside its finding structs so no central 57-way switch is needed (R5).
 type SectionDescriptor struct {
-	Key          string
-	Domain       string
-	Title        string
-	SARIFRule    *SARIFRuleMeta // Non-nil only for the 19 D3 SARIF sections; nil for the other 38.
-	Extract      func(r *ScanReport) []NormalizedFinding
-	ExtractSARIF func(r *ScanReport, emit func(f *NormalizedFinding)) // Optional streaming zero-alloc SARIF extractor
-	RenderText   func(r *ScanReport, findings []NormalizedFinding) string
+	Key               string
+	Domain            string
+	Title             string
+	SARIFRule         *SARIFRuleMeta // Non-nil only for the 19 D3 SARIF sections; nil for the other 38.
+	Extract           func(r *ScanReport) []NormalizedFinding
+	ExtractSARIF      func(r *ScanReport, emit func(f *NormalizedFinding)) // Optional streaming zero-alloc SARIF extractor
+	RenderText        func(r *ScanReport, findings []NormalizedFinding) string
+	RenderTextSection func(r *ScanReport) (title string, lines []string)
 }
 
 var (
 	sectionRegistryMu      sync.RWMutex
 	sectionDescriptors     []SectionDescriptor
 	sectionDescriptorIndex = make(map[string]int)
+	textSectionRenderers   = make(map[string]func(r *ScanReport) (title string, lines []string))
 	scalarReportFields     = map[string]bool{
 		"ScanTime":       true,
 		"TargetUser":     true,
@@ -31,6 +33,17 @@ var (
 		"AuditMode":      true,
 	}
 )
+
+// RegisterTextSectionRenderer associates a RenderTextSection hook with a section key.
+func RegisterTextSectionRenderer(key string, fn func(r *ScanReport) (title string, lines []string)) {
+	sectionRegistryMu.Lock()
+	defer sectionRegistryMu.Unlock()
+
+	textSectionRenderers[key] = fn
+	if idx, exists := sectionDescriptorIndex[key]; exists {
+		sectionDescriptors[idx].RenderTextSection = fn
+	}
+}
 
 // RegisterSectionDescriptor registers or updates a SectionDescriptor in deterministic order.
 func RegisterSectionDescriptor(desc SectionDescriptor) {
@@ -43,7 +56,14 @@ func RegisterSectionDescriptor(desc SectionDescriptor) {
 	sectionRegistryMu.Lock()
 	defer sectionRegistryMu.Unlock()
 
+	if desc.RenderTextSection == nil {
+		desc.RenderTextSection = textSectionRenderers[desc.Key]
+	}
+
 	if idx, exists := sectionDescriptorIndex[desc.Key]; exists {
+		if desc.RenderTextSection == nil && sectionDescriptors[idx].RenderTextSection != nil {
+			desc.RenderTextSection = sectionDescriptors[idx].RenderTextSection
+		}
 		sectionDescriptors[idx] = desc
 		return
 	}
@@ -77,7 +97,11 @@ func LookupSectionDescriptor(key string) (SectionDescriptor, bool) {
 	if !exists {
 		return SectionDescriptor{}, false
 	}
-	return sectionDescriptors[idx], true
+	desc := sectionDescriptors[idx]
+	if desc.RenderTextSection == nil {
+		desc.RenderTextSection = textSectionRenderers[key]
+	}
+	return desc, true
 }
 
 // RegisteredSectionDescriptors returns a snapshot copy of all registered SectionDescriptors in registration order.
@@ -86,7 +110,12 @@ func RegisteredSectionDescriptors() []SectionDescriptor {
 	defer sectionRegistryMu.RUnlock()
 
 	out := make([]SectionDescriptor, len(sectionDescriptors))
-	copy(out, sectionDescriptors)
+	for i := range sectionDescriptors {
+		out[i] = sectionDescriptors[i]
+		if out[i].RenderTextSection == nil {
+			out[i].RenderTextSection = textSectionRenderers[out[i].Key]
+		}
+	}
 	return out
 }
 

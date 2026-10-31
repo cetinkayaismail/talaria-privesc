@@ -54,6 +54,16 @@ func SaveReport(report *models.ScanReport, path, format, encryptKey string) erro
 	return nil
 }
 
+func appendRegistryTextSection(r *models.ScanReport, sections *[]textSection, key string) {
+	desc, ok := models.LookupSectionDescriptor(key)
+	if !ok || desc.RenderTextSection == nil {
+		return
+	}
+	if title, lines := desc.RenderTextSection(r); len(lines) > 0 {
+		*sections = append(*sections, textSection{Title: title, Lines: lines})
+	}
+}
+
 // GenerateTextReport formats the ScanReport into human-readable text covering all scanner sections.
 func GenerateTextReport(report *models.ScanReport) string {
 	var sb strings.Builder
@@ -71,30 +81,10 @@ func GenerateTextReport(report *models.ScanReport) string {
 	}
 
 	// SUID
-	if len(report.SUID) > 0 {
-		var lines []string
-		for _, r := range report.SUID {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[CRITICAL] %s\n  Reason: %s", r.Path, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"SUID Binaries", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "SUID")
 
 	// SGID
-	if len(report.SGID) > 0 {
-		var lines []string
-		for _, r := range report.SGID {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[CRITICAL] %s\n  Reason: %s", r.Path, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"SGID Binaries", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "SGID")
 
 	// Sudo Privileges
 	if len(report.SudoPrivileges) > 0 {
@@ -119,30 +109,10 @@ func GenerateTextReport(report *models.ScanReport) string {
 	}
 
 	// Capabilities
-	if len(report.Capabilities) > 0 {
-		var lines []string
-		for _, r := range report.Capabilities {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[CRITICAL] %s\n  Caps: %s", r.Path, r.Capabilities))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Capabilities", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "Capabilities")
 
 	// Writable Files
-	if len(report.Writeable) > 0 {
-		var lines []string
-		for _, r := range report.Writeable {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[%s] %s\n  Reason: %s", r.RiskLevel, r.Path, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Writable Files", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "Writeable")
 
 	// Cron Jobs
 	if len(report.CronJobs) > 0 {
@@ -227,30 +197,10 @@ func GenerateTextReport(report *models.ScanReport) string {
 	}
 
 	// File Permissions
-	if len(report.FilePermissions) > 0 {
-		var lines []string
-		for _, r := range report.FilePermissions {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[CRITICAL] %s (%s)\n  Issue: %s", r.Path, r.Permissions, r.Issue))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"File Permissions", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "FilePermissions")
 
 	// File Perms Exploit
-	if len(report.FilePermsExploit) > 0 {
-		var lines []string
-		for _, r := range report.FilePermsExploit {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[CRITICAL] %s — %s", r.Path, r.ExploitMethod))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"File Permissions Exploit", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "FilePermsExploit")
 
 	// Groups
 	if len(report.Groups) > 0 {
@@ -266,17 +216,7 @@ func GenerateTextReport(report *models.ScanReport) string {
 	}
 
 	// PATH Hijack
-	if len(report.PATHHijack) > 0 {
-		var lines []string
-		for _, r := range report.PATHHijack {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[CRITICAL] %s\n  Reason: %s", r.Directory, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"PATH Hijacking", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "PATHHijack")
 
 	// SSH Keys
 	if len(report.SSHKeys) > 0 {
@@ -511,30 +451,10 @@ func GenerateTextReport(report *models.ScanReport) string {
 	}
 
 	// Mounts
-	if len(report.MountResults) > 0 {
-		var lines []string
-		for _, r := range report.MountResults {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[%s] %s (missing %s)\n  Reason: %s", r.RiskLevel, r.MountPoint, r.MissingFlag, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Shared Memory & Temp Mount Flags", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "MountResults")
 
 	// ELF RPATH
-	if len(report.ELFRPathResults) > 0 {
-		var lines []string
-		for _, r := range report.ELFRPathResults {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[%s] %s (%s: %s)\n  Reason: %s", r.RiskLevel, r.Path, r.TagType, r.Value, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Dynamic ELF RPATH / RUNPATH", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "ELFRPathResults")
 
 	// Auditd
 	if len(report.AuditdResults) > 0 {
@@ -589,17 +509,7 @@ func GenerateTextReport(report *models.ScanReport) string {
 	}
 
 	// LD/NSS
-	if len(report.LDNSSResults) > 0 {
-		var lines []string
-		for _, r := range report.LDNSSResults {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[%s] %s\n  Reason: %s", r.RiskLevel, r.Path, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Dynamic Linker & NSS", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "LDNSSResults")
 
 	// Modprobe
 	if len(report.ModprobeResults) > 0 {
@@ -628,43 +538,13 @@ func GenerateTextReport(report *models.ScanReport) string {
 	}
 
 	// VenvWrap
-	if len(report.VenvWrapResults) > 0 {
-		var lines []string
-		for _, r := range report.VenvWrapResults {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[%s] %s (%s)\n  Reason: %s", r.RiskLevel, r.Path, r.TargetType, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Python VirtualEnvs & Wrappers", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "VenvWrapResults")
 
 	// Wildcards
-	if len(report.Wildcards) > 0 {
-		var lines []string
-		for _, r := range report.Wildcards {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[%s] %s (%s)\n  WorkingDir: %s\n  Reason: %s", r.RiskLevel, r.Command, r.VulnerableCmd, r.WorkingDir, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Wildcard Injections", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "Wildcards")
 
 	// Python Library Hijacking
-	if len(report.PythonHijack) > 0 {
-		var lines []string
-		for _, r := range report.PythonHijack {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[%s] %s (%s)\n  Path: %s\n  Reason: %s\n  Exploit: %s", r.RiskLevel, r.Type, r.ScriptName, r.Path, r.Reason, r.ExploitHint))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Python Library Hijacking", lines})
-		}
-	}
+	appendRegistryTextSection(report, &sections, "PythonHijack")
 
 	// Sudoers Drop-In Configurations
 	if len(report.SudoersDropin) > 0 {
@@ -694,13 +574,7 @@ func GenerateTextReport(report *models.ScanReport) string {
 	}
 
 	// Fstab Persistent Mounts
-	if len(report.Fstab) > 0 {
-		var lines []string
-		for _, r := range report.Fstab {
-			lines = append(lines, fmt.Sprintf("[%s] %s (%s, opts: %s)\n  Reason: %s\n  Remediation: %s", r.RiskLevel, r.MountPoint, r.FSType, r.Options, r.Reason, r.Remediation))
-		}
-		sections = append(sections, textSection{"Persistent Fstab Mount Configuration", lines})
-	}
+	appendRegistryTextSection(report, &sections, "Fstab")
 
 	// Snap & Flatpak SUID Audit
 	if len(report.SnapAudit) > 0 {

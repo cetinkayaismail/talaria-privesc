@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #152 — M07.1a Filesystem Domain Text Report Migration & M07 Text Differential/Perf Suite (`models/section_registry.go`, `models/descriptors_fs_text.go`, `cmd/report.go`, `cmd/text_legacy_test.go`, `cmd/differential_test.go`)
+**Impact:** 🔧 First sub-part of **Milestone M07** (`T1.3.1`, `T1.3.3`, `T1.3.4b`, `T1.3.11b`, `T1.3.13b`, **Decisions D1/D5**) — migrates all 14 `fs` domain text report sections in `cmd/report.go:GenerateTextReport` to registry-driven `RenderTextSection` hooks and adds the M07 section-order, 1,000-seed text differential, function-length, and D5 50k text report benchmark tests
+
+- **M07.1a — Filesystem Domain Registry-Driven Text Report (`models/section_registry.go`, `models/descriptors_fs_text.go`, `cmd/report.go`):** Added `RenderTextSection` and `RegisterTextSectionRenderer` to `models/section_registry.go` and registered exact text section renderers (`<= 20` lines each, `T1.3.11b`) in `models/descriptors_fs_text.go` for all 14 `fs` domain sections (`SUID`, `SGID`, `Capabilities`, `Writeable`, `FilePermissions`, `FilePermsExploit`, `PATHHijack`, `MountResults`, `ELFRPathResults`, `LDNSSResults`, `VenvWrapResults`, `Wildcards`, `PythonHijack`, `Fstab`). Replaced the 14 inline `fs` blocks in `cmd/report.go:GenerateTextReport` with calls to `appendRegistryTextSection(report, &sections, <key>)`, preserving 100% byte-identical `report.golden.txt` output (`T1.3.1`).
+- **M07.1a — M07 Section Order, 1,000-Seed Text Differential & D5 Text Benchmark (`cmd/text_legacy_test.go`, `cmd/differential_test.go`):** Preserved `legacyGenerateTextReport` in test-only `cmd/text_legacy_test.go` (retained until deletion in `M07.4`) and added `TestT1_3_3_TextReportSectionOrder` (54-section baseline order), `TestT1_3_4b_DifferentialTextReportAcrossOneThousandSeededReports` (1,000-seed byte-identical differential), `TestT1_3_11b_TextReportFunctionLengths` (`<= 80` lines), and `TestT1_3_13b_TextReportBenchmarkVsBaseline` (verifying `T0.6.2_TextReport50k` within the +10% D5 budget).
+
+**Files changed:** `models/section_registry.go`, `models/descriptors_fs_text.go` *(new)*, `cmd/report.go`, `cmd/text_legacy_test.go` *(new)*, `cmd/differential_test.go`, `CHANGELOG.md`
+
+---
+
 ### #151 — M06.3 Delete Legacy Counters & Legacy SARIF, Zero-Alloc SARIF Streaming & Lab E2E Verification (`cmd/report.go`, `core/sarif.go`, `models/section_registry.go`, `models/descriptors_fs.go`, `models/descriptors_creds.go`, `cmd/differential_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Final sub-part of **Milestone M06** (`T1.3.2`, `T1.3.4a`, `T1.3.11a`, `T1.3.13a`, **Decisions D3/D4/D5**) — deletes 757 lines of legacy severity counter and SARIF code (`cmd/report.go:countFindingsBySeverity`, `cmd/sarif_legacy_test.go`), adds zero-allocation `ExtractSARIF` streaming (-18% B/op, -22.4% allocs/op, -16.8% time on 50k SARIF benchmark), and verifies D4 Tier 2 Docker Lab E2E parity
 

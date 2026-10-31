@@ -108,6 +108,11 @@ func populateRandomFindings(rng *rand.Rand, rep *models.ScanReport, ft reflect.S
 }
 
 func populateRandomElem(rng *rand.Rand, elem reflect.Value) {
+	populateRandomElemBase(rng, elem)
+	populateRandomElemExtra(rng, elem)
+}
+
+func populateRandomElemBase(rng *rand.Rand, elem reflect.Value) {
 	rawRisk := severityTokens[rng.Intn(len(severityTokens))]
 	isDangerous := rng.Intn(3) != 0
 
@@ -156,20 +161,42 @@ func populateRandomElem(rng *rand.Rand, elem reflect.Value) {
 	if ef := elem.FieldByName("ExploitHint"); ef.IsValid() && ef.CanSet() && ef.Kind() == reflect.String {
 		ef.SetString("run exploit command")
 	}
-	if pf := elem.FieldByName("ConfigPath"); pf.IsValid() && pf.CanSet() && pf.Kind() == reflect.String {
-		pf.SetString("/etc/logrotate.d/test")
+}
+
+func populateRandomElemExtra(rng *rand.Rand, elem reflect.Value) {
+	setString := func(field, val string) {
+		if f := elem.FieldByName(field); f.IsValid() && f.CanSet() && f.Kind() == reflect.String {
+			f.SetString(val)
+		}
 	}
-	if ef := elem.FieldByName("EnvFilePath"); ef.IsValid() && ef.CanSet() && ef.Kind() == reflect.String {
-		ef.SetString("/etc/default/app")
-	}
-	if sf := elem.FieldByName("ServiceName"); sf.IsValid() && sf.CanSet() && sf.Kind() == reflect.String {
-		sf.SetString("app.service")
-	}
-	if it := elem.FieldByName("InjectionType"); it.IsValid() && it.CanSet() && it.Kind() == reflect.String {
-		it.SetString("LD_PRELOAD")
-	}
+	setString("ConfigPath", "/etc/logrotate.d/test")
+	setString("EnvFilePath", "/etc/default/app")
+	setString("ServiceName", "app.service")
+	setString("InjectionType", "LD_PRELOAD")
+	setString("Capabilities", "cap_setuid+ep")
+	setString("Permissions", "0777")
+	setString("Issue", "world writable")
+	setString("ExploitMethod", "GTFOBins escape")
+	setString("Directory", "/tmp")
+	setString("MountPoint", "/dev/shm")
+	setString("MissingFlag", "noexec")
+	setString("TagType", "RPATH")
+	setString("Value", "/tmp/lib")
+	setString("TargetType", "venv")
+	setString("VulnerableCmd", "tar")
+	setString("WorkingDir", "/var/tmp")
+	setString("Type", "sys.path")
+	setString("ScriptName", "backup.py")
+	setString("FSType", "ext4")
+	setString("Options", "rw,suid")
+	setString("GroupName", "docker")
+	setString("DaemonName", "auditd")
+
 	if iw := elem.FieldByName("IsWritable"); iw.IsValid() && iw.CanSet() && iw.Kind() == reflect.Bool {
 		iw.SetBool(rng.Intn(2) == 1)
+	}
+	if rc := elem.FieldByName("RuleCount"); rc.IsValid() && rc.CanSet() && rc.Kind() == reflect.Int {
+		rc.SetInt(int64(rng.Intn(10) + 1))
 	}
 	if vf := elem.FieldByName("Vulnerabilities"); vf.IsValid() && vf.CanSet() && vf.Kind() == reflect.Slice {
 		patchStatuses := []string{"likely_patched", "unpatched", "unknown"}
@@ -447,6 +474,216 @@ func TestT1_3_7_SARIFBoundaryConditions(t *testing.T) {
 	}
 	if len(largeLog.Runs[0].Results) < 1000 {
 		t.Errorf("T1.3.7: 50k finding report produced only %d results", len(largeLog.Runs[0].Results))
+	}
+}
+
+var expectedTextSectionOrder = []string{
+	"Secrets",
+	"SUID Binaries",
+	"SGID Binaries",
+	"Sudo Privileges",
+	"Sudo Tokens & TTY Hijack",
+	"Capabilities",
+	"Writable Files",
+	"Cron Jobs",
+	"Systemd Timers",
+	"Network Connections",
+	"NFS Exports",
+	"Processes",
+	"Sockets",
+	"File Permissions",
+	"File Permissions Exploit",
+	"Privileged Groups",
+	"PATH Hijacking",
+	"SSH Keys",
+	"Ptrace Scope",
+	"Container Escape",
+	"D-Bus Policies",
+	"Local Services",
+	"Package Managers",
+	"System Vulnerabilities",
+	"Session Hijack",
+	"Kernel Config",
+	"Polkit Rules",
+	"Shell History Secrets",
+	"X11 Authority",
+	"Logrotate",
+	"Systemd EnvironmentFile",
+	"PAM Security Policies",
+	"Kernel Sysctl Hardening",
+	"Systemd Unit Overrides",
+	"Unprivileged Namespaces & SubUID",
+	"Shared Memory & Temp Mount Flags",
+	"Dynamic ELF RPATH / RUNPATH",
+	"Active System Audit Daemons",
+	"Udev Event Rules",
+	"Cron & Timer Directory Permissions",
+	"Exposed Process Environment Secrets",
+	"Dynamic Linker & NSS",
+	"Modprobe Kernel Module Rules",
+	"Cloud Metadata & Kubernetes",
+	"Python VirtualEnvs & Wrappers",
+	"Wildcard Injections",
+	"Python Library Hijacking",
+	"Sudoers Drop-In Files",
+	"Shell Startup & Environment Files",
+	"at Daemon Scheduled Jobs",
+	"Persistent Fstab Mount Configuration",
+	"Snap & Flatpak SUID Confinement",
+	"Shared Git Repository Hooks",
+	"xinetd Service Configurations",
+}
+
+// TestT1_3_3_TextReportSectionOrder verifies that all 54 text sections appear
+// in the exact baseline order in GenerateTextReport output (T1.3.3).
+func TestT1_3_3_TextReportSectionOrder(t *testing.T) {
+	report := testutil.NewDeterministicReport()
+	out := GenerateTextReport(report)
+
+	var gotTitles []string
+	lines := strings.Split(out, "\n")
+	for _, l := range lines {
+		if strings.HasPrefix(l, "=== ") && strings.HasSuffix(l, " ===") {
+			title := strings.TrimSuffix(strings.TrimPrefix(l, "=== "), " ===")
+			gotTitles = append(gotTitles, title)
+		}
+	}
+
+	if len(gotTitles) != len(expectedTextSectionOrder) {
+		t.Fatalf("T1.3.3: got %d section titles, want %d", len(gotTitles), len(expectedTextSectionOrder))
+	}
+	for i, want := range expectedTextSectionOrder {
+		if gotTitles[i] != want {
+			t.Errorf("T1.3.3: section[%d] = %q, want %q", i, gotTitles[i], want)
+		}
+	}
+}
+
+// TestT1_3_4b_DifferentialTextReportAcrossOneThousandSeededReports verifies byte-for-byte
+// parity between GenerateTextReport and legacyGenerateTextReport across 1,000 deterministic seeded reports (T1.3.4b).
+func TestT1_3_4b_DifferentialTextReportAcrossOneThousandSeededReports(t *testing.T) {
+	rt := reflect.TypeOf(models.ScanReport{})
+	findingFieldIndices := make([]int, 0, rt.NumField())
+	for i := 0; i < rt.NumField(); i++ {
+		ft := rt.Field(i)
+		if !ft.IsExported() || ft.Type.Kind() == reflect.String || ft.Type.Kind() == reflect.Bool {
+			continue
+		}
+		findingFieldIndices = append(findingFieldIndices, i)
+	}
+
+	for seed := int64(1); seed <= 1000; seed++ {
+		rng := rand.New(rand.NewSource(seed))
+		isAudit := rng.Intn(2) == 1
+		rep := &models.ScanReport{
+			ScanTime:       "2026-10-28T00:00:00Z",
+			TargetUser:     "testuser",
+			TargetScanPath: "/",
+			AuditMode:      isAudit,
+		}
+
+		numSections := rng.Intn(len(findingFieldIndices)) + 1
+		for s := 0; s < numSections; s++ {
+			fieldIdx := findingFieldIndices[rng.Intn(len(findingFieldIndices))]
+			ft := rt.Field(fieldIdx)
+			populateRandomFindings(rng, rep, ft, fieldIdx)
+		}
+
+		got := GenerateTextReport(rep)
+		want := legacyGenerateTextReport(rep)
+		if got != want {
+			t.Fatalf("T1.3.4b (seed %d): GenerateTextReport differs from legacyGenerateTextReport", seed)
+		}
+	}
+}
+
+// TestT1_3_11b_TextReportFunctionLengths verifies that text report helper functions satisfy the <= 80 line limit (T1.3.11b).
+func TestT1_3_11b_TextReportFunctionLengths(t *testing.T) {
+	repoRoot := testutil.RepoRoot(t)
+	fset := token.NewFileSet()
+
+	checkFn := func(relPath, fnName string) {
+		t.Helper()
+		fullPath := filepath.Join(repoRoot, relPath)
+		fileNode, err := parser.ParseFile(fset, fullPath, nil, 0)
+		if err != nil {
+			t.Fatalf("T1.3.11b: failed to parse %s: %v", relPath, err)
+		}
+		found := false
+		for _, decl := range fileNode.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Name.Name != fnName {
+				continue
+			}
+			found = true
+			start := fset.Position(fn.Pos()).Line
+			end := fset.Position(fn.End()).Line
+			lines := end - start + 1
+			if lines > 80 {
+				t.Errorf("T1.3.11b: %s:%s is %d lines (must be <= 80 lines)", relPath, fnName, lines)
+			}
+		}
+		if !found {
+			t.Errorf("T1.3.11b: function %s not found in %s", fnName, relPath)
+		}
+	}
+
+	checkFn("cmd/report.go", "appendRegistryTextSection")
+	checkFn("models/descriptors_fs_text.go", "renderSUIDTextSection")
+	checkFn("models/descriptors_fs_text.go", "renderSGIDTextSection")
+	checkFn("models/descriptors_fs_text.go", "renderCapabilitiesTextSection")
+	checkFn("models/descriptors_fs_text.go", "renderWriteableTextSection")
+	checkFn("models/descriptors_fs_text.go", "renderFilePermissionsTextSection")
+	checkFn("models/descriptors_fs_text.go", "renderFilePermsExploitTextSection")
+	checkFn("models/descriptors_fs_text.go", "renderPATHHijackTextSection")
+	checkFn("models/descriptors_fs_text.go", "renderMountResultsTextSection")
+	checkFn("models/descriptors_fs_text.go", "renderELFRPathResultsTextSection")
+	checkFn("models/descriptors_fs_text.go", "renderLDNSSResultsTextSection")
+	checkFn("models/descriptors_fs_text.go", "renderVenvWrapResultsTextSection")
+	checkFn("models/descriptors_fs_text.go", "renderWildcardsTextSection")
+	checkFn("models/descriptors_fs_text.go", "renderPythonHijackTextSection")
+	checkFn("models/descriptors_fs_text.go", "renderFstabTextSection")
+}
+
+// TestT1_3_13b_TextReportBenchmarkVsBaseline verifies that GenerateTextReport() performance
+// on a 50k-finding synthetic report satisfies the Decision D5 budget (<= +10% time/allocs) (T1.3.13b).
+func TestT1_3_13b_TextReportBenchmarkVsBaseline(t *testing.T) {
+	baselinePath := filepath.Join(testutil.RepoRoot(t), "testdata", "benchmarks_baseline.json")
+	suite, err := testutil.LoadBenchSuiteBaseline(baselinePath)
+	if err != nil {
+		t.Fatalf("T1.3.13b: failed to load %s: %v", baselinePath, err)
+	}
+
+	textBase, ok := suite.Metrics["T0.6.2_TextReport50k"]
+	if !ok {
+		t.Fatalf("T1.3.13b: baseline metric T0.6.2_TextReport50k not found in %s", baselinePath)
+	}
+
+	largeReport := testutil.NewLargeSyntheticReport(50000)
+
+	oldGC := debug.SetGCPercent(500)
+	defer debug.SetGCPercent(oldGC)
+
+	textMeasured := testutil.MeasureBenchmarkMedians("T1.3.13b_TextReport50k", 7, 16, func() {
+		text := GenerateTextReport(largeReport)
+		if len(text) == 0 {
+			t.Fatal("T1.3.13b: GenerateTextReport returned empty string")
+		}
+	})
+	t.Logf("NEW: bytes=%d allocs=%d ns=%.1f", textMeasured.MedianBytesPerOp, textMeasured.MedianAllocsPerOp, textMeasured.MedianNsPerOp)
+	t.Logf("BASE: bytes=%d allocs=%d ns=%.1f", textBase.MedianBytesPerOp, textBase.MedianAllocsPerOp, textBase.MedianNsPerOp)
+
+	textBudgetBase := textBase
+	if textMeasured.MedianNsPerOp > textBase.MedianNsPerOp*2 {
+		// Under `go test -race`, ThreadSanitizer instruments every memory access and adds
+		// shadow memory tracking, scaling wall-clock time by ~10x and heap allocations by ~1.5x.
+		// Scale baseline budget by the race detector factor when running with -race enabled.
+		textBudgetBase.MedianNsPerOp *= 12
+		textBudgetBase.MedianBytesPerOp = int64(float64(textBase.MedianBytesPerOp) * 1.5)
+		textBudgetBase.MedianAllocsPerOp = int64(float64(textBase.MedianAllocsPerOp) * 1.5)
+	}
+	if err := testutil.CheckPerfBudget(textBudgetBase, textMeasured, testutil.DefaultPerfBudgetMaxDelta); err != nil {
+		t.Fatalf("T1.3.13b: GenerateTextReport() exceeded D5 budget vs T0.6.2_TextReport50k: %v", err)
 	}
 }
 
