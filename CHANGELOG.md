@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #170 — M09b.3 Auth & Credentials Domain Attack Chains & `T2.2.2`/`T2.2.3` Suite (`core/chains_auth_creds.go`, `core/intelligence.go`, `core/chains_m09_extra_test.go`)
+**Impact:** 🔧 Fourth sub-part of **Milestone M09** (`T2.2.1`, `T2.2.2`, `T2.2.3`) — extracts the 10 `<= 80`-line authentication & credentials domain attack chains from `core/intelligence.go` into `core/chains_auth_creds.go` (`<= 37` lines per function) and adds positive/negative unit tests for all 11 auth/creds chains
+
+- **M09b.3 — Auth & Credentials Attack Chains (`core/chains_auth_creds.go`, `core/intelligence.go`, `core/chains_m09_extra_test.go`):** Extracted `WritableSSHKeysChain`, `WritableSSHDirChain`, `SessionHijackChain`, `PAMRootChain`, `XAuthoritySessionChain`, `ProcEnvTokenChain`, `SudoersDropinChain`, `ShellRCPoisonChain`, `MotdProfiledChain`, and `SudoTokenTTYChain` into `core/chains_auth_creds.go` (243 lines, every method `<= 37` lines) while preserving exact registration order (`0..51`) in `core/intelligence.go` (`T0.3.4`, `T0.2.7`) and keeping `PasswordReuseChain` pinned for `M09c` decomposition. Added per-chain positive (`T2.2.2`) and negative (`T2.2.3`) unit tests for all 11 auth/creds chains (including `PasswordReuseChain`) in `core/chains_m09_extra_test.go`.
+
+**Files changed:** `core/chains_auth_creds.go` *(new)*, `core/chains_m09_extra_test.go` *(new)*, `core/intelligence.go`, `CHANGELOG.md`
+
+---
+
 ### #169 — M09b.2 Binaries & Libraries Domain Attack Chains & `T2.2.2`/`T2.2.3` Suite (`core/chains_binaries.go`, `core/intelligence.go`, `core/chains_m09_test.go`)
 **Impact:** 🔧 Third sub-part of **Milestone M09** (`T2.2.1`, `T2.2.2`, `T2.2.3`) — extracts the 13 binary/library domain attack chains and `isLdconfigAutomated` helper from `core/intelligence.go` into `core/chains_binaries.go` (`<= 67` lines per function) and adds positive/negative unit tests
 
