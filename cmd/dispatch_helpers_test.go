@@ -14,6 +14,7 @@ import (
 	"talaria/core"
 	"talaria/internal/testutil"
 	"talaria/models"
+	"talaria/scanners"
 )
 
 // TestT2_1_1_And_T2_1_2_RegistrySnapshotAndCount verifies module registry counts,
@@ -371,5 +372,64 @@ func TestT2_1_12_PhaseOrderingPhase1CompletesBeforePhase2Starts(t *testing.T) {
 	}
 	if p2StartedAt.Before(p1FinishedAt) {
 		t.Errorf("T2.1.12: Phase 2 started (%v) before Phase 1 finished (%v)", p2StartedAt, p1FinishedAt)
+	}
+}
+
+// TestT2_1_3_FilesystemModulesAgainstEmptyFixtureRoot tests filesystem modules against an empty root directory (T2.1.3).
+func TestT2_1_3_FilesystemModulesAgainstEmptyFixtureRoot(t *testing.T) {
+	emptyRoot := testutil.EmptyFixtureRoot(t)
+	var mu sync.Mutex
+	rep := &models.ScanReport{}
+	ctx := &DispatchContext{
+		Report:  rep,
+		Mu:      &mu,
+		Config:  &Config{RootPath: emptyRoot},
+		Timeout: 5 * time.Second,
+	}
+
+	for _, desc := range filesystemModuleDescriptors() {
+		if err := desc.Run(ctx); err != nil {
+			t.Errorf("T2.1.3: module %s failed on empty root: %v", desc.Name, err)
+		}
+	}
+
+	if len(rep.SUID) != 0 {
+		t.Errorf("T2.1.3: SUID findings on empty root: %d", len(rep.SUID))
+	}
+	if len(rep.SGID) != 0 {
+		t.Errorf("T2.1.3: SGID findings on empty root: %d", len(rep.SGID))
+	}
+	if len(rep.Capabilities) != 0 {
+		t.Errorf("T2.1.3: Capabilities findings on empty root: %d", len(rep.Capabilities))
+	}
+}
+
+// TestT2_1_4_FilesystemModulesAgainstPositiveFixture tests filesystem modules against MaterializeFixtureRoot (T2.1.4).
+func TestT2_1_4_FilesystemModulesAgainstPositiveFixture(t *testing.T) {
+	scanners.InitUserContext()
+	root := testutil.MaterializeFixtureRoot(t)
+	var mu sync.Mutex
+	rep := &models.ScanReport{}
+	ctx := &DispatchContext{
+		Report:  rep,
+		Mu:      &mu,
+		Config:  &Config{RootPath: root},
+		Timeout: 5 * time.Second,
+	}
+
+	for _, desc := range filesystemModuleDescriptors() {
+		if err := desc.Run(ctx); err != nil {
+			t.Errorf("T2.1.4: module %s failed on fixture root: %v", desc.Name, err)
+		}
+	}
+
+	if len(rep.SUID) == 0 {
+		t.Errorf("T2.1.4: expected positive SUID findings, got 0")
+	}
+	if len(rep.SGID) == 0 {
+		t.Errorf("T2.1.4: expected positive SGID findings, got 0")
+	}
+	if len(rep.Writeable) == 0 {
+		t.Errorf("T2.1.4: expected positive Writeable findings, got 0")
 	}
 }

@@ -121,54 +121,13 @@ func BuildModuleRegistry() []ModuleDescriptor {
 			Name:    "suid",
 			Phase:   1,
 			NeedsIO: true,
-			Run: func(ctx *DispatchContext) error {
-				results, err := scanners.ScanSUID(ctx.Config.RootPath, ctx.Config.DeepELF)
-				if err != nil {
-					return err
-				}
-				ctx.Mu.Lock()
-				ctx.Report.SUID = results
-				ctx.Mu.Unlock()
-
-				sec := core.NewSection("SUID Binaries")
-				for _, r := range results {
-					if r.IsDangerous {
-						sec.AddFinding("CRITICAL", "Dangerous SUID Binary", map[string]string{
-							"Path": r.Path,
-						}, r.Remediation)
-					} else {
-						sec.AddFinding("INFO", "SUID Binary", map[string]string{
-							"Path": r.Path,
-						}, r.Remediation)
-					}
-				}
-				ctx.Out.FlushSection(sec)
-				return nil
-			},
+			Run:     runSUIDModule,
 		},
 		{
 			Name:    "sgid",
 			Phase:   1,
 			NeedsIO: true,
-			Run: func(ctx *DispatchContext) error {
-				results, err := scanners.ScanSGID(ctx.Config.RootPath)
-				if err != nil {
-					return err
-				}
-				ctx.Mu.Lock()
-				ctx.Report.SGID = results
-				ctx.Mu.Unlock()
-
-				sec := core.NewSection("SGID Binaries")
-				for _, r := range results {
-					sec.AddFinding("INFO", "SGID Binary", map[string]string{
-						"Path":   r.Path,
-						"Reason": r.Reason,
-					}, r.Remediation)
-				}
-				ctx.Out.FlushSection(sec)
-				return nil
-			},
+			Run:     runSGIDModule,
 		},
 		{
 			Name:    "processes",
@@ -328,32 +287,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 			Name:    "capabilities",
 			Phase:   1,
 			NeedsIO: true,
-			Run: func(ctx *DispatchContext) error {
-				results, err := scanners.ScanCapabilities(ctx.Config.RootPath)
-				if err != nil {
-					return err
-				}
-				ctx.Mu.Lock()
-				ctx.Report.Capabilities = results
-				ctx.Mu.Unlock()
-				if len(results) > 0 {
-					ctx.Out.PrintSectionHeader("Capabilities")
-					for _, r := range results {
-						if r.IsDangerous {
-							ctx.Out.PrintFinding("CRITICAL", "Dangerous Capability", map[string]string{
-								"Path":         r.Path,
-								"Capabilities": r.Capabilities,
-							}, r.Remediation)
-						} else {
-							ctx.Out.PrintFinding("INFO", "Capability Found", map[string]string{
-								"Path":         r.Path,
-								"Capabilities": r.Capabilities,
-							}, r.Remediation)
-						}
-					}
-				}
-				return nil
-			},
+			Run:     runCapabilitiesModule,
 		},
 		{
 			Name:    "nfs",
@@ -474,77 +408,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 			Aliases: []string{"writable"},
 			Phase:   1,
 			NeedsIO: true,
-			Run: func(ctx *DispatchContext) error {
-				results, err := scanners.ScanWriteable(ctx.Config.RootPath)
-				if err != nil {
-					return err
-				}
-				ctx.Mu.Lock()
-				ctx.Report.Writeable = append(ctx.Report.Writeable, results...)
-				ctx.Mu.Unlock()
-				if len(results) > 0 {
-					ctx.Out.PrintSectionHeader("Writable Files")
-					for _, r := range results {
-						if r.IsDangerous {
-							ctx.Out.PrintFinding(r.RiskLevel, "Dangerous Writable File", map[string]string{
-								"Path":   r.Path,
-								"Type":   r.Type,
-								"Reason": r.Reason,
-							}, r.Remediation)
-						}
-					}
-				}
-
-				if genResults, err := scanners.ScanSystemdGenerators(); err == nil && len(genResults) > 0 {
-					ctx.Mu.Lock()
-					ctx.Report.Writeable = append(ctx.Report.Writeable, genResults...)
-					ctx.Mu.Unlock()
-					for _, r := range genResults {
-						ctx.Out.PrintFinding("CRITICAL", "Systemd Generator Writable", map[string]string{
-							"Path":   r.Path,
-							"Reason": r.Reason,
-						}, r.Remediation)
-					}
-				}
-
-				if svcResults, err := scanners.ScanWritableServices(); err == nil && len(svcResults) > 0 {
-					ctx.Mu.Lock()
-					ctx.Report.Writeable = append(ctx.Report.Writeable, svcResults...)
-					ctx.Mu.Unlock()
-					for _, r := range svcResults {
-						ctx.Out.PrintFinding("CRITICAL", "Writable Systemd Service", map[string]string{
-							"Path":   r.Path,
-							"Reason": r.Reason,
-						}, r.Remediation)
-					}
-				}
-
-				if motdResults, err := scanners.ScanMotdProfiledHijack(); err == nil && len(motdResults) > 0 {
-					ctx.Mu.Lock()
-					ctx.Report.Writeable = append(ctx.Report.Writeable, motdResults...)
-					ctx.Mu.Unlock()
-					for _, r := range motdResults {
-						ctx.Out.PrintFinding("CRITICAL", r.Type, map[string]string{
-							"Path":   r.Path,
-							"Reason": r.Reason,
-						}, r.Remediation)
-					}
-				}
-
-				if anacronResults, err := scanners.ScanAnacronWritability(); err == nil && len(anacronResults) > 0 {
-					ctx.Mu.Lock()
-					ctx.Report.Writeable = append(ctx.Report.Writeable, anacronResults...)
-					ctx.Mu.Unlock()
-					for _, r := range anacronResults {
-						ctx.Out.PrintFinding("CRITICAL", r.Type, map[string]string{
-							"Path":   r.Path,
-							"Reason": r.Reason,
-						}, r.Remediation)
-					}
-				}
-
-				return nil
-			},
+			Run:     runWriteableModule,
 		},
 		{
 			Name:    "initscripts",
@@ -659,68 +523,13 @@ func BuildModuleRegistry() []ModuleDescriptor {
 			Name:    "filepermissions",
 			Phase:   1,
 			NeedsIO: true,
-			Run: func(ctx *DispatchContext) error {
-				results, err := scanners.ScanFilePermissions()
-				if err == nil {
-					ctx.Mu.Lock()
-					ctx.Report.FilePermissions = results
-					ctx.Mu.Unlock()
-					if len(results) > 0 {
-						ctx.Out.PrintSectionHeader("File Permissions")
-						for _, r := range results {
-							severity := "INFO"
-							if r.IsDangerous {
-								severity = "CRITICAL"
-							} else if r.IsWorldWritable {
-								severity = "HIGH"
-							}
-
-							ctx.Out.PrintFinding(severity, "File Permission Issue", map[string]string{
-								"Path":   r.Path,
-								"Reason": r.Issue,
-							}, "")
-						}
-					}
-				}
-				return nil
-			},
+			Run:     runFilePermissionsModule,
 		},
 		{
 			Name:    "filepermsexploit",
 			Phase:   1,
 			NeedsIO: true,
-			Run: func(ctx *DispatchContext) error {
-				results, err := scanners.ScanFilePermissionsExploit(ctx.Timeout)
-				if err == nil {
-					ctx.Mu.Lock()
-					ctx.Report.FilePermsExploit = results
-					ctx.Mu.Unlock()
-					if len(results) > 0 {
-						ctx.Out.PrintSectionHeader("File Permissions Exploit")
-						for _, r := range results {
-							if r.IsDangerous {
-								hint := ""
-								if !ctx.Config.AuditMode {
-									if strings.Contains(r.ExploitMethod, "PATH Hijacking") {
-										hint = "Prepend a malicious binary to your PATH and run the target."
-									} else {
-										gtfoHint := scanners.GetExploitHint(r.Path, "suid")
-										if gtfoHint != "" {
-											hint = gtfoHint
-										}
-									}
-								}
-								ctx.Out.PrintFinding("CRITICAL", "File Permissions Exploit", map[string]string{
-									"Path":   r.Path,
-									"Method": r.ExploitMethod,
-									"Vector": r.PotentialAttackVector,
-								}, hint)
-							}
-						}
-					}
-				}
-				return nil
-			},
+			Run:     runFilePermsExploitModule,
 		},
 		{
 			Name:    "groups",
@@ -1226,32 +1035,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 			Name:    "mounts",
 			Phase:   1,
 			NeedsIO: false,
-			Run: func(ctx *DispatchContext) error {
-				results, err := scanners.ScanMountAuditor()
-				if err == nil {
-					ctx.Mu.Lock()
-					ctx.Report.MountResults = results
-					ctx.Mu.Unlock()
-					if len(results) > 0 {
-						ctx.Out.PrintSectionHeader("Shared Memory & Temp Mount Flags")
-						for _, r := range results {
-							if r.IsDangerous {
-								hint := ""
-								if !ctx.Config.AuditMode {
-									hint = r.ExploitHint
-								}
-								ctx.Out.PrintFinding(r.RiskLevel, "Mount Flag Hardening Gap", map[string]string{
-									"MountPoint": r.MountPoint,
-									"Missing":    r.MissingFlag,
-									"Options":    r.Options,
-									"Reason":     r.Reason,
-								}, hint)
-							}
-						}
-					}
-				}
-				return nil
-			},
+			Run:     runMountsModule,
 		},
 		{
 			Name:    "udev",
@@ -1471,38 +1255,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 			Name:    "elfrpath",
 			Phase:   2,
 			NeedsIO: false,
-			Run: func(ctx *DispatchContext) error {
-				ctx.Mu.Lock()
-				suidBinaries := ctx.Report.SUID
-				ctx.Mu.Unlock()
-				if len(suidBinaries) == 0 {
-					return nil
-				}
-				results, err := scanners.ScanELFRPathAuditor(suidBinaries)
-				if err == nil {
-					ctx.Mu.Lock()
-					ctx.Report.ELFRPathResults = results
-					ctx.Mu.Unlock()
-					if len(results) > 0 {
-						ctx.Out.PrintSectionHeader("Dynamic ELF RPATH / RUNPATH Header Inspection")
-						for _, r := range results {
-							if r.IsDangerous {
-								hint := ""
-								if !ctx.Config.AuditMode {
-									hint = r.ExploitHint
-								}
-								ctx.Out.PrintFinding(r.RiskLevel, "ELF RPATH/RUNPATH Vector", map[string]string{
-									"Binary": r.Path,
-									"Tag":    r.TagType,
-									"Value":  r.Value,
-									"Reason": r.Reason,
-								}, hint)
-							}
-						}
-					}
-				}
-				return nil
-			},
+			Run:     runELFRPathModule,
 		},
 		{
 			Name:    "auditd",
@@ -1655,28 +1408,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 			Aliases: []string{"mounts_fstab"},
 			Phase:   1,
 			NeedsIO: false,
-			Run: func(ctx *DispatchContext) error {
-				results, err := scanners.ScanFstab()
-				if err == nil && len(results) > 0 {
-					ctx.Mu.Lock()
-					ctx.Report.Fstab = results
-					ctx.Mu.Unlock()
-					ctx.Out.PrintSectionHeader("Persistent Mount Configuration Audit (/etc/fstab)")
-					for _, r := range results {
-						hint := ""
-						if !ctx.Config.AuditMode {
-							hint = r.ExploitHint
-						}
-						ctx.Out.PrintFinding(r.RiskLevel, "Insecure Mount Option in fstab", map[string]string{
-							"MountPoint": r.MountPoint,
-							"Device":     r.Device,
-							"Options":    r.Options,
-							"Reason":     r.Reason,
-						}, hint)
-					}
-				}
-				return nil
-			},
+			Run:     runFstabModule,
 		},
 		{
 			Name:    "snap_audit",
@@ -1805,34 +1537,7 @@ func BuildModuleRegistry() []ModuleDescriptor {
 			Aliases: []string{"tmpfiles", "systemd_tmpfiles"},
 			Phase:   1,
 			NeedsIO: true,
-			Run: func(ctx *DispatchContext) error {
-				results, err := scanners.ScanTmpfilesD()
-				if err == nil && len(results) > 0 {
-					ctx.Mu.Lock()
-					ctx.Report.TmpfilesD = results
-					ctx.Mu.Unlock()
-					ctx.Out.PrintSectionHeader("systemd-tmpfiles Configuration & Drop-ins Audit")
-					for _, r := range results {
-						hint := ""
-						if !ctx.Config.AuditMode {
-							hint = r.ExploitHint
-						}
-						fields := map[string]string{
-							"Path":   r.Path,
-							"Type":   r.Type,
-							"Reason": r.Reason,
-						}
-						if r.Target != "" {
-							fields["Target"] = r.Target
-						}
-						if r.Directive != "" {
-							fields["Directive"] = r.Directive
-						}
-						ctx.Out.PrintFinding(r.RiskLevel, "systemd-tmpfiles Vulnerability", fields, hint)
-					}
-				}
-				return nil
-			},
+			Run:     runTmpfilesDModule,
 		},
 	}
 }

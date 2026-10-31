@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #161 — M08.2a Filesystem Domain Module Runners & `T2.1.3`/`T2.1.4` Fixture Tests (`cmd/modules_filesystem.go`, `cmd/dispatch.go`, `cmd/dispatch_helpers_test.go`)
+**Impact:** 🔧 Second sub-part of **Milestone M08** (`T2.1.1`, `T2.1.2`, `T2.1.3`, `T2.1.4`) — extracts the 10 filesystem module runners (`suid`, `sgid`, `capabilities`, `writeable`, `filepermissions`, `filepermsexploit`, `mounts`, `elfrpath`, `fstab`, `tmpfiles_d`) from `cmd/dispatch.go` into `cmd/modules_filesystem.go` (`<= 35` lines per function) and adds empty/positive fixture tests
+
+- **M08.2a — Filesystem Module Runners (`cmd/modules_filesystem.go`, `cmd/dispatch.go`):** Created `cmd/modules_filesystem.go` (328 lines, every function `<= 35` lines) containing `filesystemModuleDescriptors()` and named runner functions (`runSUIDModule`, `runSGIDModule`, `runCapabilitiesModule`, `runWriteableModule`, `scanWriteableExtras`, `runFilePermissionsModule`, `runFilePermsExploitModule`, `runMountsModule`, `runELFRPathModule`, `runFstabModule`, `runTmpfilesDModule`). Rewired the 10 filesystem module descriptors in `cmd/dispatch.go:BuildModuleRegistry` to use the named runners while preserving exact registry order and `T0.3.1`/`T0.2.9` golden parity.
+- **M08.2a — Empty & Positive Fixture Module Tests (`cmd/dispatch_helpers_test.go`):** Added `TestT2_1_3_FilesystemModulesAgainstEmptyFixtureRoot` and `TestT2_1_4_FilesystemModulesAgainstPositiveFixture` verifying zero panics/errors on empty roots and positive detections/console buffering on materialized positive fixtures.
+
+**Files changed:** `cmd/modules_filesystem.go` *(new)*, `cmd/dispatch.go`, `cmd/dispatch_helpers_test.go`, `CHANGELOG.md`
+
+---
+
 ### #160 — M08.1 Extract `DispatchContext` Runner Helpers & `T2.1` Contract Test Suite (`cmd/dispatch_helpers.go`, `cmd/dispatch_helpers_test.go`)
 **Impact:** 🔧 First sub-part of **Milestone M08** (`T2.1.1`, `T2.1.2`, `T2.1.5`, `T2.1.7`, `T2.1.8`, `T2.1.9`, `T2.1.10`, `T2.1.11`, `T2.1.12`) — extracts `DispatchContext` helper methods for module runners (`WithReport`, `RootPath`, `AuditMode`, `DeepELF`, `ExploitHint`, `SUIDSnapshot`, `ProcessesSnapshot`, `SecretsTargetPaths`, `PrintSectionHeader`, `PrintFinding`) and adds the `T2.1` dispatch/runner contract test suite
 
