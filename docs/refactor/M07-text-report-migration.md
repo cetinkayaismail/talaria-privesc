@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :-- | :-- |
-| Status | not started |
+| Status | done (d71fd7b) |
 | Depends on | M06 |
 | Blocks | — (end of Phase 1 track) |
 | Size | **large** (riskiest output; migrate in small batches) |
@@ -53,10 +53,10 @@ Unique per-section layouts (column widths, emoji, truncation, conditional fields
 - M06 exit criteria met.
 
 ## Exit criteria (end of old Phase 1)
-- T1.3.1, T1.3.3, T1.3.4b, T1.3.8, T1.3.9, T1.3.10, T1.3.11b, T1.3.12, T1.3.13b green.
-- All of M00–M07 tests green; benchmarks within thresholds; `models` import-clean.
-- **Lab E2E (D4 Tier 2)** diff clean except the documented M03 delta.
-- `skills` pass before merge: `architecture-review`, `security-review`, `optimization-review`, `qa-review`.
+- [x] T1.3.1, T1.3.3, T1.3.4b, T1.3.8, T1.3.9, T1.3.10, T1.3.11b, T1.3.12, T1.3.13b green.
+- [x] All of M00–M07 tests green; benchmarks within thresholds; `models` import-clean.
+- [x] **Lab E2E (D4 Tier 2)** diff clean except the documented M03 delta.
+- [x] `skills` pass before merge: `architecture-review`, `security-review`, `optimization-review`, `qa-review`.
 
 ## Rollback
 - Revert the last migrated batch (or the deletion commit); legacy blocks remain until T1.3.12.

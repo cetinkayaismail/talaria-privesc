@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "current": "M07",
- "next_subpart": "M07: 4. Delete legacy blocks + run Lab E2E + review skills.",
+ "current": "M08",
+ "next_subpart": "M08: 1. Extract `DispatchContext` helpers needed by runners (no behavior move).",
  "status": {
   "M00": "done",
   "M01": "done",
@@ -10,7 +10,7 @@
   "M04": "done",
   "M05": "done",
   "M06": "done",
-  "M07": "doing",
+  "M07": "done",
   "M08": "todo",
   "M09": "todo",
   "M10": "todo",
@@ -36,7 +36,8 @@
   "M03": "0a90c0c",
   "M04": "221cfbc",
   "M05": "c8db6dd",
-  "M06": "10d6907"
+  "M06": "10d6907",
+  "M07": "d71fd7b"
  },
  "gaps": [
   "T0.3.5: 51/52 chains in core/intelligence_test.go lack dedicated pos+neg unit tests (1 full, 5 pos-only, 46 untested; pinned in testdata/golden/chain_coverage_gaps.golden.json; close in M09 T2.2.2/T2.2.3)"
