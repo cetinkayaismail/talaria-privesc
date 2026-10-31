@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M07",
- "next_subpart": "M07: 1. Migrate text sections in batches by domain (fs / system / net / creds / containers), one commit e",
+ "next_subpart": "M07: 2. Sanitization + permissions choke point (if not done earlier).",
  "status": {
   "M00": "done",
   "M01": "done",

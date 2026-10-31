@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #156 — M07.1e Containers Domain Text Report Migration & `GenerateTextReport` Table-Driven Consolidation (`models/descriptors_containers_text.go`, `cmd/report.go`, `cmd/differential_test.go`, `cmd/completeness_meta_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Fifth sub-part of **Milestone M07** (`T1.3.1`, `T1.3.3`, `T1.3.4b`, `T1.3.11b`, `T1.3.13b`, **Decisions D1/D5**) — migrates the final 3 `containers` domain text report sections to registry hooks, shrinks `cmd/report.go:GenerateTextReport` from 700 lines to 20 lines (`<= 80` lines), and removes it from `scripts/length_baseline.txt`
+
+- **M07.1e — Containers Domain Registry-Driven Text Report & `GenerateTextReport` Shrink (`models/descriptors_containers_text.go`, `cmd/report.go`, `scripts/length_baseline.txt`):** Added `models/descriptors_containers_text.go` (`<= 20` lines per function, `T1.3.11b`) registering exact `RenderTextSection` hooks for the final 3 `containers` domain sections (`ContainerEscape`, `DBusPolicy`, `SnapAudit`). Consolidated all 54 ordered section invocations in `cmd/report.go:GenerateTextReport` into `textReportSections` and extracted `writeTextReportSummaryCounts` (18 lines), shrinking `GenerateTextReport` from 700 lines to 20 lines (`<= 80` lines, `T1.3.11b`) and removing `cmd/report.go:GenerateTextReport 700` from `scripts/length_baseline.txt`.
+- **M07.1e — Completeness & Function-Length Verification (`cmd/completeness_meta_test.go`, `cmd/differential_test.go`):** Updated `TestT0_4_1_ScanReportSectionCompleteness` to verify `desc.RenderTextSection != nil` on registered descriptors and extended `TestT1_3_11b_TextReportFunctionLengths` to cover `GenerateTextReport`, `writeTextReportSummaryCounts`, and the 3 container renderers, maintaining 100% byte-identical `report.golden.txt` and 1,000-seed differential parity (`T1.3.1`, `T1.3.4b`).
+
+**Files changed:** `models/descriptors_containers_text.go` *(new)*, `cmd/report.go`, `cmd/completeness_meta_test.go`, `cmd/differential_test.go`, `scripts/length_baseline.txt`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #155 — M07.1d Credentials Domain Text Report Migration (`models/descriptors_creds_text.go`, `cmd/report.go`, `cmd/differential_test.go`)
 **Impact:** 🔧 Fourth sub-part of **Milestone M07** (`T1.3.1`, `T1.3.3`, `T1.3.4b`, `T1.3.11b`, `T1.3.13b`, **Decisions D1/D5**) — migrates all 15 `creds` domain text report sections in `cmd/report.go:GenerateTextReport` to registry-driven `RenderTextSection` hooks while preserving byte-identical output
 

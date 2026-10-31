@@ -657,6 +657,13 @@ var textReportFunctionTargets = []struct {
 	{"models/descriptors_creds_text.go", "renderSudoersDropinTextSection"},
 	{"models/descriptors_creds_text.go", "renderShellRCTextSection"},
 	{"models/descriptors_creds_text.go", "renderGitHooksTextSection"},
+	// containers
+	{"models/descriptors_containers_text.go", "renderContainerEscapeTextSection"},
+	{"models/descriptors_containers_text.go", "renderDBusPolicyTextSection"},
+	{"models/descriptors_containers_text.go", "renderSnapAuditTextSection"},
+	// cmd
+	{"cmd/report.go", "GenerateTextReport"},
+	{"cmd/report.go", "writeTextReportSummaryCounts"},
 }
 
 // TestT1_3_11b_TextReportFunctionLengths verifies that text report helper functions satisfy the <= 80 line limit (T1.3.11b).

@@ -165,18 +165,19 @@ func TestT0_4_1_ScanReportSectionCompleteness(t *testing.T) {
 
 		isolated := isolateSingleSectionReport(fullFixture, i, false)
 		rendersText := GenerateTextReport(isolated) != emptyText
-		inText := textSel[ft.Name] && rendersText
+		desc, hasDesc := models.LookupSectionDescriptor(ft.Name)
+		hasTextRenderer := hasDesc && desc.RenderTextSection != nil
+		inText := (textSel[ft.Name] || hasTextRenderer) && rendersText
 		if !inText && !textReportKnownExclusions[ft.Name] {
 			t.Errorf("T0.4.1: ScanReport.%s is not wired into GenerateTextReport", ft.Name)
 		}
 
-		_, isRegistered := models.LookupSectionDescriptor(ft.Name)
-		inPolicy := isRegistered && !policyCounterKnownExclusions[ft.Name]
+		inPolicy := hasDesc && !policyCounterKnownExclusions[ft.Name]
 		if !inPolicy && !policyCounterKnownExclusions[ft.Name] {
 			t.Errorf("T0.4.1: ScanReport.%s is not wired into policy counter", ft.Name)
 		}
 
-		inSummary := (summarySel[ft.Name] || isRegistered) && !coreSummaryKnownExclusions[ft.Name]
+		inSummary := (summarySel[ft.Name] || hasDesc) && !coreSummaryKnownExclusions[ft.Name]
 		if !inSummary && !coreSummaryKnownExclusions[ft.Name] {
 			t.Errorf("T0.4.1: ScanReport.%s is not wired into core.PrintSummary", ft.Name)
 		}
@@ -186,7 +187,6 @@ func TestT0_4_1_ScanReportSectionCompleteness(t *testing.T) {
 			t.Errorf("T0.4.1: ScanReport.%s is not wired into core.BuildIntelligenceGraph", ft.Name)
 		}
 
-		desc, hasDesc := models.LookupSectionDescriptor(ft.Name)
 		hasSARIFRule := hasDesc && desc.SARIFRule != nil
 		ruleIDs := probeSectionSARIFRules(t, fullFixture, i)
 		inSARIF := (sarifSel[ft.Name] || hasSARIFRule) && len(ruleIDs) > 0

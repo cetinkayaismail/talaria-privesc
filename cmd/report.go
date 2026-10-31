@@ -64,202 +64,31 @@ func appendRegistryTextSection(r *models.ScanReport, sections *[]textSection, ke
 	}
 }
 
+var textReportSections = []string{
+	"Secrets", "SUID", "SGID", "SudoPrivileges", "SudoTokens",
+	"Capabilities", "Writeable", "CronJobs", "SystemdTimers",
+	"NetworkConnections", "NFSExports", "Processes", "Sockets",
+	"FilePermissions", "FilePermsExploit", "Groups", "PATHHijack",
+	"SSHKeys", "PtraceScope", "ContainerEscape", "DBusPolicy",
+	"Services", "Packages", "Vulnerabilities", "SessionHijack",
+	"KernelConfig", "PolkitRules", "HistorySecrets", "XAuthority",
+	"Logrotate", "EnvFileResults", "PAMResults", "SysctlResults",
+	"SystemdOverrides", "SubUIDResults", "MountResults", "ELFRPathResults",
+	"AuditdResults", "UdevResults", "CronDirResults", "ProcEnvResults",
+	"LDNSSResults", "ModprobeResults", "CloudMetaResults", "VenvWrapResults",
+	"Wildcards", "PythonHijack", "SudoersDropin", "ShellRC",
+	"AtJobs", "Fstab", "SnapAudit", "GitHooks", "Xinetd",
+}
+
 // GenerateTextReport formats the ScanReport into human-readable text covering all scanner sections.
 func GenerateTextReport(report *models.ScanReport) string {
 	var sb strings.Builder
 	sb.WriteString(fmt.Sprintf("Talaria Scan Report\n===================\nScan Time: %s\nTarget: %s @ %s\n\n", report.ScanTime, report.TargetUser, report.TargetScanPath))
 
 	var sections []textSection
-
-	// Secrets
-	appendRegistryTextSection(report, &sections, "Secrets")
-
-	// SUID
-	appendRegistryTextSection(report, &sections, "SUID")
-
-	// SGID
-	appendRegistryTextSection(report, &sections, "SGID")
-
-	// Sudo Privileges
-	appendRegistryTextSection(report, &sections, "SudoPrivileges")
-
-	// Sudo Tokens
-	_ = report.SudoTokens
-	appendRegistryTextSection(report, &sections, "SudoTokens")
-
-	// Capabilities
-	appendRegistryTextSection(report, &sections, "Capabilities")
-
-	// Writable Files
-	appendRegistryTextSection(report, &sections, "Writeable")
-
-	// Cron Jobs
-	appendRegistryTextSection(report, &sections, "CronJobs")
-
-	// Systemd Timers
-	appendRegistryTextSection(report, &sections, "SystemdTimers")
-
-	// Network Connections
-	appendRegistryTextSection(report, &sections, "NetworkConnections")
-
-	// NFS Exports
-	appendRegistryTextSection(report, &sections, "NFSExports")
-
-	// Processes
-	appendRegistryTextSection(report, &sections, "Processes")
-
-	// Sockets
-	appendRegistryTextSection(report, &sections, "Sockets")
-
-	// File Permissions
-	appendRegistryTextSection(report, &sections, "FilePermissions")
-
-	// File Perms Exploit
-	appendRegistryTextSection(report, &sections, "FilePermsExploit")
-
-	// Groups
-	appendRegistryTextSection(report, &sections, "Groups")
-
-	// PATH Hijack
-	appendRegistryTextSection(report, &sections, "PATHHijack")
-
-	// SSH Keys
-	appendRegistryTextSection(report, &sections, "SSHKeys")
-
-	// Ptrace Scope
-	_ = report.PtraceScope
-	appendRegistryTextSection(report, &sections, "PtraceScope")
-
-	// Container Escape
-	if len(report.ContainerEscape) > 0 {
-		var lines []string
-		for _, r := range report.ContainerEscape {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[CRITICAL] %s\n  Reason: %s", r.Vector, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"Container Escape", lines})
-		}
+	for _, key := range textReportSections {
+		appendRegistryTextSection(report, &sections, key)
 	}
-
-	// D-Bus Policy
-	if len(report.DBusPolicy) > 0 {
-		var lines []string
-		for _, r := range report.DBusPolicy {
-			if r.IsDangerous {
-				lines = append(lines, fmt.Sprintf("[CRITICAL] %s\n  Reason: %s", r.ServiceName, r.Reason))
-			}
-		}
-		if len(lines) > 0 {
-			sections = append(sections, textSection{"D-Bus Policies", lines})
-		}
-	}
-
-	// Services
-	appendRegistryTextSection(report, &sections, "Services")
-
-	// Packages
-	appendRegistryTextSection(report, &sections, "Packages")
-
-	// Vulnerabilities
-	appendRegistryTextSection(report, &sections, "Vulnerabilities")
-
-	// Session Hijack
-	appendRegistryTextSection(report, &sections, "SessionHijack")
-
-	// Kernel Config
-	appendRegistryTextSection(report, &sections, "KernelConfig")
-
-	// Polkit Rules
-	appendRegistryTextSection(report, &sections, "PolkitRules")
-
-	// History Secrets
-	appendRegistryTextSection(report, &sections, "HistorySecrets")
-
-	// XAuthority
-	appendRegistryTextSection(report, &sections, "XAuthority")
-
-	// Logrotate
-	appendRegistryTextSection(report, &sections, "Logrotate")
-
-	// EnvironmentFile
-	appendRegistryTextSection(report, &sections, "EnvFileResults")
-
-	// PAM
-	appendRegistryTextSection(report, &sections, "PAMResults")
-
-	// Sysctl
-	appendRegistryTextSection(report, &sections, "SysctlResults")
-
-	// Systemd Overrides
-	appendRegistryTextSection(report, &sections, "SystemdOverrides")
-
-	// SubUID
-	appendRegistryTextSection(report, &sections, "SubUIDResults")
-
-	// Mounts
-	appendRegistryTextSection(report, &sections, "MountResults")
-
-	// ELF RPATH
-	appendRegistryTextSection(report, &sections, "ELFRPathResults")
-
-	// Auditd
-	appendRegistryTextSection(report, &sections, "AuditdResults")
-
-	// Udev
-	appendRegistryTextSection(report, &sections, "UdevResults")
-
-	// Cron Dirs
-	appendRegistryTextSection(report, &sections, "CronDirResults")
-
-	// ProcEnv
-	appendRegistryTextSection(report, &sections, "ProcEnvResults")
-
-	// LD/NSS
-	appendRegistryTextSection(report, &sections, "LDNSSResults")
-
-	// Modprobe
-	appendRegistryTextSection(report, &sections, "ModprobeResults")
-
-	// Cloud Meta
-	appendRegistryTextSection(report, &sections, "CloudMetaResults")
-
-	// VenvWrap
-	appendRegistryTextSection(report, &sections, "VenvWrapResults")
-
-	// Wildcards
-	appendRegistryTextSection(report, &sections, "Wildcards")
-
-	// Python Library Hijacking
-	appendRegistryTextSection(report, &sections, "PythonHijack")
-
-	// Sudoers Drop-In Configurations
-	appendRegistryTextSection(report, &sections, "SudoersDropin")
-
-	// Shell Startup RC Files
-	appendRegistryTextSection(report, &sections, "ShellRC")
-
-	// at Daemon Jobs & Spool
-	appendRegistryTextSection(report, &sections, "AtJobs")
-
-	// Fstab Persistent Mounts
-	appendRegistryTextSection(report, &sections, "Fstab")
-
-	// Snap & Flatpak SUID Audit
-	if len(report.SnapAudit) > 0 {
-		var lines []string
-		for _, r := range report.SnapAudit {
-			lines = append(lines, fmt.Sprintf("[%s] %s (%s %s)\n  Reason: %s\n  Remediation: %s", r.RiskLevel, r.Binary, r.CVE, r.Version, r.Reason, r.Remediation))
-		}
-		sections = append(sections, textSection{"Snap & Flatpak SUID Confinement", lines})
-	}
-
-	// Shared Git Repository Hooks
-	appendRegistryTextSection(report, &sections, "GitHooks")
-
-	// xinetd Services
-	appendRegistryTextSection(report, &sections, "Xinetd")
 
 	// Render all sections
 	for _, sec := range sections {
@@ -270,6 +99,11 @@ func GenerateTextReport(report *models.ScanReport) string {
 		sb.WriteString("\n")
 	}
 
+	writeTextReportSummaryCounts(&sb, report)
+	return sb.String()
+}
+
+func writeTextReportSummaryCounts(sb *strings.Builder, report *models.ScanReport) {
 	sb.WriteString(fmt.Sprintf("\nSummary Counts:\nSecrets: %d | SUID: %d | SGID: %d | Sudo: %d | Sudo Tokens: %d\nCapabilities: %d | CronJobs: %d | Timers: %d | Writeable: %d\nNetwork: %d | NFS: %d | Processes: %d | Sockets: %d\nFilePerms: %d | FilePermsExploit: %d | Groups: %d | PATH Hijack: %d\nSSH Keys: %d | Container: %d | D-Bus: %d | Services: %d | Packages: %d\nVulnerabilities: %d | Sessions: %d | KernelConfig: %d | Polkit: %d\nHistory: %d | XAuth: %d | Logrotate: %d | EnvFile: %d\nPAM: %d | Sysctl: %d | SystemdOverrides: %d | SubUID: %d\nMounts: %d | ELF RPATH: %d | Auditd: %d | Udev: %d\nCronDirs: %d | ProcEnv: %d | LD/NSS: %d | Modprobe: %d\nCloudMeta: %d | VenvWrap: %d | Wildcards: %d | PythonHijack: %d\nSudoersDropin: %d | ShellRC: %d | AtJobs: %d | Fstab: %d\nSnapAudit: %d | GitHooks: %d | Xinetd: %d\n",
 		len(report.Secrets), len(report.SUID), len(report.SGID), len(report.SudoPrivileges), len(report.SudoTokens),
 		len(report.Capabilities), len(report.CronJobs), len(report.SystemdTimers), len(report.Writeable),
@@ -284,8 +118,6 @@ func GenerateTextReport(report *models.ScanReport) string {
 		len(report.CloudMetaResults), len(report.VenvWrapResults), len(report.Wildcards), len(report.PythonHijack),
 		len(report.SudoersDropin), len(report.ShellRC), len(report.AtJobs), len(report.Fstab),
 		len(report.SnapAudit), len(report.GitHooks), len(report.Xinetd)))
-
-	return sb.String()
 }
 
 // EvaluatePolicy checks if any finding meets or exceeds the specified failOn threshold (Phase 4).
