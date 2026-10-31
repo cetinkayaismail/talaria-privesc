@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #160 — M08.1 Extract `DispatchContext` Runner Helpers & `T2.1` Contract Test Suite (`cmd/dispatch_helpers.go`, `cmd/dispatch_helpers_test.go`)
+**Impact:** 🔧 First sub-part of **Milestone M08** (`T2.1.1`, `T2.1.2`, `T2.1.5`, `T2.1.7`, `T2.1.8`, `T2.1.9`, `T2.1.10`, `T2.1.11`, `T2.1.12`) — extracts `DispatchContext` helper methods for module runners (`WithReport`, `RootPath`, `AuditMode`, `DeepELF`, `ExploitHint`, `SUIDSnapshot`, `ProcessesSnapshot`, `SecretsTargetPaths`, `PrintSectionHeader`, `PrintFinding`) and adds the `T2.1` dispatch/runner contract test suite
+
+- **M08.1 — `DispatchContext` Runner Helpers (`cmd/dispatch_helpers.go`):** Added `cmd/dispatch_helpers.go` (115 lines, all functions `<= 30` lines) providing thread-safe report mutation (`WithReport`), safe config accessors (`RootPath`, `AuditMode`, `DeepELF`, `ExploitHint`), Phase-2 defensive slice snapshots (`SUIDSnapshot`, `ProcessesSnapshot`), scoped-root secrets target resolution (`SecretsTargetPaths`, `#115`), and buffered module output helpers (`PrintSectionHeader`, `PrintFinding`, `#114`) without altering `BuildModuleRegistry` behavior.
+- **M08.1 — `T2.1` Dispatch & Runner Contract Suite (`cmd/dispatch_helpers_test.go`):** Added `TestT2_1_1_And_T2_1_2_RegistrySnapshotAndCount`, `TestT2_1_5_SecretsTargetPathsScopedVsRoot`, `TestT2_1_7_Phase2CorrelatedModulesObservePhase1Results`, `TestT2_1_8_NeedsIOSemaphoreAcquireReleaseAndBaselineParity`, `TestT2_1_9_ConcurrentModuleOutputContiguousNotInterleaved`, `TestT2_1_10_ModuleErrorSurfacedAndOtherModulesContinue`, `TestT2_1_11_ModuleSelectionByNameAndAliasAndUnknown`, and `TestT2_1_12_PhaseOrderingPhase1CompletesBeforePhase2Starts`.
+
+**Files changed:** `cmd/dispatch_helpers.go` *(new)*, `cmd/dispatch_helpers_test.go` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #159 — M07.4 Delete Legacy Text Report Blocks, `T1.3.12` Verification, Lab E2E & Multi-Agent Audit (`cmd/text_legacy_test.go`, `cmd/differential_test.go`, `cmd/report.go`)
 **Impact:** 🔧 Final sub-part of **Milestone M07** (`T1.3.4b`, `T1.3.12`, **Decision D4 Tier 2**) — deletes test-only `cmd/text_legacy_test.go` (-715 lines), adds `TestT1_3_12_FinalLegacyDeletionAndGoldensUnchanged`, verifies Docker Lab E2E parity, and completes the 5-specialist `audit-orchestrator` review closing Phase 1 (`M00–M07`)
 

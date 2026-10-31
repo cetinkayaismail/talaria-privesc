@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M08",
- "next_subpart": "M08: 1. Extract `DispatchContext` helpers needed by runners (no behavior move).",
+ "next_subpart": "M08: 2. One domain per commit (filesystem -> credentials -> services/cron -> runtime/env).",
  "status": {
   "M00": "done",
   "M01": "done",
