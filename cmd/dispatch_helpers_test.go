@@ -389,6 +389,7 @@ func TestT2_1_3_ModulesAgainstEmptyFixtureRoot(t *testing.T) {
 
 	modules := append(filesystemModuleDescriptors(), credentialsModuleDescriptors()...)
 	modules = append(modules, servicesCronModuleDescriptors()...)
+	modules = append(modules, runtimeEnvModuleDescriptors()...)
 	for _, desc := range modules {
 		if err := desc.Run(ctx); err != nil {
 			t.Errorf("T2.1.3: module %s failed on empty root: %v", desc.Name, err)
@@ -420,6 +421,7 @@ func TestT2_1_4_ModulesAgainstPositiveFixture(t *testing.T) {
 
 	modules := append(filesystemModuleDescriptors(), credentialsModuleDescriptors()...)
 	modules = append(modules, servicesCronModuleDescriptors()...)
+	modules = append(modules, runtimeEnvModuleDescriptors()...)
 	for _, desc := range modules {
 		if err := desc.Run(ctx); err != nil {
 			t.Errorf("T2.1.4: module %s failed on fixture root: %v", desc.Name, err)

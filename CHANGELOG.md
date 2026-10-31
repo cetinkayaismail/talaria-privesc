@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #164 — M08.2d Runtime & Environment Domain Module Runners (`cmd/modules_runtime_env.go`, `cmd/modules_runtime_extra.go`, `cmd/dispatch.go`, `cmd/dispatch_helpers_test.go`)
+**Impact:** 🔧 Fifth sub-part of **Milestone M08** (`T2.1.1`, `T2.1.2`, `T2.1.3`, `T2.1.4`) — extracts the remaining 22 runtime & environment domain module runners from `cmd/dispatch.go` into `cmd/modules_runtime_env.go` and `cmd/modules_runtime_extra.go` (`<= 50` lines per function, `<= 330` lines per file), eliminating all anonymous runner closures from `cmd/dispatch.go`
+
+- **M08.2d — Runtime & Environment Module Runners (`cmd/modules_runtime_env.go`, `cmd/modules_runtime_extra.go`, `cmd/dispatch.go`, `cmd/dispatch_helpers_test.go`):** Created `cmd/modules_runtime_env.go` (330 lines) and `cmd/modules_runtime_extra.go` (289 lines) containing `runtimeEnvModuleDescriptors()` and named runner functions for all 22 remaining modules (`processes`, `nfs`, `network`, `vulnerabilities`, `sockets`, `packages`, `pathhijack`, `ptrace`, `container`, `dbus`, `kernelconfig`, `sysctl`, `subuid`, `ldnss`, `modprobe`, `cloudmeta`, `venvwrap`, `pythonhijack`, `shellrc`, `snapaudit`, `githooks`, `dockersocket`). Rewired `cmd/dispatch.go:BuildModuleRegistry` (reducing `cmd/dispatch.go` from 995 to 442 lines, `<= 500` lines) and extended `TestT2_1_3_ModulesAgainstEmptyFixtureRoot` / `TestT2_1_4_ModulesAgainstPositiveFixture` to exercise all 53 modules across all 4 domain sets while preserving exact registry order (`T0.3.1`) and console output golden parity (`T0.2.9`).
+
+**Files changed:** `cmd/modules_runtime_env.go` *(new)*, `cmd/modules_runtime_extra.go` *(new)*, `cmd/dispatch.go`, `cmd/dispatch_helpers_test.go`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #163 — M08.2c Services & Cron Domain Module Runners (`cmd/modules_services_cron.go`, `cmd/dispatch.go`, `cmd/dispatch_helpers_test.go`)
 **Impact:** 🔧 Fourth sub-part of **Milestone M08** (`T2.1.1`, `T2.1.2`, `T2.1.3`, `T2.1.4`) — extracts the 12 services & cron domain module runners (`cronjobs`, `initscripts`, `logrotate`, `environmentfile`, `services`, `polkit`, `systemdoverrides`, `udev`, `crondirs`, `auditd`, `at_jobs`, `xinetd`) from `cmd/dispatch.go` into `cmd/modules_services_cron.go` (`<= 45` lines per function)
 
