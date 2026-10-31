@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #168 — M09b.1 Scheduled Domain Attack Chains & `T2.2.1`/`T2.2.2`/`T2.2.3` Suite (`core/chains_scheduled.go`, `core/intelligence.go`, `core/chains_m09_test.go`)
+**Impact:** 🔧 Second sub-part of **Milestone M09** (`T2.2.1`, `T2.2.2`, `T2.2.3`) — extracts the 5 scheduled domain attack chains (`WritableScheduledChain`, `LogrotateRootChain`, `CronDirRootChain`, `AtJobRootChain`, `TmpfilesDropinChain`) from `core/intelligence.go` into `core/chains_scheduled.go` (`<= 45` lines per function) and adds positive/negative unit tests
+
+- **M09b.1 — Scheduled Domain Attack Chains (`core/chains_scheduled.go`, `core/intelligence.go`, `core/chains_m09_test.go`):** Extracted `WritableScheduledChain`, `LogrotateRootChain`, `CronDirRootChain`, `AtJobRootChain`, and `TmpfilesDropinChain` into `core/chains_scheduled.go` (163 lines, every method `<= 45` lines) while preserving exact registration order (`0..51`) in `core/intelligence.go` (`T0.3.4`, `T0.2.7`). Added `TestT2_2_1_ChainRegistrySnapshotParity` and per-chain positive (`T2.2.2`) and negative (`T2.2.3`) unit tests for all 5 scheduled chains in `core/chains_m09_test.go`.
+
+**Files changed:** `core/chains_scheduled.go` *(new)*, `core/chains_m09_test.go` *(new)*, `core/intelligence.go`, `CHANGELOG.md`
+
+---
+
 ### #167 — M09a `RunIntelligenceEngine` Decomposition, Stable-Sort Choke Point & `T2.2` Engine Test Suite (`core/intelligence.go`, `core/bench_baseline_test.go`, `core/engine_m09_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 First sub-part of **Milestone M09** (`T2.2.4`, `T2.2.5`, `T2.2.6`, `T2.2.7`, `T2.2.14`, `T2.2.16`, **Decision D5**) — shrinks `core/intelligence.go:RunIntelligenceEngine` from 230 lines to 18 lines (`<= 60` lines), removes it from `scripts/length_baseline.txt`, adds sorted dynamic graph goal discovery and a `sort.SliceStable` choke point, and adds the M09a engine test suite
 
