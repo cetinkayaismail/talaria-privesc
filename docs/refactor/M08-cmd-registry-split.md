@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :-- | :-- |
-| Status | not started |
+| Status | done (ad70ac8) |
 | Depends on | M01, M02 |
 | Blocks | — (final strict gate in M14 requires all tracks done) |
 | Size | medium |
@@ -62,7 +62,7 @@ Captured variables from the enclosing closure scope; concurrent modules sharing 
 - M01 registry snapshot and M02 lab script available.
 
 ## Exit criteria
-- T2.1.1–T2.1.15 green; zero functions > 80 lines in `cmd/`; lab diff clean.
+- [x] T2.1.1–T2.1.15 green; zero functions > 80 lines in `cmd/`; lab diff clean.
 
 ## Rollback
 - Revert the last domain/module commit.
