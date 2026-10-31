@@ -137,6 +137,12 @@ Recommendation: proceed ONLY after M00–M02 exit criteria are green
 - If a gate fails and the cause is not found within one sitting → `git revert` that commit; do not stack fixes on a red commit.
 - CHANGELOG: **one entry per sub-part commit** (next sequential number after the current top entry — `#115` at the time of writing, so the first is `#116`), matching the repo rule "every implementation commit". If running parallel branches (`Track R`, `Track O`, `Track S`), assign final sequential `#NNN` numbers on rebase/merge to `main` to avoid cross-branch number collisions.
 - `graphify update .` after each commit (never commit `graphify-out/`).
+- **3.8 High Mode Flash Subagents & Continuous Execution:** Sub-parts are executed using **3.8 High Mode Flash subagent workers** (`invoke_subagent` with `Model: "flash"` and explicit 3.8 High Mode prompt directives). When a sub-part finishes with `refactor.py gate` and all tests passing with zero errors, the agent MUST keep going to the next sub-part continuously until all tokens are used (only stopping on gate failure or required user approval).
+- **Multi-Worker Task Partitioning & Conflict-Free Orchestration:**
+  - *Parallel Fan-Out:* For independent sub-tasks touching strictly disjoint files/packages, spawn multiple 3.8 High Mode Flash workers in parallel with explicit `ALLOWED_FILES` and `DO_NOT_TOUCH` boundaries.
+  - *Zero Interference:* Two concurrent workers MUST NEVER edit the same file, shared test helpers, `CHANGELOG.md`, `STATE.json`, or run `git commit` / `graphify update .` concurrently.
+  - *Sequential Dependency Ordering:* If subtasks share symbols or files, execute them in sequential waves (Wave 1 → verify → Wave 2).
+  - *Main-Thread Serialization:* Full gate verification, changelog updates, and git commits are serialized exclusively by the main orchestrator.
 
 ---
 
@@ -280,6 +286,7 @@ The authoritative list is the **machine-generated inventory (T0.6.1)**. Hand-cou
 9. **Pre-Change Report** (5 metrics) before each sub-part.
 10. **Skills pass before merge of M07, M09 and M14:** `architecture-review`, `security-review`, `optimization-review`, `qa-review` (via `audit-orchestrator`).
 11. **Milestone bookkeeping at exit:** update the Status column in the Milestone Map, tick the milestone's exit criteria, and record the merge commit/tag.
+12. **Continuous Execution Loop:** Sub-parts are executed using **3.8 High Mode Flash subagent workers** (`Model: "flash"`). If `refactor.py gate` and all tests pass with zero errors, keep going to the next sub-part continuously until all tokens are used.
 
 ---
 

@@ -245,6 +245,11 @@ func (b *sarifBuilder) addNormalizedFinding(f models.NormalizedFinding) {
 	case "TAL-NFS-001":
 		rawSeverity = "CRITICAL"
 		path = "/etc/exports"
+	case "TAL-SUDO-001":
+		path = ""
+		if rawSeverity == "" {
+			rawSeverity = "MEDIUM"
+		}
 	}
 	b.addResult(
 		f.SARIFRule.ID,
@@ -291,66 +296,18 @@ func mapRiskToSARIFLevel(riskLevel string) string {
 func GenerateSARIFReport(report *models.ScanReport) ([]byte, error) {
 	builder := newSARIFBuilder()
 
-	// 1. Secrets
-	for _, s := range report.Secrets {
-		msg := fmt.Sprintf("Exposed %s in %s", s.Type, s.Path)
-		builder.addResult(
-			"TAL-SEC-001", "ExposedSensitiveFile",
-			"Exposed sensitive credential or key file found",
-			"A sensitive file such as a private key, cloud credential, or password file is accessible.",
-			s.RiskLevel, s.Path, msg, s.Remediation, s.ComplianceTag, "",
-			[]string{"security", "credentials", "secrets"},
-		)
-	}
-	for _, sc := range report.SecretContent {
-		msg := fmt.Sprintf("Hardcoded secret snippet discovered in %s: %s", sc.Path, sc.Snippet)
-		builder.addResult(
-			"TAL-SEC-002", "HardcodedSecretContent",
-			"Hardcoded secret content discovered in file",
-			"File contains inline cleartext passwords, API tokens, or credentials.",
-			"HIGH", sc.Path, msg, sc.Remediation, sc.ComplianceTag, "",
-			[]string{"security", "credentials", "secrets"},
-		)
-	}
+	// 1. Secrets (creds domain)
+	addSectionSARIFFindings(builder, report, "Secrets")
+	addSectionSARIFFindings(builder, report, "SecretContent")
 
 	// 2. SUID / SGID (fs domain)
 	addSectionSARIFFindings(builder, report, "SUID")
 	addSectionSARIFFindings(builder, report, "SGID")
 
-	// 3. Sudo Privileges & Tokens
-	for _, sp := range report.SudoPrivileges {
-		risk := sp.RiskLevel
-		if risk == "" {
-			if sp.HasLDPreload || sp.IsDangerous {
-				risk = "CRITICAL"
-			} else if sp.NoPassword {
-				risk = "HIGH"
-			} else {
-				risk = "MEDIUM"
-			}
-		}
-		msg := fmt.Sprintf("Sudo rule allows command '%s' as run_as '%s' (NoPassword: %t): %s", sp.Command, sp.RunAs, sp.NoPassword, sp.Reason)
-		builder.addResult(
-			"TAL-SUDO-001", "InsecureSudoRule",
-			"Insecure or exploitable sudo rule",
-			"Sudoers configuration grants unprivileged users execution rights on exploitable commands.",
-			risk, "", msg, sp.Remediation, sp.ComplianceTag, "",
-			[]string{"security", "privilege-escalation", "sudo"},
-		)
-	}
-	for _, st := range report.SudoTokens {
-		if !st.IsDangerous {
-			continue
-		}
-		msg := fmt.Sprintf("Active sudo ticket or writable timestamp vector: %s (%s)", st.Vector, st.Reason)
-		builder.addResult(
-			"TAL-SUDO-002", "SudoTokenReuse",
-			"Active sudo ticket reuse or writable ticket directory",
-			"Unexpired sudo credential allows passwordless elevation or terminal session injection.",
-			st.RiskLevel, st.Path, msg, st.Remediation, st.ComplianceTag, st.ExploitHint,
-			[]string{"security", "privilege-escalation", "sudo"},
-		)
-	}
+	// 3. Sudo Privileges & Tokens (creds domain)
+	addSectionSARIFFindings(builder, report, "SudoPrivileges")
+	addSectionSARIFFindings(builder, report, "SudoTokens")
+	addSectionSARIFFindings(builder, report, "SudoersDropin")
 
 	// 4. POSIX File Capabilities & 5. Writable System Files (fs domain)
 	addSectionSARIFFindings(builder, report, "Capabilities")
@@ -386,20 +343,8 @@ func GenerateSARIFReport(report *models.ScanReport) ([]byte, error) {
 	addSectionSARIFFindings(builder, report, "EnvFileResults")
 	addSectionSARIFFindings(builder, report, "Logrotate")
 
-	// 13. Process Environment Secrets
-	for _, pe := range report.ProcEnvResults {
-		if !pe.IsDangerous {
-			continue
-		}
-		msg := fmt.Sprintf("Exposed secret in PID %d (%s) environment variable '%s': %s", pe.PID, pe.ProcessName, pe.Key, pe.Reason)
-		builder.addResult(
-			"TAL-PROC-001", "ProcessEnvironmentSecret",
-			"Sensitive credential exposed in /proc/[pid]/environ",
-			"Process environment contains accessible passwords, API tokens, or secrets.",
-			pe.RiskLevel, fmt.Sprintf("/proc/%d/environ", pe.PID), msg, pe.Remediation, pe.ComplianceTag, pe.ExploitHint,
-			[]string{"security", "credentials", "process"},
-		)
-	}
+	// 13. Process Environment Secrets (creds domain)
+	addSectionSARIFFindings(builder, report, "ProcEnvResults")
 
 	for _, ds := range report.DockerSockets {
 		if !ds.IsDangerous {

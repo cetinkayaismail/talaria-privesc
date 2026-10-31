@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #149 — M06.2d Credentials Domain SARIF Migration (`core/sarif.go`)
+**Impact:** 🔧 Fifth sub-part of **Milestone M06** (`T1.3.5`, `T1.3.6`, **Decision D3**) — delegates the 5 `creds` domain SARIF sections (`Secrets`, `SecretContent`, `SudoPrivileges`, `SudoTokens`, `ProcEnvResults`) in `core/sarif.go` to section registry extractors while preserving byte-identical D3 SARIF output
+
+- **M06.2d — Credentials Domain Registry-Driven SARIF (`core/sarif.go`):** Replaced manual extraction loops in `core/sarif.go:GenerateSARIFReport` for the `creds` domain sections (`Secrets`, `SecretContent`, `SudoPrivileges`, `SudoTokens`, `SudoersDropin`, `ProcEnvResults`) with calls to `addSectionSARIFFindings(builder, report, <key>)`. Updated `addNormalizedFinding` to preserve the exact legacy D3 SARIF rule attributes for `TAL-SUDO-001` (omitting physical file location URI and defaulting empty severity to `MEDIUM`), keeping `report.golden.sarif` and the 19-rule D3 snapshot 100% byte-identical.
+
+**Files changed:** `core/sarif.go`, `CHANGELOG.md`
+
+---
+
 ### #148 — M06.2c Network Domain SARIF Migration (`core/sarif.go`)
 **Impact:** 🔧 Fourth sub-part of **Milestone M06** (`T1.3.5`, `T1.3.6`, **Decision D3**) — delegates `NFSExports` in `core/sarif.go` to section registry extractor while preserving byte-identical D3 SARIF output
 
