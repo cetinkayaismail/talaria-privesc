@@ -7,7 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
-### #168 — M09b.1 Scheduled Domain Attack Chains & `T2.2.1`/`T2.2.2`/`T2.2.3` Suite (`core/chains_scheduled.go`, `core/intelligence.go`, `core/chains_m09_test.go`)
+### #169 — M09b.2 Binaries & Libraries Domain Attack Chains & `T2.2.2`/`T2.2.3` Suite (`core/chains_binaries.go`, `core/intelligence.go`, `core/chains_m09_test.go`)
+**Impact:** 🔧 Third sub-part of **Milestone M09** (`T2.2.1`, `T2.2.2`, `T2.2.3`) — extracts the 13 binary/library domain attack chains and `isLdconfigAutomated` helper from `core/intelligence.go` into `core/chains_binaries.go` (`<= 67` lines per function) and adds positive/negative unit tests
+
+- **M09b.2 — Binaries & Libraries Attack Chains (`core/chains_binaries.go`, `core/intelligence.go`, `core/chains_m09_test.go`):** Extracted `LDPreloadChain`, `LdSoPreloadChain` (+ `isLdconfigAutomated`), `SGIDShadowChain`, `WritablePATHSUIDChain`, `CriticalFilePermissionsChain`, `DangerousCapabilitiesChain`, `SuidWritableLibChain`, `FilePermExploitChain`, `ELFRPathChain`, `LDNSSChain`, `VenvWrapChain`, `WildcardInjectionChain`, and `PythonHijackChain` into `core/chains_binaries.go` (416 lines, every method `<= 67` lines) while preserving exact registration order (`0..51`) in `core/intelligence.go` (`T0.3.4`, `T0.2.7`). Added per-chain positive (`T2.2.2`) and negative (`T2.2.3`) unit tests for all 13 binary/library chains in `core/chains_m09_test.go`.
+
+**Files changed:** `core/chains_binaries.go` *(new)*, `core/chains_m09_test.go`, `core/intelligence.go`, `CHANGELOG.md`
+
+---
+
+### #168 — M09b.1 Scheduled Domain Attack Chains & `T2.2.1`/`T2.2.3` Suite (`core/chains_scheduled.go`, `core/intelligence.go`, `core/chains_m09_test.go`)
 **Impact:** 🔧 Second sub-part of **Milestone M09** (`T2.2.1`, `T2.2.2`, `T2.2.3`) — extracts the 5 scheduled domain attack chains (`WritableScheduledChain`, `LogrotateRootChain`, `CronDirRootChain`, `AtJobRootChain`, `TmpfilesDropinChain`) from `core/intelligence.go` into `core/chains_scheduled.go` (`<= 45` lines per function) and adds positive/negative unit tests
 
 - **M09b.1 — Scheduled Domain Attack Chains (`core/chains_scheduled.go`, `core/intelligence.go`, `core/chains_m09_test.go`):** Extracted `WritableScheduledChain`, `LogrotateRootChain`, `CronDirRootChain`, `AtJobRootChain`, and `TmpfilesDropinChain` into `core/chains_scheduled.go` (163 lines, every method `<= 45` lines) while preserving exact registration order (`0..51`) in `core/intelligence.go` (`T0.3.4`, `T0.2.7`). Added `TestT2_2_1_ChainRegistrySnapshotParity` and per-chain positive (`T2.2.2`) and negative (`T2.2.3`) unit tests for all 5 scheduled chains in `core/chains_m09_test.go`.

@@ -228,3 +228,187 @@ func TestT2_2_2_And_T2_2_3_TmpfilesDropinChain(t *testing.T) {
 		t.Errorf("T2.2.3: expected 0 findings for safe tmpfiles config, got %d", n)
 	}
 }
+
+// TestT2_2_2_And_T2_2_3_BinaryPreloadAndShadowChains tests preload, shadow, and PATH SUID chains (T2.2.2/T2.2.3).
+func TestT2_2_2_And_T2_2_3_BinaryPreloadAndShadowChains(t *testing.T) {
+	// LDPreloadChain
+	ldpChain := &LDPreloadChain{}
+	posLdp := &models.ScanReport{SudoPrivileges: []models.SudoPrivilegeResult{{HasLDPreload: true, NoPassword: true}}}
+	if res := ldpChain.Evaluate(posLdp); len(res) != 1 || res[0].RiskLevel != "100% CONFIRMED" {
+		t.Errorf("T2.2.2 LDPreload: expected 1 confirmed finding, got %+v", res)
+	}
+	negLdp := &models.ScanReport{SudoPrivileges: []models.SudoPrivilegeResult{{HasLDPreload: false, NoPassword: true}}}
+	if res := ldpChain.Evaluate(negLdp); len(res) != 0 {
+		t.Errorf("T2.2.3 LDPreload: expected 0 findings, got %d", len(res))
+	}
+
+	// LdSoPreloadChain
+	ldSoChain := &LdSoPreloadChain{}
+	posSo := &models.ScanReport{Writeable: []models.WriteableResult{{Path: "/etc/ld.so.preload", IsDangerous: true}}}
+	if res := ldSoChain.Evaluate(posSo); len(res) != 1 || res[0].RiskLevel != "100% CONFIRMED" {
+		t.Errorf("T2.2.2 LdSoPreload: expected 1 finding, got %+v", res)
+	}
+	negSo := &models.ScanReport{Writeable: []models.WriteableResult{{Path: "/etc/ld.so.preload", IsDangerous: false}}}
+	if res := ldSoChain.Evaluate(negSo); len(res) != 0 {
+		t.Errorf("T2.2.3 LdSoPreload: expected 0 findings, got %d", len(res))
+	}
+
+	// SGIDShadowChain
+	sgidChain := &SGIDShadowChain{}
+	posSgid := &models.ScanReport{SGID: []models.SGIDResult{{Path: "/sbin/chkpwd", OwnerGroup: "shadow", IsDangerous: true}}}
+	if res := sgidChain.Evaluate(posSgid); len(res) != 1 || res[0].RiskLevel != "100% CONFIRMED" {
+		t.Errorf("T2.2.2 SGIDShadow: expected 1 finding, got %+v", res)
+	}
+	negSgid := &models.ScanReport{SGID: []models.SGIDResult{{Path: "/usr/bin/mail", OwnerGroup: "mail", IsDangerous: false}}}
+	if res := sgidChain.Evaluate(negSgid); len(res) != 0 {
+		t.Errorf("T2.2.3 SGIDShadow: expected 0 findings, got %d", len(res))
+	}
+
+	// WritablePATHSUIDChain
+	pathChain := &WritablePATHSUIDChain{}
+	posPath := &models.ScanReport{
+		PATHHijack: []models.PATHHijackResult{{Directory: "/tmp", IsDangerous: true, IsWriteable: true}},
+		SUID:       []models.SUIDResult{{Path: "/usr/local/bin/backup.sh", IsDangerous: true}},
+	}
+	if res := pathChain.Evaluate(posPath); len(res) != 1 || res[0].RiskLevel != "100% CONFIRMED" {
+		t.Errorf("T2.2.2 WritablePATHSUID: expected 1 finding, got %+v", res)
+	}
+	negPath := &models.ScanReport{
+		PATHHijack: []models.PATHHijackResult{{Directory: "/usr/bin", IsDangerous: false, IsWriteable: false}},
+		SUID:       []models.SUIDResult{{Path: "/usr/bin/passwd", IsDangerous: false}},
+	}
+	if res := pathChain.Evaluate(negPath); len(res) != 0 {
+		t.Errorf("T2.2.3 WritablePATHSUID: expected 0 findings, got %d", len(res))
+	}
+}
+
+// TestT2_2_2_And_T2_2_3_BinaryPermsAndCapabilitiesChains tests perms, caps, and SUID lib chains (T2.2.2/T2.2.3).
+func TestT2_2_2_And_T2_2_3_BinaryPermsAndCapabilitiesChains(t *testing.T) {
+	// CriticalFilePermissionsChain
+	cfpChain := &CriticalFilePermissionsChain{}
+	posCfp := &models.ScanReport{FilePermissions: []models.FilePermissionResult{
+		{Path: "/etc/passwd", IsDangerous: true, IsWorldWritable: true},
+	}}
+	if res := cfpChain.Evaluate(posCfp); len(res) != 1 || res[0].RiskLevel != "100% CONFIRMED" {
+		t.Errorf("T2.2.2 CriticalFilePerms: expected 1 finding, got %+v", res)
+	}
+	negCfp := &models.ScanReport{FilePermissions: []models.FilePermissionResult{
+		{Path: "/etc/passwd", IsDangerous: false},
+	}}
+	if res := cfpChain.Evaluate(negCfp); len(res) != 0 {
+		t.Errorf("T2.2.3 CriticalFilePerms: expected 0 findings, got %d", len(res))
+	}
+
+	// DangerousCapabilitiesChain
+	capChain := &DangerousCapabilitiesChain{}
+	posCap := &models.ScanReport{Capabilities: []models.CapabilityResult{
+		{Path: "/usr/bin/python3", IsDangerous: true, Capabilities: "cap_setuid+ep"},
+	}}
+	if res := capChain.Evaluate(posCap); len(res) != 1 || res[0].RiskLevel != "100% CONFIRMED" {
+		t.Errorf("T2.2.2 DangerousCapabilities: expected 1 finding, got %+v", res)
+	}
+	negCap := &models.ScanReport{Capabilities: []models.CapabilityResult{
+		{Path: "/usr/bin/ping", IsDangerous: false, Capabilities: "cap_net_raw+ep"},
+	}}
+	if res := capChain.Evaluate(negCap); len(res) != 0 {
+		t.Errorf("T2.2.3 DangerousCapabilities: expected 0 findings, got %d", len(res))
+	}
+
+	// SuidWritableLibChain
+	libChain := &SuidWritableLibChain{}
+	posLib := &models.ScanReport{SUID: []models.SUIDResult{
+		{Path: "/usr/local/bin/app", WritableLibraryPaths: []string{"/tmp/lib"}},
+	}}
+	if res := libChain.Evaluate(posLib); len(res) != 1 || res[0].RiskLevel != "100% CONFIRMED" {
+		t.Errorf("T2.2.2 SuidWritableLib: expected 1 finding, got %+v", res)
+	}
+	negLib := &models.ScanReport{SUID: []models.SUIDResult{
+		{Path: "/usr/bin/sudo", WritableLibraryPaths: nil},
+	}}
+	if res := libChain.Evaluate(negLib); len(res) != 0 {
+		t.Errorf("T2.2.3 SuidWritableLib: expected 0 findings, got %d", len(res))
+	}
+
+	// FilePermExploitChain
+	fpeChain := &FilePermExploitChain{}
+	posFpe := &models.ScanReport{FilePermsExploit: []models.FilePermExploitResult{
+		{Path: "/usr/local/bin/vuln", IsDangerous: true, ExploitMethod: "relative PATH hijack"},
+	}}
+	if res := fpeChain.Evaluate(posFpe); len(res) != 1 || res[0].RiskLevel != "100% CONFIRMED" {
+		t.Errorf("T2.2.2 FilePermExploit: expected 1 finding, got %+v", res)
+	}
+	negFpe := &models.ScanReport{FilePermsExploit: []models.FilePermExploitResult{
+		{Path: "/bin/ls", IsDangerous: false},
+	}}
+	if res := fpeChain.Evaluate(negFpe); len(res) != 0 {
+		t.Errorf("T2.2.3 FilePermExploit: expected 0 findings, got %d", len(res))
+	}
+}
+
+// TestT2_2_2_And_T2_2_3_BinaryRPathNSSAndScriptChains tests RPATH, NSS, Venv, Wildcard, and Python chains (T2.2.2/T2.2.3).
+func TestT2_2_2_And_T2_2_3_BinaryRPathNSSAndScriptChains(t *testing.T) {
+	// ELFRPathChain
+	rpathChain := &ELFRPathChain{}
+	posRpath := &models.ScanReport{ELFRPathResults: []models.ELFRPathResult{
+		{Path: "/usr/bin/vuln", IsDangerous: true, TagType: "RPATH", Value: "/tmp", RiskLevel: "100% CONFIRMED"},
+	}}
+	if res := rpathChain.Evaluate(posRpath); len(res) != 1 || res[0].RiskLevel != "100% CONFIRMED" {
+		t.Errorf("T2.2.2 ELFRPath: expected 1 finding, got %+v", res)
+	}
+	negRpath := &models.ScanReport{ELFRPathResults: []models.ELFRPathResult{{Path: "/usr/bin/safe", IsDangerous: false}}}
+	if res := rpathChain.Evaluate(negRpath); len(res) != 0 {
+		t.Errorf("T2.2.3 ELFRPath: expected 0 findings, got %d", len(res))
+	}
+
+	// LDNSSChain
+	ldnssChain := &LDNSSChain{}
+	posNss := &models.ScanReport{LDNSSResults: []models.LDNSSResult{
+		{Path: "/etc/nsswitch.conf", IsDangerous: true, RiskLevel: "100% CONFIRMED"},
+	}}
+	if res := ldnssChain.Evaluate(posNss); len(res) != 1 || res[0].RiskLevel != "100% CONFIRMED" {
+		t.Errorf("T2.2.2 LDNSS: expected 1 finding, got %+v", res)
+	}
+	negNss := &models.ScanReport{LDNSSResults: []models.LDNSSResult{{Path: "/etc/nsswitch.conf", IsDangerous: false}}}
+	if res := ldnssChain.Evaluate(negNss); len(res) != 0 {
+		t.Errorf("T2.2.3 LDNSS: expected 0 findings, got %d", len(res))
+	}
+
+	// VenvWrapChain
+	venvChain := &VenvWrapChain{}
+	posVenv := &models.ScanReport{VenvWrapResults: []models.VenvWrapResult{
+		{Path: "/opt/app/bin/activate", IsDangerous: true, TargetType: "Virtualenv", RiskLevel: "100% CONFIRMED"},
+	}}
+	if res := venvChain.Evaluate(posVenv); len(res) != 1 || res[0].RiskLevel != "100% CONFIRMED" {
+		t.Errorf("T2.2.2 VenvWrap: expected 1 finding, got %+v", res)
+	}
+	negVenv := &models.ScanReport{VenvWrapResults: []models.VenvWrapResult{{Path: "/opt/app/bin/activate", IsDangerous: false}}}
+	if res := venvChain.Evaluate(negVenv); len(res) != 0 {
+		t.Errorf("T2.2.3 VenvWrap: expected 0 findings, got %d", len(res))
+	}
+
+	// WildcardInjectionChain
+	wildChain := &WildcardInjectionChain{}
+	posWild := &models.ScanReport{Wildcards: []models.WildcardResult{
+		{SourceFile: "/opt/run.sh", VulnerableCmd: "tar *", IsDangerous: true, IsWritableDir: true},
+	}}
+	if res := wildChain.Evaluate(posWild); len(res) != 1 || res[0].RiskLevel != "100% CONFIRMED" {
+		t.Errorf("T2.2.2 Wildcard: expected 1 finding, got %+v", res)
+	}
+	negWild := &models.ScanReport{Wildcards: []models.WildcardResult{{SourceFile: "/opt/run.sh", IsDangerous: false}}}
+	if res := wildChain.Evaluate(negWild); len(res) != 0 {
+		t.Errorf("T2.2.3 Wildcard: expected 0 findings, got %d", len(res))
+	}
+
+	// PythonHijackChain
+	pyChain := &PythonHijackChain{}
+	posPy := &models.ScanReport{PythonHijack: []models.PythonHijackResult{
+		{Path: "/opt/app/script.py", Type: "Writable Script Directory", IsDangerous: true},
+	}}
+	if res := pyChain.Evaluate(posPy); len(res) != 1 || res[0].RiskLevel != "100% CONFIRMED" {
+		t.Errorf("T2.2.2 PythonHijack: expected 1 finding, got %+v", res)
+	}
+	negPy := &models.ScanReport{PythonHijack: []models.PythonHijackResult{{Path: "/opt/app/script.py", IsDangerous: false}}}
+	if res := pyChain.Evaluate(negPy); len(res) != 0 {
+		t.Errorf("T2.2.3 PythonHijack: expected 0 findings, got %d", len(res))
+	}
+}
