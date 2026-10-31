@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #158 — M07.3 Full-Corpus Text Report Differential Verification (`cmd/differential_test.go`)
+**Impact:** 🔧 Seventh sub-part of **Milestone M07** (`T1.3.4b`) — expands `TestT1_3_4b_DifferentialTextReportAcrossOneThousandSeededReports` to verify byte-identical parity between `GenerateTextReport` and `legacyGenerateTextReport` across empty reports, single-finding domain reports (`fs`, `system`, `net`, `creds`, `containers`), a fully populated 54-section report, and 1,000 seeded random reports
+
+- **M07.3 — Full-Corpus Text Differential Verification (`cmd/differential_test.go`):** Added `buildSingleDomainReport` and `buildAllTextSectionsReport` helpers (`<= 20` lines each) and expanded `TestT1_3_4b_DifferentialTextReportAcrossOneThousandSeededReports` (`<= 80` lines) to verify byte-for-byte parity between the registry-driven `GenerateTextReport` and `legacyGenerateTextReport` across 0-finding CTF/Audit reports, single-finding reports for each of the 5 domains, a full 54-section populated report, and 1,000 deterministic seeded random reports prior to legacy deletion in `M07.4`.
+
+**Files changed:** `cmd/differential_test.go`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #157 — M07.2 Single Output Sanitization (CWE-150) & `0600` Report Permissions Choke Point (`core/reporting.go`, `cmd/report.go`, `cmd/differential_test.go`)
 **Impact:** 🛡️ Sixth sub-part of **Milestone M07** (`T1.3.8`, `T1.3.9`, `R19`) — establishes a single zero-allocation fast-path output sanitization choke point (`core.SanitizeOutputText`, CWE-150) across text reports and terminal output, enforces explicit `0600` permissions on saved report files (`os.Chmod`), and adds `T1.3.8` / `T1.3.9` verification tests
 

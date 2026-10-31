@@ -563,9 +563,77 @@ func TestT1_3_3_TextReportSectionOrder(t *testing.T) {
 	}
 }
 
+func buildSingleDomainReport(domain string) *models.ScanReport {
+	base := &models.ScanReport{
+		ScanTime:       "2026-10-28T00:00:00Z",
+		TargetUser:     "testuser",
+		TargetScanPath: "/",
+	}
+	switch domain {
+	case "fs":
+		base.SUID = []models.SUIDResult{{Path: "/usr/bin/find", Reason: "GTFOBins escape", IsDangerous: true}}
+	case "system":
+		base.CronJobs = []models.CronJobResult{{CronFile: "/etc/cron.d/job", Command: "/bin/sh /tmp/run.sh", IsDangerous: true, Reason: "writable cron"}}
+	case "net":
+		base.NetworkConnections = []models.NetworkConnectionResult{{Protocol: "tcp", LocalPort: 8080, IsDangerous: true}}
+	case "creds":
+		base.Secrets = []models.SensitiveFileResult{{Path: "/etc/shadow", Type: "shadow file", RiskLevel: "CRITICAL"}}
+	case "containers":
+		base.ContainerEscape = []models.ContainerEscapeResult{{Vector: "docker.sock", Reason: "mounted socket", IsDangerous: true}}
+	}
+	return base
+}
+
+func buildAllTextSectionsReport() *models.ScanReport {
+	rep := &models.ScanReport{
+		ScanTime:       "2026-10-28T00:00:00Z",
+		TargetUser:     "testuser",
+		TargetScanPath: "/",
+	}
+	rng := rand.New(rand.NewSource(42))
+	rt := reflect.TypeOf(models.ScanReport{})
+	for i := 0; i < rt.NumField(); i++ {
+		ft := rt.Field(i)
+		if !ft.IsExported() || ft.Type.Kind() == reflect.String || ft.Type.Kind() == reflect.Bool {
+			continue
+		}
+		populateRandomFindings(rng, rep, ft, i)
+	}
+	return rep
+}
+
 // TestT1_3_4b_DifferentialTextReportAcrossOneThousandSeededReports verifies byte-for-byte
-// parity between GenerateTextReport and legacyGenerateTextReport across 1,000 deterministic seeded reports (T1.3.4b).
+// parity between GenerateTextReport and legacyGenerateTextReport across the full corpus (T1.3.4b).
 func TestT1_3_4b_DifferentialTextReportAcrossOneThousandSeededReports(t *testing.T) {
+	// 1. Empty ScanReport (0 findings, both AuditMode: false and AuditMode: true)
+	for _, audit := range []bool{false, true} {
+		emptyRep := &models.ScanReport{
+			ScanTime:       "2026-10-28T00:00:00Z",
+			TargetUser:     "testuser",
+			TargetScanPath: "/",
+			AuditMode:      audit,
+		}
+		if got, want := GenerateTextReport(emptyRep), legacyGenerateTextReport(emptyRep); got != want {
+			t.Fatalf("T1.3.4b: empty report (AuditMode=%v) mismatch", audit)
+		}
+	}
+
+	// 2. Single-finding reports for each of the 5 domains (fs, system, net, creds, containers)
+	domains := []string{"fs", "system", "net", "creds", "containers"}
+	for _, domain := range domains {
+		sRep := buildSingleDomainReport(domain)
+		if got, want := GenerateTextReport(sRep), legacyGenerateTextReport(sRep); got != want {
+			t.Fatalf("T1.3.4b: single-finding domain %q mismatch", domain)
+		}
+	}
+
+	// 3. Fully populated 54-section synthetic report
+	fullRep := buildAllTextSectionsReport()
+	if got, want := GenerateTextReport(fullRep), legacyGenerateTextReport(fullRep); got != want {
+		t.Fatalf("T1.3.4b: fully populated 54-section synthetic report mismatch")
+	}
+
+	// 4. All 1,000 deterministic seeded random reports
 	rt := reflect.TypeOf(models.ScanReport{})
 	findingFieldIndices := make([]int, 0, rt.NumField())
 	for i := 0; i < rt.NumField(); i++ {
