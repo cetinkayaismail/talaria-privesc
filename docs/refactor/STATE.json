@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M09",
- "next_subpart": "M09: 2. M09b: one chain domain file per commit (5 commits).",
+ "next_subpart": "M09: 3. M09c: one helper per commit (3 commits), each with its differential/table test first.",
  "status": {
   "M00": "done",
   "M01": "done",
@@ -42,7 +42,5 @@
   "M07": "d71fd7b",
   "M08": "ad70ac8"
  },
- "gaps": [
-  "T0.3.5: 51/52 chains in core/intelligence_test.go lack dedicated pos+neg unit tests (1 full, 5 pos-only, 46 untested; pinned in testdata/golden/chain_coverage_gaps.golden.json; close in M09 T2.2.2/T2.2.3)"
- ]
+ "gaps": []
 }

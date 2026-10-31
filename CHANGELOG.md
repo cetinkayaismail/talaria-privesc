@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #172 — M09b.5 Kernel & Containers Domain Attack Chains & All-52-Chain `T2.2.2`/`T2.2.3` Completion (`core/chains_kernel_containers.go`, `core/intelligence.go`, `core/chains_m09_kernel_test.go`)
+**Impact:** 🔧 Sixth sub-part of **Milestone M09** (`T2.2.1`, `T2.2.2`, `T2.2.3`) — extracts the final 9 kernel & container domain attack chains from `core/intelligence.go` into `core/chains_kernel_containers.go` (`<= 43` lines per function) and completes dedicated positive & negative unit test coverage across all 52 attack chains (closing the `T0.3.5` known gap)
+
+- **M09b.5 — Kernel & Containers Attack Chains (`core/chains_kernel_containers.go`, `core/intelligence.go`):** Extracted `PtraceRootChain`, `DockerSocketGroupChain`, `DockerContainerEscapeChain`, `VulnerabilitiesKernelChain`, `ModprobeChain`, `CloudMetaChain`, `SnapEscapeChain`, `SysctlKernelExploitChain`, and `SubUIDNamespaceChain` into `core/chains_kernel_containers.go` (266 lines, every method `<= 43` lines) while preserving exact registration order (`0..51`) in `core/intelligence.go` (`T0.3.4`, `T0.2.7`) and shrinking `core/intelligence.go` to 789 lines.
+- **M09b.5 — Complete All-52-Chain Positive & Negative Test Coverage (`core/chains_m09_kernel_test.go`, `docs/refactor/STATE.json`):** Added per-chain positive (`T2.2.2`) and negative (`T2.2.3`) unit tests for the 9 kernel/container chains plus `TestT2_2_2_And_T2_2_3_All52ChainsHavePositiveAndNegativeTests` verifying that all 52 registered attack chains now have dedicated positive and negative unit tests, closing the `T0.3.5` gap in `docs/refactor/STATE.json`.
+
+**Files changed:** `core/chains_kernel_containers.go` *(new)*, `core/chains_m09_kernel_test.go` *(new)*, `core/intelligence.go`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #171 — M09b.4 Services & Filesystem Domain Attack Chains & `T2.2.2`/`T2.2.3` Suite (`core/chains_services_fs.go`, `core/intelligence.go`, `core/chains_m09_extra_test.go`)
 **Impact:** 🔧 Fifth sub-part of **Milestone M09** (`T2.2.1`, `T2.2.2`, `T2.2.3`) — extracts the 14 services & filesystem domain attack chains from `core/intelligence.go` into `core/chains_services_fs.go` (`<= 65` lines per function) and adds positive/negative unit tests
 
