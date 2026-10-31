@@ -1,6 +1,12 @@
 package cmd
 
 import (
+	"flag"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"os"
+	"strings"
 	"testing"
 )
 
@@ -168,5 +174,90 @@ func TestParseFlagsIncludeKernelCVEs(t *testing.T) {
 	}
 	if !cfgExplicit.IncludeKernelCVEs {
 		t.Errorf("expected IncludeKernelCVEs to be true when explicitly passed")
+	}
+}
+
+// TestT2_1_13_ExecuteTableDrivenFlagValidation tests CLI flag parsing and validation table (T2.1.13).
+func TestT2_1_13_ExecuteTableDrivenFlagValidation(t *testing.T) {
+	tests := []struct {
+		name      string
+		args      []string
+		wantError bool
+		wantErrIs error
+	}{
+		{name: "help flag", args: []string{"--help"}, wantError: true, wantErrIs: flag.ErrHelp},
+		{name: "conflicting ctf and audit", args: []string{"--ctf", "--audit"}, wantError: true},
+		{name: "encrypt without output file", args: []string{"--encrypt", "password123"}, wantError: true},
+		{name: "invalid output format", args: []string{"--format", "invalid_fmt"}, wantError: true},
+		{name: "invalid fail-on level", args: []string{"--fail-on", "SUPER_CRITICAL"}, wantError: true},
+		{name: "unknown flag", args: []string{"--non-existent-flag-xyz"}, wantError: true},
+		{name: "missing output flag argument", args: []string{"-o"}, wantError: true},
+		{name: "valid minimal flags", args: []string{"--quiet", "--no-color"}, wantError: false},
+		{name: "valid scan and exclude modules", args: []string{"--scan", "suid,sgid", "--exclude", "cronjobs"}, wantError: false},
+		{name: "valid encrypt with output file", args: []string{"-o", "/tmp/report.json", "--encrypt", "keypass"}, wantError: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg, err := ParseFlags(tt.args)
+			if tt.wantError {
+				if err == nil {
+					t.Fatalf("ParseFlags(%v) expected error, got nil (cfg=%+v)", tt.args, cfg)
+				}
+				if tt.wantErrIs != nil && err != tt.wantErrIs {
+					t.Fatalf("ParseFlags(%v) expected error %v, got %v", tt.args, tt.wantErrIs, err)
+				}
+			} else {
+				if err != nil {
+					t.Fatalf("ParseFlags(%v) unexpected error: %v", tt.args, err)
+				}
+			}
+		})
+	}
+}
+
+// TestT2_1_15_CmdFunctionLengthInventoryAndZeroBaselineEntries validates function length in cmd/ and zero baseline entries (T2.1.15).
+func TestT2_1_15_CmdFunctionLengthInventoryAndZeroBaselineEntries(t *testing.T) {
+	baselineData, err := os.ReadFile("../scripts/length_baseline.txt")
+	if err != nil {
+		t.Fatalf("failed to read length_baseline.txt: %v", err)
+	}
+	for lineNo, line := range strings.Split(string(baselineData), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "cmd/") {
+			t.Errorf("scripts/length_baseline.txt:%d contains cmd/ entry: %q", lineNo+1, trimmed)
+		}
+	}
+
+	fset := token.NewFileSet()
+	pkgs, err := parser.ParseDir(fset, ".", func(fi os.FileInfo) bool {
+		return strings.HasSuffix(fi.Name(), ".go") && !strings.HasSuffix(fi.Name(), "_test.go")
+	}, 0)
+	if err != nil {
+		t.Fatalf("failed to parse cmd package: %v", err)
+	}
+
+	for _, pkg := range pkgs {
+		for fname, file := range pkg.Files {
+			for _, decl := range file.Decls {
+				fn, ok := decl.(*ast.FuncDecl)
+				if !ok || fn.Body == nil {
+					continue
+				}
+				start := fset.Position(fn.Pos()).Line
+				end := fset.Position(fn.End()).Line
+				span := end - start + 1
+				name := fn.Name.Name
+				if span > 80 {
+					t.Errorf("%s:%d %s exceeds 80 lines (%d lines)", fname, start, name, span)
+				}
+				if name == "Execute" && span > 60 {
+					t.Errorf("cmd/cmd.go:Execute exceeds 60 lines (%d lines)", span)
+				}
+				if name == "BuildModuleRegistry" && span > 60 {
+					t.Errorf("cmd/dispatch.go:BuildModuleRegistry exceeds 60 lines (%d lines)", span)
+				}
+			}
+		}
 	}
 }

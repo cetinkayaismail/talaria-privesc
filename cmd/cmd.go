@@ -28,15 +28,13 @@ func Execute() int {
 		return 2
 	}
 
-	// 1. Initialize System & User Context
-	scanners.InitUserContext()
-	userCtx := scanners.GetUserContext()
-	targetUser := "unknown"
-	if userCtx != nil && userCtx.Username != "" {
-		targetUser = userCtx.Username
-	}
+	configurePresentation(cfg)
+	ctx := setupDispatchContext(cfg, startTime)
+	DispatchRegistry(ctx, BuildModuleRegistry())
+	return postScanReportingAndPolicy(cfg, ctx.Report, startTime)
+}
 
-	// 2. Configure Presentation Engine
+func configurePresentation(cfg *Config) {
 	core.Config.NoColor = cfg.NoColor
 	core.Config.EnableUI = cfg.ShowUI
 	if cfg.AuditMode {
@@ -50,41 +48,50 @@ func Execute() int {
 	if !cfg.QuietMode {
 		core.PrintBanner()
 	}
+}
 
-	// 3. Configure Dynamic I/O Semaphore based on RLIMIT_NOFILE
+func parseModuleFilters(scanMods, excludeMods string) (map[string]bool, map[string]bool, bool) {
+	selected := make(map[string]bool)
+	runAll := false
+	if strings.ToLower(scanMods) == "all" {
+		runAll = true
+	} else {
+		for _, mod := range strings.Split(scanMods, ",") {
+			m := strings.TrimSpace(strings.ToLower(mod))
+			if m != "" {
+				selected[m] = true
+			}
+		}
+	}
+
+	excluded := make(map[string]bool)
+	if excludeMods != "" {
+		for _, mod := range strings.Split(excludeMods, ",") {
+			m := strings.TrimSpace(strings.ToLower(mod))
+			if m != "" {
+				excluded[m] = true
+			}
+		}
+	}
+	return selected, excluded, runAll
+}
+
+func setupDispatchContext(cfg *Config, startTime time.Time) *DispatchContext {
+	scanners.InitUserContext()
+	targetUser := "unknown"
+	if u := scanners.GetUserContext(); u != nil && u.Username != "" {
+		targetUser = u.Username
+	}
+
 	ioConcurrency := determineIOConcurrency(cfg.IOLimit)
 	if !cfg.QuietMode {
 		fmt.Printf("[io] I/O concurrency limit: %d (based on RLIMIT_NOFILE=%d)\n", ioConcurrency, getAvailableFileDescriptors())
 		fmt.Printf("[!] Talaria Assessment Started\n\n")
 	}
 
-	ioSemaphore := make(chan struct{}, ioConcurrency)
+	selected, excluded, runAll := parseModuleFilters(cfg.ScanModules, cfg.ExcludeModules)
 
-	// 4. Parse Selected and Excluded Modules
-	selectedModules := make(map[string]bool)
-	runAll := false
-	if strings.ToLower(cfg.ScanModules) == "all" {
-		runAll = true
-	} else {
-		for _, mod := range strings.Split(cfg.ScanModules, ",") {
-			m := strings.TrimSpace(strings.ToLower(mod))
-			if m != "" {
-				selectedModules[m] = true
-			}
-		}
-	}
-
-	excludedModules := make(map[string]bool)
-	if cfg.ExcludeModules != "" {
-		for _, mod := range strings.Split(cfg.ExcludeModules, ",") {
-			m := strings.TrimSpace(strings.ToLower(mod))
-			if m != "" {
-				excludedModules[m] = true
-			}
-		}
-	}
-
-	report := &models.ScanReport{
+	rep := &models.ScanReport{
 		ScanTime:       startTime.Format(time.RFC3339),
 		TargetUser:     targetUser,
 		TargetScanPath: cfg.RootPath,
@@ -92,38 +99,30 @@ func Execute() int {
 	}
 
 	var mu sync.Mutex
-	dispatchCtx := &DispatchContext{
-		Report:          report,
+	return &DispatchContext{
+		Report:          rep,
 		Mu:              &mu,
 		Config:          cfg,
 		Timeout:         15 * time.Second,
-		IOSemaphore:     ioSemaphore,
-		SelectedModules: selectedModules,
-		ExcludedModules: excludedModules,
+		IOSemaphore:     make(chan struct{}, ioConcurrency),
+		SelectedModules: selected,
+		ExcludedModules: excluded,
 		RunAll:          runAll,
 	}
+}
 
-	// 5. Execute Scanners via Table-Driven Module Registry (OPT-02)
-	registry := BuildModuleRegistry()
-	DispatchRegistry(dispatchCtx, registry)
+func postScanReportingAndPolicy(cfg *Config, rep *models.ScanReport, startTime time.Time) int {
+	core.RunIntelligenceEngine(rep)
+	core.PrintSummary(rep, time.Since(startTime).String())
 
-	// 6. Execute Intelligence Engine (Cross-Reference & Graph Analysis)
-	core.RunIntelligenceEngine(report)
-
-	// 7. Output Final Summary Dashboard
-	duration := time.Since(startTime).String()
-	core.PrintSummary(report, duration)
-
-	// 8. Save Report if requested
 	if cfg.OutputFile != "" {
-		if err := SaveReport(report, cfg.OutputFile, cfg.OutputFormat, cfg.EncryptKey); err != nil {
+		if err := SaveReport(rep, cfg.OutputFile, cfg.OutputFormat, cfg.EncryptKey); err != nil {
 			fmt.Fprintf(os.Stderr, "[-] Failed to save report: %v\n", err)
 		}
 	}
 
-	// 9. CI/CD Policy Gating (--fail-on)
 	if cfg.FailOn != "" {
-		failed, msg := EvaluatePolicy(report, cfg.FailOn)
+		failed, msg := EvaluatePolicy(rep, cfg.FailOn)
 		if failed {
 			fmt.Fprintf(os.Stderr, "\n\033[1;31m[-] %s\033[0m\n", msg)
 			return 1
@@ -132,7 +131,6 @@ func Execute() int {
 			fmt.Printf("\n\033[1;32m[+] %s\033[0m\n", msg)
 		}
 	}
-
 	return 0
 }
 

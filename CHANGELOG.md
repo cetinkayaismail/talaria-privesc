@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #166 — M08.4 `cmd/cmd.go:Execute` Decomposition, `cmd/` Zero-Baseline & Lab E2E Verification (`cmd/cmd.go`, `cmd/cli_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Final sub-part of **Milestone M08** (`T2.1.13`, `T2.1.14`, `T2.1.15`, **Decision D4 Tier 2**) — shrinks `cmd/cmd.go:Execute` from 119 lines to 17 lines (`<= 60` lines), removes the final `cmd/` entry from `scripts/length_baseline.txt`, adds `T2.1.13` / `T2.1.15` tests, and verifies Docker Lab E2E parity
+
+- **M08.4 — `cmd/cmd.go:Execute` Decomposition & `cmd/` Zero-Baseline (`cmd/cmd.go`, `scripts/length_baseline.txt`):** Extracted `configurePresentation` (15 lines), `parseModuleFilters` (25 lines), `setupDispatchContext` (34 lines), and `postScanReportingAndPolicy` (22 lines) in `cmd/cmd.go`, shrinking `Execute()` from 119 lines to 17 lines (`<= 60` lines) and removing `cmd/cmd.go:Execute 119` from `scripts/length_baseline.txt` (leaving zero `cmd/` exemptions).
+- **M08.4 — CLI Flag Validation, Function-Length Inventory & Lab E2E (`cmd/cli_test.go`):** Added `TestT2_1_13_ExecuteTableDrivenFlagValidation` (table-driven CLI flag validation across 10 cases) and `TestT2_1_15_CmdFunctionLengthInventoryAndZeroBaselineEntries` (AST verification that every `cmd/` function is `<= 80` lines, `Execute`/`BuildModuleRegistry <= 60` lines, and zero `cmd/` entries remain in `scripts/length_baseline.txt`). Verified `-race -count=20` on `cmd/` and Docker Lab E2E (`scripts/lab_e2e.sh`, `T2.1.14`).
+
+**Files changed:** `cmd/cmd.go`, `cmd/cli_test.go`, `scripts/length_baseline.txt`, `CHANGELOG.md`
+
+---
+
 ### #165 — M08.3 `BuildModuleRegistry` Domain Concatenator, Baseline Removal & `T2.1.6` Concurrency Test (`cmd/dispatch.go`, `cmd/dispatch_helpers_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Sixth sub-part of **Milestone M08** (`T2.1.1`, `T2.1.2`, `T2.1.6`, `T2.1.15`) — shrinks `cmd/dispatch.go:BuildModuleRegistry` from 1,798 lines to 22 lines (`<= 60` lines) by concatenating the 4 domain descriptor slices in baseline order, removes it from `scripts/length_baseline.txt`, and adds `TestT2_1_6_Phase1ConcurrentExecutionUnderRace` (`-race -count=20`)
 
