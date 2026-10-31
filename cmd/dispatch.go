@@ -32,348 +32,82 @@ type ModuleDescriptor struct {
 	Run     func(ctx *DispatchContext) error
 }
 
+var moduleRegistryOrder = []string{
+	"secrets",
+	"suid",
+	"sgid",
+	"processes",
+	"cronjobs",
+	"sudo",
+	"capabilities",
+	"nfs",
+	"network",
+	"vulnerabilities",
+	"writeable",
+	"initscripts",
+	"logrotate",
+	"environmentfile",
+	"sockets",
+	"filepermissions",
+	"filepermsexploit",
+	"groups",
+	"services",
+	"packages",
+	"pathhijack",
+	"sshkeys",
+	"ptrace",
+	"container",
+	"dbus",
+	"sessions",
+	"kernelconfig",
+	"polkit",
+	"history",
+	"pam",
+	"sysctl",
+	"systemdoverrides",
+	"subuid",
+	"mounts",
+	"udev",
+	"crondirs",
+	"ldnss",
+	"modprobe",
+	"cloudmeta",
+	"venvwrap",
+	"python_hijack",
+	"elfrpath",
+	"auditd",
+	"procenv",
+	"sudoers_dropin",
+	"shell_rc",
+	"at_jobs",
+	"fstab",
+	"snap_audit",
+	"git_hooks",
+	"xinetd",
+	"docker_socket",
+	"tmpfiles_d",
+}
+
 // BuildModuleRegistry returns the complete table-driven scanner module registry.
 func BuildModuleRegistry() []ModuleDescriptor {
-	return []ModuleDescriptor{
-		// ── PHASE 1: Independent Scanners ────────────────────────────────────
-		{
-			Name:    "secrets",
-			Phase:   1,
-			NeedsIO: true,
-			Run:     runSecretsModule,
-		},
-		{
-			Name:    "suid",
-			Phase:   1,
-			NeedsIO: true,
-			Run:     runSUIDModule,
-		},
-		{
-			Name:    "sgid",
-			Phase:   1,
-			NeedsIO: true,
-			Run:     runSGIDModule,
-		},
-		{
-			Name:    "processes",
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runProcessesModule,
-		},
-		{
-			Name:    "cronjobs",
-			Aliases: []string{"cron", "wildcards"},
-			Phase:   1,
-			NeedsIO: true,
-			Run:     runCronJobsModule,
-		},
-		{
-			Name:    "sudo",
-			Aliases: []string{"sudotokens", "sudokens"},
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runSudoModule,
-		},
-		{
-			Name:    "capabilities",
-			Phase:   1,
-			NeedsIO: true,
-			Run:     runCapabilitiesModule,
-		},
-		{
-			Name:    "nfs",
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runNFSModule,
-		},
-		{
-			Name:    "network",
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runNetworkModule,
-		},
-		{
-			Name:    "vulnerabilities",
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runVulnerabilitiesModule,
-		},
-		{
-			Name:    "writeable",
-			Aliases: []string{"writable"},
-			Phase:   1,
-			NeedsIO: true,
-			Run:     runWriteableModule,
-		},
-		{
-			Name:    "initscripts",
-			Aliases: []string{"sysv", "init"},
-			Phase:   1,
-			NeedsIO: true,
-			Run:     runInitScriptsModule,
-		},
-		{
-			Name:    "logrotate",
-			Aliases: []string{"logrotated"},
-			Phase:   1,
-			NeedsIO: true,
-			Run:     runLogrotateModule,
-		},
-		{
-			Name:    "environmentfile",
-			Aliases: []string{"envfile", "envfiles"},
-			Phase:   1,
-			NeedsIO: true,
-			Run:     runEnvironmentFileModule,
-		},
-		{
-			Name:    "sockets",
-			Phase:   1,
-			NeedsIO: true,
-			Run:     runSocketsModule,
-		},
-		{
-			Name:    "filepermissions",
-			Phase:   1,
-			NeedsIO: true,
-			Run:     runFilePermissionsModule,
-		},
-		{
-			Name:    "filepermsexploit",
-			Phase:   1,
-			NeedsIO: true,
-			Run:     runFilePermsExploitModule,
-		},
-		{
-			Name:    "groups",
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runGroupsModule,
-		},
-		{
-			Name:    "services",
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runServicesModule,
-		},
-		{
-			Name:    "packages",
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runPackagesModule,
-		},
-		{
-			Name:    "pathhijack",
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runPATHHijackModule,
-		},
-		{
-			Name:    "sshkeys",
-			Phase:   1,
-			NeedsIO: true,
-			Run:     runSSHKeysModule,
-		},
-		{
-			Name:    "ptrace",
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runPtraceModule,
-		},
-		{
-			Name:    "container",
-			Phase:   1,
-			NeedsIO: true,
-			Run:     runContainerModule,
-		},
-		{
-			Name:    "dbus",
-			Phase:   1,
-			NeedsIO: true,
-			Run:     runDBusModule,
-		},
-		{
-			Name:    "sessions",
-			Aliases: []string{"xauthority", "xauth"},
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runSessionsModule,
-		},
-		{
-			Name:    "kernelconfig",
-			Phase:   1,
-			NeedsIO: true,
-			Run:     runKernelConfigModule,
-		},
-		{
-			Name:    "polkit",
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runPolkitModule,
-		},
-		{
-			Name:    "history",
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runHistoryModule,
-		},
-		{
-			Name:    "pam",
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runPAMModule,
-		},
-		{
-			Name:    "sysctl",
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runSysctlModule,
-		},
-		{
-			Name:    "systemdoverrides",
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runSystemdOverridesModule,
-		},
-		{
-			Name:    "subuid",
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runSubUIDModule,
-		},
-		{
-			Name:    "mounts",
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runMountsModule,
-		},
-		{
-			Name:    "udev",
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runUdevModule,
-		},
-		{
-			Name:    "crondirs",
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runCronDirsModule,
-		},
-		{
-			Name:    "ldnss",
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runLDNSSModule,
-		},
-		{
-			Name:    "modprobe",
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runModprobeModule,
-		},
-		{
-			Name:    "cloudmeta",
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runCloudMetaModule,
-		},
-		{
-			Name:    "venvwrap",
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runVenvWrapModule,
-		},
-		{
-			Name:    "python_hijack",
-			Aliases: []string{"python", "pythonhijack"},
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runPythonHijackModule,
-		},
+	all := make([]ModuleDescriptor, 0, len(moduleRegistryOrder))
+	all = append(all, filesystemModuleDescriptors()...)
+	all = append(all, credentialsModuleDescriptors()...)
+	all = append(all, servicesCronModuleDescriptors()...)
+	all = append(all, runtimeEnvModuleDescriptors()...)
 
-		// ── PHASE 2: Correlated Scanners (Consume Phase 1 results) ───────────
-		{
-			Name:    "elfrpath",
-			Phase:   2,
-			NeedsIO: false,
-			Run:     runELFRPathModule,
-		},
-		{
-			Name:    "auditd",
-			Phase:   2,
-			NeedsIO: false,
-			Run:     runAuditdModule,
-		},
-		{
-			Name:    "procenv",
-			Phase:   2,
-			NeedsIO: false,
-			Run:     runProcEnvModule,
-		},
-		{
-			Name:    "sudoers_dropin",
-			Aliases: []string{"sudoers_d", "sudoersdropin"},
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runSudoersDropinModule,
-		},
-		{
-			Name:    "shell_rc",
-			Aliases: []string{"shellrc", "bashrc"},
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runShellRCModule,
-		},
-		{
-			Name:    "at_jobs",
-			Aliases: []string{"atjobs", "atdaemon"},
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runAtJobsModule,
-		},
-		{
-			Name:    "fstab",
-			Aliases: []string{"mounts_fstab"},
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runFstabModule,
-		},
-		{
-			Name:    "snap_audit",
-			Aliases: []string{"snap", "flatpak"},
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runSnapAuditModule,
-		},
-		{
-			Name:    "git_hooks",
-			Aliases: []string{"githooks"},
-			Phase:   1,
-			NeedsIO: true,
-			Run:     runGitHooksModule,
-		},
-		{
-			Name:    "xinetd",
-			Aliases: []string{"xinetd_service"},
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runXinetdModule,
-		},
-		{
-			Name:    "docker_socket",
-			Aliases: []string{"dockersocket", "docker_sock"},
-			Phase:   1,
-			NeedsIO: false,
-			Run:     runDockerSocketModule,
-		},
-		{
-			Name:    "tmpfiles_d",
-			Aliases: []string{"tmpfiles", "systemd_tmpfiles"},
-			Phase:   1,
-			NeedsIO: true,
-			Run:     runTmpfilesDModule,
-		},
+	byName := make(map[string]ModuleDescriptor, len(all))
+	for _, m := range all {
+		byName[m.Name] = m
 	}
+
+	ordered := make([]ModuleDescriptor, 0, len(moduleRegistryOrder))
+	for _, name := range moduleRegistryOrder {
+		if m, ok := byName[name]; ok {
+			ordered = append(ordered, m)
+		}
+	}
+	return ordered
 }
 
 // DispatchRegistry executes the registered scanners in phased concurrent groups (OPT-02).

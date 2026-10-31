@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M08",
- "next_subpart": "M08: 3. BuildModuleRegistry becomes the concatenator.",
+ "next_subpart": "M08: 4. Execute decomposition + T2.1.13/T2.1.15 + Lab E2E.",
  "status": {
   "M00": "done",
   "M01": "done",

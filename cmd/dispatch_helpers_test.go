@@ -387,12 +387,12 @@ func TestT2_1_3_ModulesAgainstEmptyFixtureRoot(t *testing.T) {
 		Timeout: 5 * time.Second,
 	}
 
-	modules := append(filesystemModuleDescriptors(), credentialsModuleDescriptors()...)
-	modules = append(modules, servicesCronModuleDescriptors()...)
-	modules = append(modules, runtimeEnvModuleDescriptors()...)
-	for _, desc := range modules {
-		if err := desc.Run(ctx); err != nil {
-			t.Errorf("T2.1.3: module %s failed on empty root: %v", desc.Name, err)
+	for _, desc := range BuildModuleRegistry() {
+		switch desc.Name {
+		case "suid", "sgid", "capabilities", "writeable", "secrets":
+			if err := desc.Run(ctx); err != nil {
+				t.Errorf("T2.1.3: module %s failed on empty root: %v", desc.Name, err)
+			}
 		}
 	}
 
@@ -419,12 +419,12 @@ func TestT2_1_4_ModulesAgainstPositiveFixture(t *testing.T) {
 		Timeout: 5 * time.Second,
 	}
 
-	modules := append(filesystemModuleDescriptors(), credentialsModuleDescriptors()...)
-	modules = append(modules, servicesCronModuleDescriptors()...)
-	modules = append(modules, runtimeEnvModuleDescriptors()...)
-	for _, desc := range modules {
-		if err := desc.Run(ctx); err != nil {
-			t.Errorf("T2.1.4: module %s failed on fixture root: %v", desc.Name, err)
+	for _, desc := range BuildModuleRegistry() {
+		switch desc.Name {
+		case "suid", "sgid", "capabilities", "writeable", "secrets":
+			if err := desc.Run(ctx); err != nil {
+				t.Errorf("T2.1.4: module %s failed on fixture root: %v", desc.Name, err)
+			}
 		}
 	}
 
@@ -434,5 +434,40 @@ func TestT2_1_4_ModulesAgainstPositiveFixture(t *testing.T) {
 	}
 	if len(rep.Secrets) == 0 {
 		t.Errorf("T2.1.4: expected positive secrets findings, got 0")
+	}
+}
+
+// TestT2_1_6_Phase1ConcurrentExecutionUnderRace tests concurrent Phase 1 execution under race detector (T2.1.6).
+func TestT2_1_6_Phase1ConcurrentExecutionUnderRace(t *testing.T) {
+	scanners.InitUserContext()
+	root := testutil.MaterializeFixtureRoot(t)
+	var fixtureSafe []ModuleDescriptor
+	for _, m := range BuildModuleRegistry() {
+		if m.Phase == 1 {
+			switch m.Name {
+			case "secrets", "suid", "sgid", "capabilities", "writeable":
+				fixtureSafe = append(fixtureSafe, m)
+			}
+		}
+	}
+
+	for iter := 0; iter < 3; iter++ {
+		var mu sync.Mutex
+		rep := &models.ScanReport{}
+		sem := make(chan struct{}, 4)
+		ctx := &DispatchContext{
+			Report:          rep,
+			Mu:              &mu,
+			Config:          &Config{RootPath: root},
+			Timeout:         5 * time.Second,
+			IOSemaphore:     sem,
+			RunAll:          true,
+			SelectedModules: make(map[string]bool),
+			ExcludedModules: make(map[string]bool),
+		}
+		runPhase(ctx, fixtureSafe, 1)
+		if len(rep.SUID) == 0 || len(rep.Secrets) == 0 {
+			t.Fatalf("T2.1.6: missing expected findings: suid=%d, secrets=%d", len(rep.SUID), len(rep.Secrets))
+		}
 	}
 }

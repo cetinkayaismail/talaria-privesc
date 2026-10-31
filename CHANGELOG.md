@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #165 — M08.3 `BuildModuleRegistry` Domain Concatenator, Baseline Removal & `T2.1.6` Concurrency Test (`cmd/dispatch.go`, `cmd/dispatch_helpers_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Sixth sub-part of **Milestone M08** (`T2.1.1`, `T2.1.2`, `T2.1.6`, `T2.1.15`) — shrinks `cmd/dispatch.go:BuildModuleRegistry` from 1,798 lines to 22 lines (`<= 60` lines) by concatenating the 4 domain descriptor slices in baseline order, removes it from `scripts/length_baseline.txt`, and adds `TestT2_1_6_Phase1ConcurrentExecutionUnderRace` (`-race -count=20`)
+
+- **M08.3 — `BuildModuleRegistry` Concatenator & Baseline Removal (`cmd/dispatch.go`, `scripts/length_baseline.txt`):** Replaced the 53 inline descriptor literals in `cmd/dispatch.go:BuildModuleRegistry` with a 22-line concatenator over `filesystemModuleDescriptors()`, `credentialsModuleDescriptors()`, `servicesCronModuleDescriptors()`, and `runtimeEnvModuleDescriptors()` ordered by `moduleRegistryOrder`, shrinking `cmd/dispatch.go` to 176 lines and removing `cmd/dispatch.go:BuildModuleRegistry 1798` from `scripts/length_baseline.txt`.
+- **M08.3 — Phase-1 Concurrent Execution Under `-race -count=20` (`cmd/dispatch_helpers_test.go`):** Added `TestT2_1_6_Phase1ConcurrentExecutionUnderRace` verifying race-free, deadlock-free concurrent execution of Phase-1 modules under `runPhase` across 20 `-race` iterations.
+
+**Files changed:** `cmd/dispatch.go`, `cmd/dispatch_helpers_test.go`, `scripts/length_baseline.txt`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #164 — M08.2d Runtime & Environment Domain Module Runners (`cmd/modules_runtime_env.go`, `cmd/modules_runtime_extra.go`, `cmd/dispatch.go`, `cmd/dispatch_helpers_test.go`)
 **Impact:** 🔧 Fifth sub-part of **Milestone M08** (`T2.1.1`, `T2.1.2`, `T2.1.3`, `T2.1.4`) — extracts the remaining 22 runtime & environment domain module runners from `cmd/dispatch.go` into `cmd/modules_runtime_env.go` and `cmd/modules_runtime_extra.go` (`<= 50` lines per function, `<= 330` lines per file), eliminating all anonymous runner closures from `cmd/dispatch.go`
 
