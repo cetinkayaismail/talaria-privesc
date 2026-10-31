@@ -2,7 +2,6 @@ package core
 
 import (
 	"encoding/json"
-	"fmt"
 	"strings"
 
 	"talaria/models"
@@ -110,6 +109,8 @@ type SARIFFix struct {
 	Description SARIFMessage `json:"description"`
 }
 
+var defaultSARIFRegion = &SARIFRegion{StartLine: 1}
+
 // sarifBuilder collects rules and findings into an indexed catalog.
 type sarifBuilder struct {
 	ruleMap   map[string]int
@@ -121,11 +122,14 @@ type sarifBuilder struct {
 	lows      int
 }
 
-func newSARIFBuilder() *sarifBuilder {
+func newSARIFBuilder(initialCap int) *sarifBuilder {
+	if initialCap < 0 {
+		initialCap = 0
+	}
 	return &sarifBuilder{
 		ruleMap: make(map[string]int),
 		rules:   make([]SARIFRule, 0),
-		results: make([]SARIFResult, 0),
+		results: make([]SARIFResult, 0, initialCap),
 	}
 }
 
@@ -177,6 +181,28 @@ func (b *sarifBuilder) addResult(ruleID, ruleName, shortDesc, fullDesc, riskLeve
 
 	ruleIdx := b.registerRule(ruleID, ruleName, shortDesc, fullDesc, sarifLevel, tags)
 
+	propsCap := 1
+	if complianceTag != "" {
+		propsCap++
+	}
+	if remediation != "" {
+		propsCap++
+	}
+	if exploitHint != "" {
+		propsCap++
+	}
+	props := make(map[string]interface{}, propsCap)
+	props["riskLevel"] = riskLevel
+	if complianceTag != "" {
+		props["complianceTag"] = complianceTag
+	}
+	if remediation != "" {
+		props["remediation"] = remediation
+	}
+	if exploitHint != "" {
+		props["exploitHint"] = exploitHint
+	}
+
 	result := SARIFResult{
 		RuleID:    ruleID,
 		RuleIndex: ruleIdx,
@@ -184,26 +210,17 @@ func (b *sarifBuilder) addResult(ruleID, ruleName, shortDesc, fullDesc, riskLeve
 		Message: SARIFMessage{
 			Text: message,
 		},
-		Properties: map[string]interface{}{
-			"riskLevel": riskLevel,
-		},
+		Properties: props,
 	}
 
-	if complianceTag != "" {
-		result.Properties["complianceTag"] = complianceTag
-	}
 	if remediation != "" {
-		result.Properties["remediation"] = remediation
 		result.Fixes = []SARIFFix{
 			{
 				Description: SARIFMessage{
-					Text: fmt.Sprintf("Remediation: %s", remediation),
+					Text: "Remediation: " + remediation,
 				},
 			},
 		}
-	}
-	if exploitHint != "" {
-		result.Properties["exploitHint"] = exploitHint
 	}
 
 	if path != "" {
@@ -217,9 +234,7 @@ func (b *sarifBuilder) addResult(ruleID, ruleName, shortDesc, fullDesc, riskLeve
 					ArtifactLocation: SARIFArtifactLocation{
 						URI: uri,
 					},
-					Region: &SARIFRegion{
-						StartLine: 1,
-					},
+					Region: defaultSARIFRegion,
 				},
 			},
 		}
@@ -228,8 +243,8 @@ func (b *sarifBuilder) addResult(ruleID, ruleName, shortDesc, fullDesc, riskLeve
 	b.results = append(b.results, result)
 }
 
-func (b *sarifBuilder) addNormalizedFinding(f models.NormalizedFinding) {
-	if f.SARIFRule == nil {
+func (b *sarifBuilder) addNormalizedFinding(f *models.NormalizedFinding) {
+	if f == nil || f.SARIFRule == nil {
 		return
 	}
 	rawSeverity := f.RawSeverity
@@ -270,15 +285,25 @@ func (b *sarifBuilder) addNormalizedFinding(f models.NormalizedFinding) {
 }
 
 func addSectionSARIFFindings(b *sarifBuilder, report *models.ScanReport, sectionKey string) {
-	desc, ok := models.LookupSectionDescriptor(sectionKey)
-	if !ok || desc.SARIFRule == nil || desc.Extract == nil {
-		return
+	report.EachSARIFFinding(sectionKey, b.addNormalizedFinding)
+}
+
+func estimateSARIFCap(report *models.ScanReport) int {
+	if report == nil {
+		return 0
 	}
-	for _, f := range desc.Extract(report) {
-		if f.SARIFRule != nil {
-			b.addNormalizedFinding(f)
-		}
-	}
+	return len(report.Secrets) + len(report.SecretContent) +
+		(len(report.SUID)+7)/8 + (len(report.SGID)+7)/8 +
+		len(report.SudoPrivileges) + len(report.SudoTokens) + len(report.SudoersDropin) +
+		len(report.Capabilities) + len(report.Writeable) +
+		len(report.CronJobs) + len(report.CronDirResults) +
+		len(report.Wildcards) + len(report.PythonHijack) +
+		len(report.NFSExports) +
+		len(report.ContainerEscape) +
+		len(report.EnvFileResults) + len(report.Logrotate) +
+		len(report.ProcEnvResults) +
+		len(report.DockerSockets) +
+		len(report.TmpfilesD)
 }
 
 func mapRiskToSARIFLevel(riskLevel string) string {
@@ -314,7 +339,7 @@ var sarifSections = []string{
 
 // GenerateSARIFReport serializes a ScanReport into standardized SARIF v2.1.0 JSON.
 func GenerateSARIFReport(report *models.ScanReport) ([]byte, error) {
-	builder := newSARIFBuilder()
+	builder := newSARIFBuilder(estimateSARIFCap(report))
 	for _, sec := range sarifSections {
 		addSectionSARIFFindings(builder, report, sec)
 	}

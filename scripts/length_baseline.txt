@@ -3,7 +3,6 @@
 cmd/cmd.go:Execute 119
 cmd/dispatch.go:BuildModuleRegistry 1798
 cmd/report.go:GenerateTextReport 700
-cmd/report.go:countFindingsBySeverity 284
 core/graph.go:BuildIntelligenceGraph 715
 core/intelligence.go:RunIntelligenceEngine 230
 core/intelligence.go:enrichTriggerAndMitre 108

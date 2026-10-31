@@ -66,7 +66,8 @@ func init() {
 func registerFilesystemDescriptorsPart1() {
 	RegisterSectionDescriptor(SectionDescriptor{
 		Key: "SUID", Domain: "fs", Title: "SUID BINARIES", SARIFRule: sarifRuleSUID,
-		Extract: extractSUIDFindings,
+		Extract:      extractSUIDFindings,
+		ExtractSARIF: extractSUIDSARIF,
 	})
 	RegisterSectionDescriptor(SectionDescriptor{
 		Key: "SGID", Domain: "fs", Title: "SGID BINARIES", SARIFRule: sarifRuleSGID,
@@ -165,6 +166,26 @@ func extractSUIDFindings(r *ScanReport) []NormalizedFinding {
 		}
 	}
 	return out
+}
+
+func extractSUIDSARIF(r *ScanReport, emit func(*NormalizedFinding)) {
+	var nf NormalizedFinding
+	nf.SectionKey = "SUID"
+	nf.SARIFRule = sarifRuleSUID
+	nf.RawSeverity = SeverityCritical.String()
+	for i := range r.SUID {
+		x := &r.SUID[i]
+		if !x.IsDangerous {
+			continue
+		}
+		nf.Path = x.Path
+		nf.Reason = x.Reason
+		nf.Remediation = x.Remediation
+		nf.ComplianceTag = x.ComplianceTag
+		nf.ExploitHint = x.ExploitHint
+		nf.SARIFMessage = "Dangerous SUID binary '" + x.Path + "' allows root escalation: " + x.Reason
+		emit(&nf)
+	}
 }
 
 func extractSGIDFindings(r *ScanReport) []NormalizedFinding {

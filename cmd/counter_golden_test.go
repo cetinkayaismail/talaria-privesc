@@ -55,11 +55,11 @@ func isolateSingleSectionReport(full *models.ScanReport, fieldIndex int, auditMo
 func buildCmdPolicyCounterSnapshot() counterGoldenSnapshot {
 	ctfReport := testutil.NewDeterministicReport()
 	ctfReport.AuditMode = false
-	cCrit, cHigh, cMed := countFindingsBySeverity(ctfReport)
+	cCrit, cHigh, cMed := ctfReport.CountBySeverity()
 
 	auditReport := testutil.NewDeterministicReport()
 	auditReport.AuditMode = true
-	aCrit, aHigh, aMed := countFindingsBySeverity(auditReport)
+	aCrit, aHigh, aMed := auditReport.CountBySeverity()
 
 	rt := reflect.TypeOf(*ctfReport)
 	var sections []sectionSeverityTally
@@ -68,8 +68,8 @@ func buildCmdPolicyCounterSnapshot() counterGoldenSnapshot {
 		if !ft.IsExported() || ft.Type.Kind() == reflect.String || ft.Type.Kind() == reflect.Bool {
 			continue
 		}
-		sc, sh, sm := countFindingsBySeverity(isolateSingleSectionReport(ctfReport, i, false))
-		ac, ah, am := countFindingsBySeverity(isolateSingleSectionReport(auditReport, i, true))
+		sc, sh, sm := isolateSingleSectionReport(ctfReport, i, false).CountBySeverity()
+		ac, ah, am := isolateSingleSectionReport(auditReport, i, true).CountBySeverity()
 		sections = append(sections, sectionSeverityTally{
 			Section: ft.Name,
 			CTF:     severityTally{Critical: sc, High: sh, Medium: sm},
@@ -179,7 +179,7 @@ func TestT0_2_4_SeparateLegacySeverityCounterGoldens(t *testing.T) {
 	// Verify 20x determinism of both counters (T0.2.5 extension).
 	for i := 0; i < 20; i++ {
 		r := testutil.NewDeterministicReport()
-		c1, h1, m1 := countFindingsBySeverity(r)
+		c1, h1, m1 := r.CountBySeverity()
 		if (severityTally{c1, h1, m1}) != cmdSnap.TotalCTF {
 			t.Fatalf("T0.2.5: countFindingsBySeverity drifted on iteration %d", i)
 		}

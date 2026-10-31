@@ -51,7 +51,8 @@ func init() {
 func registerCredsDescriptorsPart1() {
 	RegisterSectionDescriptor(SectionDescriptor{
 		Key: "Secrets", Domain: "creds", Title: "SENSITIVE FILES", SARIFRule: sarifRuleSecrets,
-		Extract: extractSecretFindings,
+		Extract:      extractSecretFindings,
+		ExtractSARIF: extractSecretSARIF,
 	})
 	RegisterSectionDescriptor(SectionDescriptor{
 		Key: "SecretContent", Domain: "creds", Title: "SENSITIVE CONTENT SNIPPETS", SARIFRule: sarifRuleSecretContent,
@@ -133,6 +134,21 @@ func extractSecretFindings(r *ScanReport) []NormalizedFinding {
 		nf.SARIFMessage = "Exposed " + x.Type + " in " + x.Path
 	}
 	return out
+}
+
+func extractSecretSARIF(r *ScanReport, emit func(*NormalizedFinding)) {
+	var nf NormalizedFinding
+	nf.SectionKey = "Secrets"
+	nf.SARIFRule = sarifRuleSecrets
+	for i := range r.Secrets {
+		x := &r.Secrets[i]
+		nf.Path = x.Path
+		nf.RawSeverity = x.RiskLevel
+		nf.Remediation = x.Remediation
+		nf.ComplianceTag = x.ComplianceTag
+		nf.SARIFMessage = "Exposed " + x.Type + " in " + x.Path
+		emit(&nf)
+	}
 }
 
 func extractSecretContentFindings(r *ScanReport) []NormalizedFinding {

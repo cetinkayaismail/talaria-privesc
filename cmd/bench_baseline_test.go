@@ -50,7 +50,7 @@ func BenchmarkT0_6_2_PolicyCounter50k(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		c, h, _ := countFindingsBySeverity(report)
+		c, h, _ := report.CountBySeverity()
 		if c == 0 && h == 0 {
 			b.Fatal("zero counts")
 		}
@@ -80,7 +80,7 @@ func TestT0_6_2_ReportGenerationBenchmarkBaseline(t *testing.T) {
 			_, _ = json.MarshalIndent(largeReport, "", "  ")
 		})
 		suite.Metrics["T0.6.2_PolicyCounter50k"] = testutil.MeasureBenchmarkMedians("T0.6.2_PolicyCounter50k", 11, 5, func() {
-			_, _, _ = countFindingsBySeverity(largeReport)
+			_, _, _ = largeReport.CountBySeverity()
 		})
 
 		if err := testutil.SaveBenchSuiteBaseline(baselinePath, suite); err != nil {

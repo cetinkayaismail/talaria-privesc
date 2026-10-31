@@ -147,7 +147,7 @@ func TestT0_1_2_RenderNilAndPopulatedPtraceScope(t *testing.T) {
 		if _, err := core.GenerateSARIFReport(r); err != nil {
 			t.Errorf("T0.1.2 (%s): SARIF generation failed: %v", name, err)
 		}
-		_, _, _ = countFindingsBySeverity(r)
+		_, _, _ = r.CountBySeverity()
 	}
 }
 

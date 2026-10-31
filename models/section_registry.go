@@ -11,12 +11,13 @@ import (
 // ScanReport section (or a synthetic test section). Each domain registers its descriptors
 // alongside its finding structs so no central 57-way switch is needed (R5).
 type SectionDescriptor struct {
-	Key        string
-	Domain     string
-	Title      string
-	SARIFRule  *SARIFRuleMeta // Non-nil only for the 19 D3 SARIF sections; nil for the other 38.
-	Extract    func(r *ScanReport) []NormalizedFinding
-	RenderText func(r *ScanReport, findings []NormalizedFinding) string
+	Key          string
+	Domain       string
+	Title        string
+	SARIFRule    *SARIFRuleMeta // Non-nil only for the 19 D3 SARIF sections; nil for the other 38.
+	Extract      func(r *ScanReport) []NormalizedFinding
+	ExtractSARIF func(r *ScanReport, emit func(f *NormalizedFinding)) // Optional streaming zero-alloc SARIF extractor
+	RenderText   func(r *ScanReport, findings []NormalizedFinding) string
 }
 
 var (
@@ -167,6 +168,30 @@ func (r *ScanReport) NormalizedFindingsForSection(key string) []NormalizedFindin
 		return nil
 	}
 	return desc.Extract(r)
+}
+
+// EachSARIFFinding invokes emit for every finding in sectionKey that carries a SARIF rule.
+// When ExtractSARIF is defined on the descriptor, it streams directly with zero intermediate slice allocations.
+func (r *ScanReport) EachSARIFFinding(sectionKey string, emit func(f *NormalizedFinding)) {
+	if r == nil || emit == nil {
+		return
+	}
+	desc, ok := LookupSectionDescriptor(sectionKey)
+	if !ok || desc.SARIFRule == nil {
+		return
+	}
+	if desc.ExtractSARIF != nil {
+		desc.ExtractSARIF(r, emit)
+		return
+	}
+	if desc.Extract != nil {
+		items := desc.Extract(r)
+		for i := range items {
+			if items[i].SARIFRule != nil {
+				emit(&items[i])
+			}
+		}
+	}
 }
 
 // CountNormalizedBySeverity tallies (Critical, High, Medium) over a slice of NormalizedFinding

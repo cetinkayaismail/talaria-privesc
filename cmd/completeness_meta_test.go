@@ -149,7 +149,6 @@ func TestT0_4_1_ScanReportSectionCompleteness(t *testing.T) {
 	emptyText := GenerateTextReport(emptyReport)
 
 	textSel := extractReportFieldSelectors(t, "cmd/report.go", "GenerateTextReport")
-	policySel := extractReportFieldSelectors(t, "cmd/report.go", "countFindingsBySeverity")
 	summarySel := extractReportFieldSelectors(t, "core/reporting.go", "PrintSummary")
 	graphSel := extractReportFieldSelectors(t, "core/graph.go", "BuildIntelligenceGraph")
 	sarifSel := extractReportFieldSelectors(t, "core/sarif.go", "GenerateSARIFReport")
@@ -171,12 +170,12 @@ func TestT0_4_1_ScanReportSectionCompleteness(t *testing.T) {
 			t.Errorf("T0.4.1: ScanReport.%s is not wired into GenerateTextReport", ft.Name)
 		}
 
-		inPolicy := policySel[ft.Name]
+		_, isRegistered := models.LookupSectionDescriptor(ft.Name)
+		inPolicy := isRegistered && !policyCounterKnownExclusions[ft.Name]
 		if !inPolicy && !policyCounterKnownExclusions[ft.Name] {
-			t.Errorf("T0.4.1: ScanReport.%s is not wired into countFindingsBySeverity", ft.Name)
+			t.Errorf("T0.4.1: ScanReport.%s is not wired into policy counter", ft.Name)
 		}
 
-		_, isRegistered := models.LookupSectionDescriptor(ft.Name)
 		inSummary := (summarySel[ft.Name] || isRegistered) && !coreSummaryKnownExclusions[ft.Name]
 		if !inSummary && !coreSummaryKnownExclusions[ft.Name] {
 			t.Errorf("T0.4.1: ScanReport.%s is not wired into core.PrintSummary", ft.Name)
