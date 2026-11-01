@@ -3,9 +3,12 @@ package core
 import (
 	"fmt"
 	"path/filepath"
+	"regexp"
+	"sort"
 	"strings"
 
 	"talaria/models"
+	"talaria/scanners"
 )
 
 // ── CHAIN 4: Writable authorized_keys + active SSH service ──────────────
@@ -240,4 +243,162 @@ func (c *SudoTokenTTYChain) Evaluate(report *models.ScanReport) []ChainResult {
 		})
 	}
 	return results
+}
+
+// ── CHAIN 35: Local Account Password Reuse (E3) ───────────────
+type PasswordReuseChain struct{}
+
+var (
+	reAssignPwd  = regexp.MustCompile(`(?i)(?:password|pass|secret|token|key|pwd)\s*(?:=|:)\s*['"]?([^'"\s&|;<>]+)['"]?`)
+	reCliFlagPwd = regexp.MustCompile(`(?i)(?:-p|--password|--pass)\s*['"]?([^'"\s&|;<>]+)['"]?`)
+)
+
+type candidateCred struct {
+	Source, User, Password string
+}
+
+func collectSecretContentCandidates(secrets []models.SensitiveContentResult) []candidateCred {
+	var candidates []candidateCred
+	for _, sc := range secrets {
+		snippetLower := strings.ToLower(sc.Snippet)
+		if strings.Contains(snippetLower, "pass") || strings.Contains(snippetLower, "secret") || strings.Contains(snippetLower, "pwd") {
+			parts := strings.SplitN(sc.Snippet, ":", 2)
+			if len(parts) == 2 {
+				val := strings.TrimSpace(parts[1])
+				if len(val) >= 4 && len(val) <= 64 && !strings.Contains(val, " ") {
+					candidates = append(candidates, candidateCred{
+						Source:   sc.Path,
+						User:     "",
+						Password: val,
+					})
+				}
+			}
+		}
+	}
+	return candidates
+}
+
+func collectHistorySecretCandidates(history []models.HistorySecretResult) []candidateCred {
+	var candidates []candidateCred
+	for _, hs := range history {
+		cmd := hs.Command
+		if matches := reAssignPwd.FindStringSubmatch(cmd); len(matches) > 1 {
+			pwd := strings.TrimSpace(matches[1])
+			if len(pwd) >= 4 && len(pwd) <= 64 {
+				candidates = append(candidates, candidateCred{
+					Source:   hs.HistoryFile,
+					User:     hs.User,
+					Password: pwd,
+				})
+			}
+		}
+		if flagMatches := reCliFlagPwd.FindStringSubmatch(cmd); len(flagMatches) > 1 {
+			pwd := strings.TrimSpace(flagMatches[1])
+			if len(pwd) >= 4 && len(pwd) <= 64 {
+				candidates = append(candidates, candidateCred{
+					Source:   hs.HistoryFile,
+					User:     hs.User,
+					Password: pwd,
+				})
+			}
+		}
+	}
+	return candidates
+}
+
+func collectProcEnvCandidates(procEnvs []models.ProcEnvResult) []candidateCred {
+	var candidates []candidateCred
+	for _, pe := range procEnvs {
+		if pe.IsDangerous {
+			keyUpper := strings.ToUpper(pe.Key)
+			if strings.Contains(keyUpper, "PASS") || strings.Contains(keyUpper, "SECRET") || strings.Contains(keyUpper, "PWD") {
+				val := strings.TrimSpace(pe.ValueSample)
+				if len(val) >= 4 && len(val) <= 64 {
+					candidates = append(candidates, candidateCred{
+						Source:   fmt.Sprintf("/proc/%d/environ (%s)", pe.PID, pe.ProcessName),
+						User:     "",
+						Password: val,
+					})
+				}
+			}
+		}
+	}
+	return candidates
+}
+
+func collectCandidateCredentials(report *models.ScanReport) []candidateCred {
+	var candidates []candidateCred
+	if len(report.SecretContent) > 0 {
+		candidates = append(candidates, collectSecretContentCandidates(report.SecretContent)...)
+	}
+	if len(report.HistorySecrets) > 0 {
+		candidates = append(candidates, collectHistorySecretCandidates(report.HistorySecrets)...)
+	}
+	if len(report.ProcEnvResults) > 0 {
+		candidates = append(candidates, collectProcEnvCandidates(report.ProcEnvResults)...)
+	}
+	return candidates
+}
+
+func collectPasswordReuseTargetUsers(targetUser string) []string {
+	targetUsers := map[string]bool{"root": true}
+	if targetUser != "" {
+		targetUsers[targetUser] = true
+	}
+	for _, u := range scanners.CachedSystemUsers() {
+		if u.Username != "" && u.Username != "nobody" {
+			targetUsers[u.Username] = true
+		}
+	}
+
+	userList := make([]string, 0, len(targetUsers))
+	for u := range targetUsers {
+		userList = append(userList, u)
+	}
+	sort.Strings(userList)
+	return userList
+}
+
+func buildPasswordReuseChainResult(targetUser, source string) ChainResult {
+	return ChainResult{
+		Name:        fmt.Sprintf("Potential Credential Reuse: %s credential found in %s", targetUser, source),
+		RiskLevel:   "POTENTIAL - PASSWORD REUSE",
+		Description: fmt.Sprintf("A plaintext credential was identified in '%s'. Account '%s' may share this password across local authentication services.", source, targetUser),
+		Exploit:     fmt.Sprintf("Verify offline or test manually: su - %s", targetUser),
+		TargetPath:  source,
+	}
+}
+
+func crossReferenceCandidates(candidates []candidateCred, userList []string) []ChainResult {
+	var results []ChainResult
+	seen := make(map[string]bool)
+	for _, cand := range candidates {
+		for _, targetUser := range userList {
+			if targetUser == cand.User {
+				continue
+			}
+
+			key := targetUser + "|" + cand.Password
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+
+			// E3 constraint: Report as POTENTIAL only, never active PAM calls
+			results = append(results, buildPasswordReuseChainResult(targetUser, cand.Source))
+			if len(results) >= 5 {
+				return results
+			}
+		}
+	}
+	return results
+}
+
+func (c *PasswordReuseChain) Evaluate(report *models.ScanReport) []ChainResult {
+	candidates := collectCandidateCredentials(report)
+	if len(candidates) == 0 {
+		return nil
+	}
+	userList := collectPasswordReuseTargetUsers(report.TargetUser)
+	return crossReferenceCandidates(candidates, userList)
 }

@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #173 — M09c.1 `PasswordReuseChain.Evaluate` Decomposition & `T2.2.10` Suite (`core/chains_auth_creds.go`, `core/intelligence.go`, `core/m09c_helpers_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Seventh sub-part of **Milestone M09** (`T2.2.10`) — decomposes the 114-line `PasswordReuseChain.Evaluate` method into focused `<= 25`-line credential collection and account correlation helpers in `core/chains_auth_creds.go`, adds `T2.2.10` differential/table tests, and removes its baseline allowlist entry
+
+- **M09c.1 — `PasswordReuseChain.Evaluate` Decomposition (`core/chains_auth_creds.go`, `core/intelligence.go`, `scripts/length_baseline.txt`):** Moved `PasswordReuseChain` into `core/chains_auth_creds.go` and decomposed `Evaluate` (114 lines) into `collectSecretContentCandidates`, `collectHistorySecretCandidates`, `collectProcEnvCandidates`, `collectCandidateCredentials`, `collectPasswordReuseTargetUsers`, `buildPasswordReuseChainResult`, and `crossReferenceCandidates` (all `<= 25` lines) with byte-identical behavior, removing `core/intelligence.go:(PasswordReuseChain).Evaluate 114` from `scripts/length_baseline.txt`.
+- **M09c.1 — `T2.2.10` Credential Source & Boundary Test Suite (`core/m09c_helpers_test.go`):** Added `TestT2_2_10_PasswordReuseChainEvaluate` covering each credential source alone (`Secrets`, `HistorySecrets`, `ProcEnvResults`), sources in pairs and combined, empty/locked/benign inputs, per-account deduplication, and the 5-finding cap.
+
+**Files changed:** `core/m09c_helpers_test.go` *(new)*, `core/chains_auth_creds.go`, `core/intelligence.go`, `scripts/length_baseline.txt`, `CHANGELOG.md`
+
+---
+
 ### #172 — M09b.5 Kernel & Containers Domain Attack Chains & All-52-Chain `T2.2.2`/`T2.2.3` Completion (`core/chains_kernel_containers.go`, `core/intelligence.go`, `core/chains_m09_kernel_test.go`)
 **Impact:** 🔧 Sixth sub-part of **Milestone M09** (`T2.2.1`, `T2.2.2`, `T2.2.3`) — extracts the final 9 kernel & container domain attack chains from `core/intelligence.go` into `core/chains_kernel_containers.go` (`<= 43` lines per function) and completes dedicated positive & negative unit test coverage across all 52 attack chains (closing the `T0.3.5` known gap)
 

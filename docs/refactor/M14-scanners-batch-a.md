@@ -58,3 +58,6 @@
 ## Commit plan
 1. One function per commit: `scanFstabInternal` → `scanAtJobsInternal` → `scanShellRCInternal` → `scanXinetdInternal` → `scanGitHooksInternal` → `analyzeCronLine`/`extractCronTargets`/`ScanSystemdTimers` → `ScanPAM` → `ScanWriteable`/`ScanMotdProfiledHijack` → `scanNetFile` → `ScanSSHKeys`.
 2. Empty `scripts/length_baseline.txt` and enable the strict gate.
+3. **Post-Refactor Step — Remove `--fail-on` (User Decision: Option C):** Once M14 strict gates pass, remove the `--fail-on` CLI flag (`cmd/cli.go`), `EvaluatePolicy` (`cmd/report.go`), its call site in `main.go` (`cmd/runner.go`), and its tests in `cmd/report_test.go` / `cmd/cli_test.go`, while keeping `--format=sarif` and `--format=json` intact.
+
+

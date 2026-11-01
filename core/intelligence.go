@@ -4,12 +4,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"sync"
 	"talaria/models"
-	"talaria/scanners"
 )
 
 type ChainResult struct {
@@ -654,136 +652,4 @@ func checkDefenseMechanisms(targetPath string) bool {
 
 	return false
 }
-
-
-
-
-
-
-// ── CHAIN 35: Local Account Password Reuse (E3) ───────────────
-type PasswordReuseChain struct{}
-
-var (
-	reAssignPwd  = regexp.MustCompile(`(?i)(?:password|pass|secret|token|key|pwd)\s*(?:=|:)\s*['"]?([^'"\s&|;<>]+)['"]?`)
-	reCliFlagPwd = regexp.MustCompile(`(?i)(?:-p|--password|--pass)\s*['"]?([^'"\s&|;<>]+)['"]?`)
-)
-
-func (c *PasswordReuseChain) Evaluate(report *models.ScanReport) []ChainResult {
-	var results []ChainResult
-
-	targetUsers := map[string]bool{"root": true}
-	if report.TargetUser != "" {
-		targetUsers[report.TargetUser] = true
-	}
-	for _, u := range scanners.CachedSystemUsers() {
-		if u.Username != "" && u.Username != "nobody" {
-			targetUsers[u.Username] = true
-		}
-	}
-
-	type candidateCred struct {
-		Source, User, Password string
-	}
-	var candidates []candidateCred
-
-	// 1. From SecretContent snippets
-	for _, sc := range report.SecretContent {
-		snippetLower := strings.ToLower(sc.Snippet)
-		if strings.Contains(snippetLower, "pass") || strings.Contains(snippetLower, "secret") || strings.Contains(snippetLower, "pwd") {
-			parts := strings.SplitN(sc.Snippet, ":", 2)
-			if len(parts) == 2 {
-				val := strings.TrimSpace(parts[1])
-				if len(val) >= 4 && len(val) <= 64 && !strings.Contains(val, " ") {
-					candidates = append(candidates, candidateCred{
-						Source:   sc.Path,
-						User:     "",
-						Password: val,
-					})
-				}
-			}
-		}
-	}
-
-	// 2. From HistorySecrets
-	for _, hs := range report.HistorySecrets {
-		cmd := hs.Command
-		if matches := reAssignPwd.FindStringSubmatch(cmd); len(matches) > 1 {
-			pwd := strings.TrimSpace(matches[1])
-			if len(pwd) >= 4 && len(pwd) <= 64 {
-				candidates = append(candidates, candidateCred{
-					Source:   hs.HistoryFile,
-					User:     hs.User,
-					Password: pwd,
-				})
-			}
-		}
-		if flagMatches := reCliFlagPwd.FindStringSubmatch(cmd); len(flagMatches) > 1 {
-			pwd := strings.TrimSpace(flagMatches[1])
-			if len(pwd) >= 4 && len(pwd) <= 64 {
-				candidates = append(candidates, candidateCred{
-					Source:   hs.HistoryFile,
-					User:     hs.User,
-					Password: pwd,
-				})
-			}
-		}
-	}
-
-	// 3. From ProcEnvResults
-	for _, pe := range report.ProcEnvResults {
-		if pe.IsDangerous {
-			keyUpper := strings.ToUpper(pe.Key)
-			if strings.Contains(keyUpper, "PASS") || strings.Contains(keyUpper, "SECRET") || strings.Contains(keyUpper, "PWD") {
-				val := strings.TrimSpace(pe.ValueSample)
-				if len(val) >= 4 && len(val) <= 64 {
-					candidates = append(candidates, candidateCred{
-						Source:   fmt.Sprintf("/proc/%d/environ (%s)", pe.PID, pe.ProcessName),
-						User:     "",
-						Password: val,
-					})
-				}
-			}
-		}
-	}
-
-	userList := make([]string, 0, len(targetUsers))
-	for u := range targetUsers {
-		userList = append(userList, u)
-	}
-	sort.Strings(userList)
-	// Cross-reference candidate passwords against system users
-	seen := make(map[string]bool)
-	for _, cand := range candidates {
-		for _, targetUser := range userList {
-			if targetUser == cand.User {
-				continue
-			}
-
-			key := targetUser + "|" + cand.Password
-			if seen[key] {
-				continue
-			}
-			seen[key] = true
-
-			// E3 constraint: Report as POTENTIAL only, never active PAM calls
-			results = append(results, ChainResult{
-				Name:        fmt.Sprintf("Potential Credential Reuse: %s credential found in %s", targetUser, cand.Source),
-				RiskLevel:   "POTENTIAL - PASSWORD REUSE",
-				Description: fmt.Sprintf("A plaintext credential was identified in '%s'. Account '%s' may share this password across local authentication services.", cand.Source, targetUser),
-				Exploit:     fmt.Sprintf("Verify offline or test manually: su - %s", targetUser),
-				TargetPath:  cand.Source,
-			})
-
-			if len(results) >= 5 {
-				return results
-			}
-		}
-	}
-
-	return results
-}
-
-
-
-
 
