@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M09",
- "next_subpart": "M09: 3. M09c: one helper per commit (3 commits), each with its differential/table test first.",
+ "next_subpart": "M09: 4. M09d: one domain edge builder per commit, then the coordinator.",
  "status": {
   "M00": "done",
   "M01": "done",

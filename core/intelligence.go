@@ -355,114 +355,127 @@ func formatChainSteps(desc string) string {
 	return formattedDesc
 }
 
+type triggerRule struct {
+	triggerType string
+	nameKeys    []string
+	fullKeys    []string
+}
+
+type mitreRule struct {
+	mitreID  string
+	keywords []string
+}
+
+var orderedTriggerRules = []triggerRule{
+	{
+		triggerType: "⏰ SCHEDULED",
+		nameKeys:    []string{"cron", "logrotate", "timer", "at job", "scheduled", "anacron"},
+		fullKeys:    []string{"cron", "logrotate", "timer", "at job", "scheduled"},
+	},
+	{
+		triggerType: "🔑 ON-LOGIN",
+		nameKeys:    []string{"login", "pam", "motd", "profile", "shell rc", "git hook"},
+		fullKeys:    []string{"pam", "motd", "profile", "shell rc", "git hook"},
+	},
+	{
+		triggerType: "⏰ SCHEDULED",
+		nameKeys:    []string{"service", "systemd", "wildcard", "package hook", "virtualenv"},
+		fullKeys:    []string{"service", "systemd", "wildcard", "package hook", "virtualenv"},
+	},
+}
+
+var orderedMitreNameRules = []mitreRule{
+	{mitreID: "T1546.004", keywords: []string{"motd", "profile", "shell rc", "shell initialization"}},
+	{mitreID: "T1548.003", keywords: []string{"sudo", "sudoers"}},
+	{mitreID: "T1053.003", keywords: []string{"cron"}},
+	{mitreID: "T1053.002", keywords: []string{"at job", "at daemon"}},
+	{mitreID: "T1543.002", keywords: []string{"timer", "systemd"}},
+	{mitreID: "T1098.004", keywords: []string{"ssh", "authorized_keys"}},
+	{mitreID: "T1611", keywords: []string{"docker", "lxd", "escape", "container"}},
+	{mitreID: "T1055.008", keywords: []string{"ptrace"}},
+	{mitreID: "T1574.006", keywords: []string{"ld_preload", "ld.so", "rpath", "runpath", "nss"}},
+	{mitreID: "T1574.007", keywords: []string{"path"}},
+	{mitreID: "T1003.008", keywords: []string{"shadow", "passwd"}},
+	{mitreID: "T1556.004", keywords: []string{"pam"}},
+	{mitreID: "T1546.016", keywords: []string{"udev"}},
+	{mitreID: "T1563.001", keywords: []string{"session", "tmux", "screen"}},
+	{mitreID: "T1068", keywords: []string{"cve", "kernel", "namespace", "userns"}},
+	{mitreID: "T1552", keywords: []string{"cloud", "token", "secret", "procenv"}},
+	{mitreID: "T1136.001", keywords: []string{"nfs"}},
+	{mitreID: "T1548.001", keywords: []string{"sgid", "suid"}},
+	{mitreID: "T1078.003", keywords: []string{"password reuse"}},
+}
+
+var orderedMitreFullRules = []mitreRule{
+	{mitreID: "T1546.004", keywords: []string{"motd", "profile", "shell rc"}},
+	{mitreID: "T1548.003", keywords: []string{"sudo", "sudoers"}},
+	{mitreID: "T1053.003", keywords: []string{"cron"}},
+	{mitreID: "T1053.002", keywords: []string{"at job", "at daemon"}},
+	{mitreID: "T1543.002", keywords: []string{"timer", "systemd"}},
+	{mitreID: "T1098.004", keywords: []string{"authorized_keys", "id_rsa"}},
+	{mitreID: "T1611", keywords: []string{"docker", "container escape"}},
+	{mitreID: "T1055.008", keywords: []string{"ptrace"}},
+	{mitreID: "T1574.006", keywords: []string{"ld_preload", "ld.so", "rpath", "nss"}},
+	{mitreID: "T1574.007", keywords: []string{"path"}},
+	{mitreID: "T1003.008", keywords: []string{"shadow", "passwd"}},
+	{mitreID: "T1556.004", keywords: []string{"pam"}},
+	{mitreID: "T1546.016", keywords: []string{"udev"}},
+	{mitreID: "T1563.001", keywords: []string{"tmux", "screen"}},
+	{mitreID: "T1068", keywords: []string{"cve", "kernel", "namespace"}},
+	{mitreID: "T1552", keywords: []string{"cloud", "token", "procenv"}},
+	{mitreID: "T1136.001", keywords: []string{"nfs"}},
+	{mitreID: "T1548.001", keywords: []string{"sgid", "suid"}},
+}
+
+func matchesAnyKey(target string, keys []string) bool {
+	for _, k := range keys {
+		if strings.Contains(target, k) {
+			return true
+		}
+	}
+	return false
+}
+
+func enrichTriggerType(res *ChainResult, nameLower, fullLower string) {
+	if res.TriggerType != "" {
+		return
+	}
+	for _, r := range orderedTriggerRules {
+		if matchesAnyKey(nameLower, r.nameKeys) || matchesAnyKey(fullLower, r.fullKeys) {
+			res.TriggerType = r.triggerType
+			return
+		}
+	}
+	res.TriggerType = "⚡ INSTANT"
+}
+
+func enrichMitreID(res *ChainResult, nameLower, fullLower string) {
+	if res.MitreID != "" {
+		return
+	}
+	// First pass: match on specific finding Name
+	for _, r := range orderedMitreNameRules {
+		if matchesAnyKey(nameLower, r.keywords) {
+			res.MitreID = r.mitreID
+			return
+		}
+	}
+	// Second pass: match on full description if name didn't resolve
+	for _, r := range orderedMitreFullRules {
+		if matchesAnyKey(fullLower, r.keywords) {
+			res.MitreID = r.mitreID
+			return
+		}
+	}
+	res.MitreID = "T1548"
+}
+
 // enrichTriggerAndMitre populates TriggerType and MitreID for chain findings if not already explicitly set.
 func enrichTriggerAndMitre(res *ChainResult) {
 	nameLower := strings.ToLower(res.Name)
 	fullLower := strings.ToLower(res.Name + " " + res.Description)
-
-	if res.TriggerType == "" {
-		switch {
-		case strings.Contains(nameLower, "cron") || strings.Contains(nameLower, "logrotate") || strings.Contains(nameLower, "timer") || strings.Contains(nameLower, "at job") || strings.Contains(nameLower, "scheduled") || strings.Contains(nameLower, "anacron") ||
-			strings.Contains(fullLower, "cron") || strings.Contains(fullLower, "logrotate") || strings.Contains(fullLower, "timer") || strings.Contains(fullLower, "at job") || strings.Contains(fullLower, "scheduled"):
-			res.TriggerType = "⏰ SCHEDULED"
-		case strings.Contains(nameLower, "login") || strings.Contains(nameLower, "pam") || strings.Contains(nameLower, "motd") || strings.Contains(nameLower, "profile") || strings.Contains(nameLower, "shell rc") || strings.Contains(nameLower, "git hook") ||
-			strings.Contains(fullLower, "pam") || strings.Contains(fullLower, "motd") || strings.Contains(fullLower, "profile") || strings.Contains(fullLower, "shell rc") || strings.Contains(fullLower, "git hook"):
-			res.TriggerType = "🔑 ON-LOGIN"
-		case strings.Contains(nameLower, "service") || strings.Contains(nameLower, "systemd") || strings.Contains(nameLower, "wildcard") || strings.Contains(nameLower, "package hook") || strings.Contains(nameLower, "virtualenv") ||
-			strings.Contains(fullLower, "service") || strings.Contains(fullLower, "systemd") || strings.Contains(fullLower, "wildcard") || strings.Contains(fullLower, "package hook") || strings.Contains(fullLower, "virtualenv"):
-			res.TriggerType = "⏰ SCHEDULED"
-		default:
-			res.TriggerType = "⚡ INSTANT"
-		}
-	}
-
-	if res.MitreID == "" {
-		// First pass: match on specific finding Name
-		switch {
-		case strings.Contains(nameLower, "motd") || strings.Contains(nameLower, "profile") || strings.Contains(nameLower, "shell rc") || strings.Contains(nameLower, "shell initialization"):
-			res.MitreID = "T1546.004"
-		case strings.Contains(nameLower, "sudo") || strings.Contains(nameLower, "sudoers"):
-			res.MitreID = "T1548.003"
-		case strings.Contains(nameLower, "cron"):
-			res.MitreID = "T1053.003"
-		case strings.Contains(nameLower, "at job") || strings.Contains(nameLower, "at daemon"):
-			res.MitreID = "T1053.002"
-		case strings.Contains(nameLower, "timer") || strings.Contains(nameLower, "systemd"):
-			res.MitreID = "T1543.002"
-		case strings.Contains(nameLower, "ssh") || strings.Contains(nameLower, "authorized_keys"):
-			res.MitreID = "T1098.004"
-		case strings.Contains(nameLower, "docker") || strings.Contains(nameLower, "lxd") || strings.Contains(nameLower, "escape") || strings.Contains(nameLower, "container"):
-			res.MitreID = "T1611"
-		case strings.Contains(nameLower, "ptrace"):
-			res.MitreID = "T1055.008"
-		case strings.Contains(nameLower, "ld_preload") || strings.Contains(nameLower, "ld.so") || strings.Contains(nameLower, "rpath") || strings.Contains(nameLower, "runpath") || strings.Contains(nameLower, "nss"):
-			res.MitreID = "T1574.006"
-		case strings.Contains(nameLower, "path"):
-			res.MitreID = "T1574.007"
-		case strings.Contains(nameLower, "shadow") || strings.Contains(nameLower, "passwd"):
-			res.MitreID = "T1003.008"
-		case strings.Contains(nameLower, "pam"):
-			res.MitreID = "T1556.004"
-		case strings.Contains(nameLower, "udev"):
-			res.MitreID = "T1546.016"
-		case strings.Contains(nameLower, "session") || strings.Contains(nameLower, "tmux") || strings.Contains(nameLower, "screen"):
-			res.MitreID = "T1563.001"
-		case strings.Contains(nameLower, "cve") || strings.Contains(nameLower, "kernel") || strings.Contains(nameLower, "namespace") || strings.Contains(nameLower, "userns"):
-			res.MitreID = "T1068"
-		case strings.Contains(nameLower, "cloud") || strings.Contains(nameLower, "token") || strings.Contains(nameLower, "secret") || strings.Contains(nameLower, "procenv"):
-			res.MitreID = "T1552"
-		case strings.Contains(nameLower, "nfs"):
-			res.MitreID = "T1136.001"
-		case strings.Contains(nameLower, "sgid") || strings.Contains(nameLower, "suid"):
-			res.MitreID = "T1548.001"
-		case strings.Contains(nameLower, "password reuse"):
-			res.MitreID = "T1078.003"
-		}
-
-		// Second pass: match on full description if name didn't resolve
-		if res.MitreID == "" {
-			switch {
-			case strings.Contains(fullLower, "motd") || strings.Contains(fullLower, "profile") || strings.Contains(fullLower, "shell rc"):
-				res.MitreID = "T1546.004"
-			case strings.Contains(fullLower, "sudo") || strings.Contains(fullLower, "sudoers"):
-				res.MitreID = "T1548.003"
-			case strings.Contains(fullLower, "cron"):
-				res.MitreID = "T1053.003"
-			case strings.Contains(fullLower, "at job") || strings.Contains(fullLower, "at daemon"):
-				res.MitreID = "T1053.002"
-			case strings.Contains(fullLower, "timer") || strings.Contains(fullLower, "systemd"):
-				res.MitreID = "T1543.002"
-			case strings.Contains(fullLower, "authorized_keys") || strings.Contains(fullLower, "id_rsa"):
-				res.MitreID = "T1098.004"
-			case strings.Contains(fullLower, "docker") || strings.Contains(fullLower, "container escape"):
-				res.MitreID = "T1611"
-			case strings.Contains(fullLower, "ptrace"):
-				res.MitreID = "T1055.008"
-			case strings.Contains(fullLower, "ld_preload") || strings.Contains(fullLower, "ld.so") || strings.Contains(fullLower, "rpath") || strings.Contains(fullLower, "nss"):
-				res.MitreID = "T1574.006"
-			case strings.Contains(fullLower, "path"):
-				res.MitreID = "T1574.007"
-			case strings.Contains(fullLower, "shadow") || strings.Contains(fullLower, "passwd"):
-				res.MitreID = "T1003.008"
-			case strings.Contains(fullLower, "pam"):
-				res.MitreID = "T1556.004"
-			case strings.Contains(fullLower, "udev"):
-				res.MitreID = "T1546.016"
-			case strings.Contains(fullLower, "tmux") || strings.Contains(fullLower, "screen"):
-				res.MitreID = "T1563.001"
-			case strings.Contains(fullLower, "cve") || strings.Contains(fullLower, "kernel") || strings.Contains(fullLower, "namespace"):
-				res.MitreID = "T1068"
-			case strings.Contains(fullLower, "cloud") || strings.Contains(fullLower, "token") || strings.Contains(fullLower, "procenv"):
-				res.MitreID = "T1552"
-			case strings.Contains(fullLower, "nfs"):
-				res.MitreID = "T1136.001"
-			case strings.Contains(fullLower, "sgid") || strings.Contains(fullLower, "suid"):
-				res.MitreID = "T1548.001"
-			default:
-				res.MitreID = "T1548"
-			}
-		}
-	}
+	enrichTriggerType(res, nameLower, fullLower)
+	enrichMitreID(res, nameLower, fullLower)
 }
 
 // ── Defense Assessment (#9) ──────────────────────────────────────────────

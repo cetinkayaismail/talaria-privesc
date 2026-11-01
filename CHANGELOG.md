@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #175 — M09c.3 `enrichTriggerAndMitre` Ordered-Rule Decomposition & `T2.2.8` Differential Suite (`core/intelligence.go`, `core/m09c_helpers_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Ninth sub-part of **Milestone M09** (`T2.2.8`) — replaces the 108-line `enrichTriggerAndMitre` switch/if-else ladder with deterministic ordered rule slices and `<= 19`-line helpers in `core/intelligence.go`, adds `T2.2.8` differential & fuzz tests, and removes the final `core/intelligence.go` baseline entry
+
+- **M09c.3 — `enrichTriggerAndMitre` Ordered-Rule Decomposition (`core/intelligence.go`, `scripts/length_baseline.txt`):** Replaced the 108-line `enrichTriggerAndMitre` conditional ladder with deterministic package-level ordered rule slices (`orderedTriggerRules`, `orderedMitreNameRules`, `orderedMitreFullRules`) and `<= 19`-line helpers (`matchesAnyKey`, `enrichTriggerType`, `enrichMitreID`), eliminating `core/intelligence.go:enrichTriggerAndMitre 108` from `scripts/length_baseline.txt` (leaving zero baseline entries in `core/intelligence.go`).
+- **M09c.3 — `T2.2.8` Differential & Fuzz Precedence Suite (`core/m09c_helpers_test.go`):** Added `TestT2_2_8_EnrichTriggerAndMitreDifferential` verifying 100% parity against `legacyEnrichTriggerAndMitreForTest` across all 52 registered chain names, single/pair keyword combinations in `Name` and `Description`, pre-populated fields, and 1,000 deterministic pseudo-random multi-keyword fuzzed inputs (R12).
+
+**Files changed:** `core/intelligence.go`, `core/m09c_helpers_test.go`, `scripts/length_baseline.txt`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #174 — M09c.2 `resolveCommandPath` Decomposition & `T2.2.9` Differential Table Suite (`core/intelligence.go`, `core/m09c_helpers_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Eighth sub-part of **Milestone M09** (`T2.2.9`) — decomposes the 113-line `resolveCommandPath` helper into focused `<= 24`-line command parsing helpers in `core/intelligence.go`, adds `T2.2.9` table/differential tests, and removes its baseline allowlist entry
 

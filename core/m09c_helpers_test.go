@@ -1,6 +1,8 @@
 package core
 
 import (
+	"fmt"
+	"math/rand"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -471,5 +473,226 @@ func TestT2_2_9_ResolveCommandPath(t *testing.T) {
 					tc.expected, tc.command, tc.target, got)
 			}
 		})
+	}
+}
+
+// legacyEnrichTriggerAndMitreForTest is the verbatim pre-refactor reference implementation
+// used to differentially verify byte-identical TriggerType and MitreID assignment for T2.2.8.
+func legacyEnrichTriggerAndMitreForTest(res *ChainResult) {
+	nameLower := strings.ToLower(res.Name)
+	fullLower := strings.ToLower(res.Name + " " + res.Description)
+
+	if res.TriggerType == "" {
+		switch {
+		case strings.Contains(nameLower, "cron") || strings.Contains(nameLower, "logrotate") || strings.Contains(nameLower, "timer") || strings.Contains(nameLower, "at job") || strings.Contains(nameLower, "scheduled") || strings.Contains(nameLower, "anacron") ||
+			strings.Contains(fullLower, "cron") || strings.Contains(fullLower, "logrotate") || strings.Contains(fullLower, "timer") || strings.Contains(fullLower, "at job") || strings.Contains(fullLower, "scheduled"):
+			res.TriggerType = "⏰ SCHEDULED"
+		case strings.Contains(nameLower, "login") || strings.Contains(nameLower, "pam") || strings.Contains(nameLower, "motd") || strings.Contains(nameLower, "profile") || strings.Contains(nameLower, "shell rc") || strings.Contains(nameLower, "git hook") ||
+			strings.Contains(fullLower, "pam") || strings.Contains(fullLower, "motd") || strings.Contains(fullLower, "profile") || strings.Contains(fullLower, "shell rc") || strings.Contains(fullLower, "git hook"):
+			res.TriggerType = "🔑 ON-LOGIN"
+		case strings.Contains(nameLower, "service") || strings.Contains(nameLower, "systemd") || strings.Contains(nameLower, "wildcard") || strings.Contains(nameLower, "package hook") || strings.Contains(nameLower, "virtualenv") ||
+			strings.Contains(fullLower, "service") || strings.Contains(fullLower, "systemd") || strings.Contains(fullLower, "wildcard") || strings.Contains(fullLower, "package hook") || strings.Contains(fullLower, "virtualenv"):
+			res.TriggerType = "⏰ SCHEDULED"
+		default:
+			res.TriggerType = "⚡ INSTANT"
+		}
+	}
+
+	if res.MitreID == "" {
+		// First pass: match on specific finding Name
+		switch {
+		case strings.Contains(nameLower, "motd") || strings.Contains(nameLower, "profile") || strings.Contains(nameLower, "shell rc") || strings.Contains(nameLower, "shell initialization"):
+			res.MitreID = "T1546.004"
+		case strings.Contains(nameLower, "sudo") || strings.Contains(nameLower, "sudoers"):
+			res.MitreID = "T1548.003"
+		case strings.Contains(nameLower, "cron"):
+			res.MitreID = "T1053.003"
+		case strings.Contains(nameLower, "at job") || strings.Contains(nameLower, "at daemon"):
+			res.MitreID = "T1053.002"
+		case strings.Contains(nameLower, "timer") || strings.Contains(nameLower, "systemd"):
+			res.MitreID = "T1543.002"
+		case strings.Contains(nameLower, "ssh") || strings.Contains(nameLower, "authorized_keys"):
+			res.MitreID = "T1098.004"
+		case strings.Contains(nameLower, "docker") || strings.Contains(nameLower, "lxd") || strings.Contains(nameLower, "escape") || strings.Contains(nameLower, "container"):
+			res.MitreID = "T1611"
+		case strings.Contains(nameLower, "ptrace"):
+			res.MitreID = "T1055.008"
+		case strings.Contains(nameLower, "ld_preload") || strings.Contains(nameLower, "ld.so") || strings.Contains(nameLower, "rpath") || strings.Contains(nameLower, "runpath") || strings.Contains(nameLower, "nss"):
+			res.MitreID = "T1574.006"
+		case strings.Contains(nameLower, "path"):
+			res.MitreID = "T1574.007"
+		case strings.Contains(nameLower, "shadow") || strings.Contains(nameLower, "passwd"):
+			res.MitreID = "T1003.008"
+		case strings.Contains(nameLower, "pam"):
+			res.MitreID = "T1556.004"
+		case strings.Contains(nameLower, "udev"):
+			res.MitreID = "T1546.016"
+		case strings.Contains(nameLower, "session") || strings.Contains(nameLower, "tmux") || strings.Contains(nameLower, "screen"):
+			res.MitreID = "T1563.001"
+		case strings.Contains(nameLower, "cve") || strings.Contains(nameLower, "kernel") || strings.Contains(nameLower, "namespace") || strings.Contains(nameLower, "userns"):
+			res.MitreID = "T1068"
+		case strings.Contains(nameLower, "cloud") || strings.Contains(nameLower, "token") || strings.Contains(nameLower, "secret") || strings.Contains(nameLower, "procenv"):
+			res.MitreID = "T1552"
+		case strings.Contains(nameLower, "nfs"):
+			res.MitreID = "T1136.001"
+		case strings.Contains(nameLower, "sgid") || strings.Contains(nameLower, "suid"):
+			res.MitreID = "T1548.001"
+		case strings.Contains(nameLower, "password reuse"):
+			res.MitreID = "T1078.003"
+		}
+
+		// Second pass: match on full description if name didn't resolve
+		if res.MitreID == "" {
+			switch {
+			case strings.Contains(fullLower, "motd") || strings.Contains(fullLower, "profile") || strings.Contains(fullLower, "shell rc"):
+				res.MitreID = "T1546.004"
+			case strings.Contains(fullLower, "sudo") || strings.Contains(fullLower, "sudoers"):
+				res.MitreID = "T1548.003"
+			case strings.Contains(fullLower, "cron"):
+				res.MitreID = "T1053.003"
+			case strings.Contains(fullLower, "at job") || strings.Contains(fullLower, "at daemon"):
+				res.MitreID = "T1053.002"
+			case strings.Contains(fullLower, "timer") || strings.Contains(fullLower, "systemd"):
+				res.MitreID = "T1543.002"
+			case strings.Contains(fullLower, "authorized_keys") || strings.Contains(fullLower, "id_rsa"):
+				res.MitreID = "T1098.004"
+			case strings.Contains(fullLower, "docker") || strings.Contains(fullLower, "container escape"):
+				res.MitreID = "T1611"
+			case strings.Contains(fullLower, "ptrace"):
+				res.MitreID = "T1055.008"
+			case strings.Contains(fullLower, "ld_preload") || strings.Contains(fullLower, "ld.so") || strings.Contains(fullLower, "rpath") || strings.Contains(fullLower, "nss"):
+				res.MitreID = "T1574.006"
+			case strings.Contains(fullLower, "path"):
+				res.MitreID = "T1574.007"
+			case strings.Contains(fullLower, "shadow") || strings.Contains(fullLower, "passwd"):
+				res.MitreID = "T1003.008"
+			case strings.Contains(fullLower, "pam"):
+				res.MitreID = "T1556.004"
+			case strings.Contains(fullLower, "udev"):
+				res.MitreID = "T1546.016"
+			case strings.Contains(fullLower, "tmux") || strings.Contains(fullLower, "screen"):
+				res.MitreID = "T1563.001"
+			case strings.Contains(fullLower, "cve") || strings.Contains(fullLower, "kernel") || strings.Contains(fullLower, "namespace"):
+				res.MitreID = "T1068"
+			case strings.Contains(fullLower, "cloud") || strings.Contains(fullLower, "token") || strings.Contains(fullLower, "procenv"):
+				res.MitreID = "T1552"
+			case strings.Contains(fullLower, "nfs"):
+				res.MitreID = "T1136.001"
+			case strings.Contains(fullLower, "sgid") || strings.Contains(fullLower, "suid"):
+				res.MitreID = "T1548.001"
+			default:
+				res.MitreID = "T1548"
+			}
+		}
+	}
+}
+
+// TestT2_2_8_EnrichTriggerAndMitreDifferential tests that enrichTriggerAndMitre produces
+// identical TriggerType and MitreID to legacyEnrichTriggerAndMitreForTest across all keywords,
+// registered chains, pre-set combinations, and 1,000 fuzzed multi-keyword permutations (R12).
+func TestT2_2_8_EnrichTriggerAndMitreDifferential(t *testing.T) {
+	keywords := []string{
+		"cron", "logrotate", "timer", "at job", "at daemon", "scheduled", "anacron",
+		"login", "pam", "motd", "profile", "shell rc", "shell initialization", "git hook",
+		"service", "systemd", "wildcard", "package hook", "virtualenv",
+		"sudo", "sudoers", "ssh", "authorized_keys", "id_rsa",
+		"docker", "lxd", "escape", "container", "container escape", "ptrace",
+		"ld_preload", "ld.so", "rpath", "runpath", "nss", "path",
+		"shadow", "passwd", "udev", "session", "tmux", "screen",
+		"cve", "kernel", "namespace", "userns",
+		"cloud", "token", "secret", "procenv",
+		"nfs", "sgid", "suid", "password reuse",
+		"unrecognized_arbitrary_string",
+	}
+
+	// 1. Single keyword in Name alone
+	for _, kw := range keywords {
+		checkDifferential(t, ChainResult{Name: "Trigger test: " + kw})
+		checkDifferential(t, ChainResult{Name: "UPPER: " + strings.ToUpper(kw)})
+	}
+
+	// 2. Single keyword in Description alone
+	for _, kw := range keywords {
+		checkDifferential(t, ChainResult{Name: "Generic Finding", Description: "Details: " + kw})
+		checkDifferential(t, ChainResult{Name: "Generic Finding", Description: "UPPER: " + strings.ToUpper(kw)})
+	}
+
+	// 3. Different keywords in Name and Description
+	for i := 0; i < len(keywords); i += 3 {
+		kw1 := keywords[i]
+		kw2 := keywords[(i+5)%len(keywords)]
+		checkDifferential(t, ChainResult{
+			Name:        fmt.Sprintf("Chain %s Vector", kw1),
+			Description: fmt.Sprintf("Underlying mechanism exploits %s privilege drift", kw2),
+		})
+	}
+
+	// 4. Pre-populated TriggerType and MitreID (must be preserved verbatim)
+	presetCases := []ChainResult{
+		{Name: "cron", TriggerType: "CUSTOM_TRIGGER"},
+		{Name: "sudo", MitreID: "CUSTOM_MITRE"},
+		{Name: "docker escape", TriggerType: "PRESET", MitreID: "T9999"},
+		{Name: "", Description: ""},
+		{Name: "   ", Description: "   "},
+	}
+	for _, c := range presetCases {
+		checkDifferential(t, c)
+	}
+
+	// 5. All 52 registered chains with dummy report
+	dummyReport := &models.ScanReport{TargetUser: "root"}
+	for _, chain := range registeredChains {
+		results := chain.Evaluate(dummyReport)
+		for _, res := range results {
+			checkDifferential(t, res)
+		}
+	}
+
+	// 6. 1,000 deterministic pseudo-random fuzzed combinations (testing R12 precedence)
+	rng := rand.New(rand.NewSource(42))
+	for iter := 0; iter < 1000; iter++ {
+		// Pick 1-4 random keywords for Name
+		nameParts := make([]string, rng.Intn(4)+1)
+		for j := range nameParts {
+			nameParts[j] = keywords[rng.Intn(len(keywords))]
+		}
+		// Pick 1-4 random keywords for Description
+		descParts := make([]string, rng.Intn(4)+1)
+		for j := range descParts {
+			descParts[j] = keywords[rng.Intn(len(keywords))]
+		}
+
+		res := ChainResult{
+			Name:        strings.Join(nameParts, " + "),
+			Description: strings.Join(descParts, " -> "),
+		}
+
+		// Randomly pre-set TriggerType or MitreID 10% of the time
+		if rng.Intn(10) == 0 {
+			res.TriggerType = "PRESET_TRIGGER"
+		}
+		if rng.Intn(10) == 0 {
+			res.MitreID = "PRESET_MITRE"
+		}
+
+		checkDifferential(t, res)
+	}
+}
+
+func checkDifferential(t *testing.T, input ChainResult) {
+	t.Helper()
+	got := input
+	want := input
+
+	enrichTriggerAndMitre(&got)
+	legacyEnrichTriggerAndMitreForTest(&want)
+
+	if got.TriggerType != want.TriggerType {
+		t.Fatalf("TriggerType mismatch for input %+v:\n got:  %q\n want: %q",
+			input, got.TriggerType, want.TriggerType)
+	}
+	if got.MitreID != want.MitreID {
+		t.Fatalf("MitreID mismatch for input %+v:\n got:  %q\n want: %q",
+			input, got.MitreID, want.MitreID)
 	}
 }
