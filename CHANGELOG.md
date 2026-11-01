@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #176 — M09d.1 `addFilesystemEdges` Graph Domain Builder & `T2.2.11` Suite (`core/graph.go`, `core/m09d_graph_test.go`, `cmd/completeness_meta_test.go`)
+**Impact:** 🔧 Tenth sub-part of **Milestone M09** (`T2.2.11`, `T0.2.8`, `T0.4.1`) — extracts the 8 filesystem, mount, and permission sections from `BuildIntelligenceGraph` into `addFilesystemEdges` (`<= 45` lines per function) and starts the `T2.2.11` domain graph builder test suite
+
+- **M09d.1 — `addFilesystemEdges` Domain Builder (`core/graph.go`, `cmd/completeness_meta_test.go`):** Extracted `Writeable`, `FilePermissions`, `NFSExports`, `MountResults` (executable mount flags and SUID delivery), `Fstab`, `GitHooks`, and `FilePermsExploit` graph construction into `addFilesystemEdges` and focused sub-helpers (`addWritableAndFilePermEdges`, `addMountAndFstabEdges`, `addNfsGitHookAndExploitEdges`, each `<= 45` lines) while preserving exact node types and edge weights (`T0.2.8`). Updated `TestT0_4_1_ScanReportSectionCompleteness` in `cmd/completeness_meta_test.go` to scan `core/graph.go` across extracted domain helpers.
+- **M09d.1 — `T2.2.11` Domain & Combined Graph Snapshot Suite (`core/m09d_graph_test.go`):** Created `TestT2_2_11_GraphDomainBuildersAndCombined` verifying isolated `addFilesystemEdges` determinism over 20 runs and full `BuildIntelligenceGraph` snapshot parity against `testdata/golden/graph.golden.json`.
+
+**Files changed:** `core/m09d_graph_test.go` *(new)*, `core/graph.go`, `cmd/completeness_meta_test.go`, `CHANGELOG.md`
+
+---
+
 ### #175 — M09c.3 `enrichTriggerAndMitre` Ordered-Rule Decomposition & `T2.2.8` Differential Suite (`core/intelligence.go`, `core/m09c_helpers_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Ninth sub-part of **Milestone M09** (`T2.2.8`) — replaces the 108-line `enrichTriggerAndMitre` switch/if-else ladder with deterministic ordered rule slices and `<= 19`-line helpers in `core/intelligence.go`, adds `T2.2.8` differential & fuzz tests, and removes the final `core/intelligence.go` baseline entry
 

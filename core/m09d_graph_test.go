@@ -1,0 +1,84 @@
+package core
+
+import (
+	"fmt"
+	"path/filepath"
+	"reflect"
+	"testing"
+
+	"talaria/internal/testutil"
+)
+
+// TestT2_2_11_GraphDomainBuildersAndCombined tests the modular graph domain builders
+// (starting with addFilesystemEdges in M09d.1) on the deterministic fixture and verifies
+// that the combined graph snapshot matches testdata/golden/graph.golden.json (T2.2.11).
+func TestT2_2_11_GraphDomainBuildersAndCombined(t *testing.T) {
+	report := testutil.NewDeterministicReport()
+
+	t.Run("AddFilesystemEdges_Isolated", func(t *testing.T) {
+		g := NewGraph()
+		currentUser := fmt.Sprintf("user:%s", report.TargetUser)
+		g.AddNode(currentUser, "User")
+		g.AddNode("goal:root", "Goal")
+		g.AddNode("goal:sudo", "Goal")
+		g.AddNode("goal:shadow", "Goal")
+		g.AddNode("goal:docker_group", "Goal")
+
+		addFilesystemEdges(g, report, currentUser)
+
+		// Assert deterministic non-empty nodes and edges
+		if len(g.Nodes) <= 5 {
+			t.Fatalf("T2.2.11: expected filesystem nodes to be added, got %d total nodes", len(g.Nodes))
+		}
+		if len(g.Edges) == 0 {
+			t.Fatalf("T2.2.11: expected filesystem edges to be added, got 0 edges")
+		}
+
+		// Verify specific expected filesystem nodes exist
+		expectedNodes := []string{
+			"file:/usr/local/bin/backup.sh",
+			"file:/etc/shadow",
+			"mount:/mnt/shared",
+			"exploit:/usr/local/bin/suid_Wrapper",
+		}
+		for _, nodeID := range expectedNodes {
+			if _, ok := g.Nodes[nodeID]; !ok {
+				t.Errorf("T2.2.11: expected filesystem node %s to exist", nodeID)
+			}
+		}
+
+		// Verify deterministic behavior over 20 iterations
+		for i := 0; i < 20; i++ {
+			gAgain := NewGraph()
+			gAgain.AddNode(currentUser, "User")
+			gAgain.AddNode("goal:root", "Goal")
+			gAgain.AddNode("goal:sudo", "Goal")
+			gAgain.AddNode("goal:shadow", "Goal")
+			gAgain.AddNode("goal:docker_group", "Goal")
+
+			addFilesystemEdges(gAgain, report, currentUser)
+
+			if len(gAgain.Nodes) != len(g.Nodes) || len(gAgain.Edges) != len(g.Edges) {
+				t.Fatalf("T2.2.11: addFilesystemEdges non-deterministic on iteration %d", i)
+			}
+		}
+	})
+
+	t.Run("CombinedGraphMatchesGolden", func(t *testing.T) {
+		snap := buildGraphSnapshot(report)
+		if snap.NodeCount == 0 || snap.EdgeCount == 0 {
+			t.Fatalf("T2.2.11: expected non-empty graph, got %d nodes and %d edges", snap.NodeCount, snap.EdgeCount)
+		}
+
+		goldenPath := filepath.Join(testutil.RepoRoot(t), "testdata", "golden", "graph.golden.json")
+		testutil.AssertGoldenJSON(t, goldenPath, snap)
+
+		// Verify 20x determinism
+		for i := 0; i < 20; i++ {
+			again := buildGraphSnapshot(testutil.NewDeterministicReport())
+			if !reflect.DeepEqual(again, snap) {
+				t.Fatalf("T2.2.11: graph snapshot drifted on iteration %d", i)
+			}
+		}
+	})
+}

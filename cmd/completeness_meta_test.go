@@ -150,7 +150,7 @@ func TestT0_4_1_ScanReportSectionCompleteness(t *testing.T) {
 
 	textSel := extractReportFieldSelectors(t, "cmd/report.go", "GenerateTextReport")
 	summarySel := extractReportFieldSelectors(t, "core/reporting.go", "PrintSummary")
-	graphSel := extractReportFieldSelectors(t, "core/graph.go", "BuildIntelligenceGraph")
+	graphSel := extractReportFieldSelectors(t, "core/graph.go", "")
 	sarifSel := extractReportFieldSelectors(t, "core/sarif.go", "GenerateSARIFReport")
 
 	rt := reflect.TypeOf(models.ScanReport{})

@@ -48,6 +48,133 @@ func (g *Graph) AddEdgeWeight(fromID, toID, desc string, weight int) {
 	g.Edges[fromID] = append(g.Edges[fromID], Edge{From: fromNode, To: toNode, Description: desc, Weight: weight})
 }
 
+func addWritableAndFilePermEdges(g *Graph, report *models.ScanReport, currentUser string) {
+	// 1. Map Writable Files
+	for _, w := range report.Writeable {
+		fileID := fmt.Sprintf("file:%s", w.Path)
+		g.AddNode(fileID, "File")
+		weight := 5
+		if w.RiskLevel == "CRITICAL" {
+			weight = 10
+		}
+		g.AddEdgeWeight(currentUser, fileID, "Can write to", weight)
+	}
+
+	// 10. Map File Permissions
+	for _, fp := range report.FilePermissions {
+		if !fp.IsDangerous {
+			continue
+		}
+		fileID := fmt.Sprintf("file:%s", fp.Path)
+		g.AddNode(fileID, "File")
+		if fp.Path == "/etc/passwd" && (fp.IsWorldWritable || fp.IsGroupWritable) {
+			g.AddEdgeWeight(currentUser, fileID, "Can write to /etc/passwd", 10)
+			g.AddEdgeWeight(fileID, "goal:root", "Writable passwd allows adding privileged user", 10)
+		} else if fp.Path == "/etc/shadow" {
+			if fp.IsWorldWritable || fp.IsGroupWritable {
+				g.AddEdgeWeight(currentUser, fileID, "Can write to /etc/shadow", 10)
+				g.AddEdgeWeight(fileID, "goal:root", "Writable shadow allows changing root password", 10)
+			} else if fp.IsWorldReadable || fp.Permissions == "readable" {
+				g.AddEdgeWeight(currentUser, fileID, "Can read /etc/shadow", 8)
+				g.AddEdgeWeight(fileID, "goal:shadow", "Readable shadow allows cracking password hashes", 10)
+			}
+		} else if fp.Path == "/etc/sudoers" && (fp.IsWorldWritable || fp.IsGroupWritable) {
+			g.AddEdgeWeight(currentUser, fileID, "Can write to /etc/sudoers", 10)
+			g.AddEdgeWeight(fileID, "goal:root", "Writable sudoers allows arbitrary NOPASSWD privileges", 10)
+		} else if strings.HasPrefix(fp.Path, "/etc/sudoers.d/") && (fp.IsWorldWritable || fp.IsGroupWritable) {
+			g.AddEdgeWeight(currentUser, fileID, fmt.Sprintf("Can write to sudoers drop-in %s", fp.Path), 10)
+			g.AddEdgeWeight(fileID, "goal:root", "Writable sudoers drop-in allows adding root privileges", 10)
+		} else if strings.HasPrefix(fp.Path, "/etc/ld.so.conf") && (fp.IsWorldWritable || fp.IsGroupWritable) {
+			g.AddEdgeWeight(currentUser, fileID, fmt.Sprintf("Can write to library loader config %s", fp.Path), 9)
+			g.AddEdgeWeight(fileID, "goal:root", "Writable ld.so.conf allows library injection", 10)
+		} else if strings.HasPrefix(fp.Path, "/etc/logrotate.d/") && (fp.IsWorldWritable || fp.IsGroupWritable) {
+			g.AddEdgeWeight(currentUser, fileID, fmt.Sprintf("Can write to logrotate config %s", fp.Path), 8)
+			g.AddEdgeWeight(fileID, "goal:root", "Writable logrotate allows privilege escalation via postrotate commands", 9)
+		}
+	}
+}
+
+func addMountAndFstabEdges(g *Graph, report *models.ScanReport, currentUser string) {
+	// 19. Map Shared Memory & Temp Mount Flags
+	for _, m := range report.MountResults {
+		if !m.IsDangerous {
+			continue
+		}
+		mntID := fmt.Sprintf("mount:%s", m.MountPoint)
+		g.AddNode(mntID, "File")
+		g.AddEdgeWeight(currentUser, mntID, fmt.Sprintf("Can write to executable temp mount %s (missing %s)", m.MountPoint, m.MissingFlag), 6)
+		g.AddEdgeWeight(mntID, "goal:root", fmt.Sprintf("Executable mount %s permits binary payload execution", m.MountPoint), 7)
+	}
+
+	// 34. Map Insecure Fstab Mounts
+	for _, fs := range report.Fstab {
+		if !fs.IsDangerous {
+			continue
+		}
+		fsID := fmt.Sprintf("mount:%s", fs.MountPoint)
+		g.AddNode(fsID, "Mount")
+		g.AddEdgeWeight(currentUser, fsID, fmt.Sprintf("Insecure fstab mount %s", fs.MountPoint), 9)
+		g.AddEdgeWeight(fsID, "goal:root", "User mount without nosuid permits mounting crafted SUID root binary", 9)
+	}
+
+	// 39. Map Insecure Shared Memory & Tempfs SUID Delivery
+	for _, m := range report.MountResults {
+		if !m.IsDangerous {
+			continue
+		}
+		mID := fmt.Sprintf("mount:%s", m.MountPoint)
+		g.AddNode(mID, "Mount")
+		g.AddEdgeWeight(currentUser, mID, fmt.Sprintf("Insecure mount %s missing %s", m.MountPoint, m.MissingFlag), 8)
+		g.AddEdgeWeight(mID, "goal:root", fmt.Sprintf("Mount %s without %s allows SUID binary delivery and execution", m.MountPoint, m.MissingFlag), 9)
+	}
+}
+
+func addNfsGitHookAndExploitEdges(g *Graph, report *models.ScanReport, currentUser string) {
+	// 12. Map NFS Exports with no_root_squash
+	for _, nfs := range report.NFSExports {
+		if nfs.IsDangerous && nfs.HasNoRootSquash {
+			nfsID := fmt.Sprintf("file:%s", nfs.Path)
+			g.AddNode(nfsID, "File")
+			weight := 8
+			desc := fmt.Sprintf("Can access NFS export %s", nfs.Path)
+			if nfs.IsWritable {
+				weight = 10
+				desc = fmt.Sprintf("Can write to NFS export %s", nfs.Path)
+			}
+			g.AddEdgeWeight(currentUser, nfsID, desc, weight)
+			g.AddEdgeWeight(nfsID, "goal:root", "NFS export has no_root_squash (upload SUID binary)", 10)
+		}
+	}
+
+	// 36. Map Shared Git Hook Injections
+	for _, gh := range report.GitHooks {
+		if !gh.IsDangerous {
+			continue
+		}
+		ghID := fmt.Sprintf("file:%s", gh.HookPath)
+		g.AddNode(ghID, "File")
+		g.AddEdgeWeight(currentUser, ghID, fmt.Sprintf("Can inject Git hook in shared repo %s", gh.RepoPath), 9)
+		g.AddEdgeWeight(ghID, "goal:root", "Git hook executes as privileged repository owner during git operations", 9)
+	}
+
+	// 50. Map File Permissions Exploit
+	for _, f := range report.FilePermsExploit {
+		if !f.IsDangerous {
+			continue
+		}
+		fID := fmt.Sprintf("exploit:%s", f.Path)
+		g.AddNode(fID, "Exploit")
+		g.AddEdgeWeight(currentUser, fID, fmt.Sprintf("Relative binary/script hijack: %s", f.Path), 9)
+		g.AddEdgeWeight(fID, "goal:root", "Execution of hijacked binary path yields root", 10)
+	}
+}
+
+func addFilesystemEdges(g *Graph, report *models.ScanReport, currentUser string) {
+	addWritableAndFilePermEdges(g, report, currentUser)
+	addMountAndFstabEdges(g, report, currentUser)
+	addNfsGitHookAndExploitEdges(g, report, currentUser)
+}
+
 // BuildIntelligenceGraph creates a lightweight graph from interesting scan report findings
 func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 	g := NewGraph()
@@ -59,16 +186,7 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 	g.AddNode("goal:shadow", "Goal")
 	g.AddNode("goal:docker_group", "Goal")
 
-	// 1. Map Writable Files
-	for _, w := range report.Writeable {
-		fileID := fmt.Sprintf("file:%s", w.Path)
-		g.AddNode(fileID, "File")
-		weight := 5
-		if w.RiskLevel == "CRITICAL" {
-			weight = 10
-		}
-		g.AddEdgeWeight(currentUser, fileID, "Can write to", weight)
-	}
+	addFilesystemEdges(g, report, currentUser)
 
 	// 2. Map CronJobs
 	for _, cron := range report.CronJobs {
@@ -219,39 +337,6 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 		}
 	}
 
-	// 10. Map File Permissions
-	for _, fp := range report.FilePermissions {
-		if !fp.IsDangerous {
-			continue
-		}
-		fileID := fmt.Sprintf("file:%s", fp.Path)
-		g.AddNode(fileID, "File")
-		if fp.Path == "/etc/passwd" && (fp.IsWorldWritable || fp.IsGroupWritable) {
-			g.AddEdgeWeight(currentUser, fileID, "Can write to /etc/passwd", 10)
-			g.AddEdgeWeight(fileID, "goal:root", "Writable passwd allows adding privileged user", 10)
-		} else if fp.Path == "/etc/shadow" {
-			if fp.IsWorldWritable || fp.IsGroupWritable {
-				g.AddEdgeWeight(currentUser, fileID, "Can write to /etc/shadow", 10)
-				g.AddEdgeWeight(fileID, "goal:root", "Writable shadow allows changing root password", 10)
-			} else if fp.IsWorldReadable || fp.Permissions == "readable" {
-				g.AddEdgeWeight(currentUser, fileID, "Can read /etc/shadow", 8)
-				g.AddEdgeWeight(fileID, "goal:shadow", "Readable shadow allows cracking password hashes", 10)
-			}
-		} else if fp.Path == "/etc/sudoers" && (fp.IsWorldWritable || fp.IsGroupWritable) {
-			g.AddEdgeWeight(currentUser, fileID, "Can write to /etc/sudoers", 10)
-			g.AddEdgeWeight(fileID, "goal:root", "Writable sudoers allows arbitrary NOPASSWD privileges", 10)
-		} else if strings.HasPrefix(fp.Path, "/etc/sudoers.d/") && (fp.IsWorldWritable || fp.IsGroupWritable) {
-			g.AddEdgeWeight(currentUser, fileID, fmt.Sprintf("Can write to sudoers drop-in %s", fp.Path), 10)
-			g.AddEdgeWeight(fileID, "goal:root", "Writable sudoers drop-in allows adding root privileges", 10)
-		} else if strings.HasPrefix(fp.Path, "/etc/ld.so.conf") && (fp.IsWorldWritable || fp.IsGroupWritable) {
-			g.AddEdgeWeight(currentUser, fileID, fmt.Sprintf("Can write to library loader config %s", fp.Path), 9)
-			g.AddEdgeWeight(fileID, "goal:root", "Writable ld.so.conf allows library injection", 10)
-		} else if strings.HasPrefix(fp.Path, "/etc/logrotate.d/") && (fp.IsWorldWritable || fp.IsGroupWritable) {
-			g.AddEdgeWeight(currentUser, fileID, fmt.Sprintf("Can write to logrotate config %s", fp.Path), 8)
-			g.AddEdgeWeight(fileID, "goal:root", "Writable logrotate allows privilege escalation via postrotate commands", 9)
-		}
-	}
-
 	// 11. Map Capabilities
 	for _, capResult := range report.Capabilities {
 		if !capResult.IsDangerous {
@@ -266,22 +351,6 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 		} else if strings.Contains(capsLower, "cap_dac_read_search") {
 			g.AddEdgeWeight(currentUser, capID, fmt.Sprintf("Can execute capability binary %s", capResult.Path), 8)
 			g.AddEdgeWeight(capID, "goal:shadow", fmt.Sprintf("Binary has %s (bypass file read checks)", capResult.Capabilities), 9)
-		}
-	}
-
-	// 12. Map NFS Exports with no_root_squash
-	for _, nfs := range report.NFSExports {
-		if nfs.IsDangerous && nfs.HasNoRootSquash {
-			nfsID := fmt.Sprintf("file:%s", nfs.Path)
-			g.AddNode(nfsID, "File")
-			weight := 8
-			desc := fmt.Sprintf("Can access NFS export %s", nfs.Path)
-			if nfs.IsWritable {
-				weight = 10
-				desc = fmt.Sprintf("Can write to NFS export %s", nfs.Path)
-			}
-			g.AddEdgeWeight(currentUser, nfsID, desc, weight)
-			g.AddEdgeWeight(nfsID, "goal:root", "NFS export has no_root_squash (upload SUID binary)", 10)
 		}
 	}
 
@@ -362,17 +431,6 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 		g.AddNode(subID, "File")
 		g.AddEdgeWeight(currentUser, subID, fmt.Sprintf("Has %s (%s)", sub.Type, sub.TargetUser), 6)
 		g.AddEdgeWeight(subID, "goal:root", "User namespace creation enables unprivileged container root mapping", 7)
-	}
-
-	// 19. Map Shared Memory & Temp Mount Flags
-	for _, m := range report.MountResults {
-		if !m.IsDangerous {
-			continue
-		}
-		mntID := fmt.Sprintf("mount:%s", m.MountPoint)
-		g.AddNode(mntID, "File")
-		g.AddEdgeWeight(currentUser, mntID, fmt.Sprintf("Can write to executable temp mount %s (missing %s)", m.MountPoint, m.MissingFlag), 6)
-		g.AddEdgeWeight(mntID, "goal:root", fmt.Sprintf("Executable mount %s permits binary payload execution", m.MountPoint), 7)
 	}
 
 	// 20. Map Dynamic ELF RPATH / RUNPATH Vectors
@@ -553,17 +611,6 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 		g.AddEdgeWeight(atID, "goal:root", "at daemon job tampering grants scheduled root execution", 10)
 	}
 
-	// 34. Map Insecure Fstab Mounts
-	for _, fs := range report.Fstab {
-		if !fs.IsDangerous {
-			continue
-		}
-		fsID := fmt.Sprintf("mount:%s", fs.MountPoint)
-		g.AddNode(fsID, "Mount")
-		g.AddEdgeWeight(currentUser, fsID, fmt.Sprintf("Insecure fstab mount %s", fs.MountPoint), 9)
-		g.AddEdgeWeight(fsID, "goal:root", "User mount without nosuid permits mounting crafted SUID root binary", 9)
-	}
-
 	// 35. Map Snap/Flatpak SUID Helpers
 	for _, snap := range report.SnapAudit {
 		if !snap.IsDangerous {
@@ -573,17 +620,6 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 		g.AddNode(snapID, "Binary")
 		g.AddEdgeWeight(currentUser, snapID, fmt.Sprintf("Vulnerable SUID helper %s (%s)", snap.Binary, snap.CVE), 10)
 		g.AddEdgeWeight(snapID, "goal:root", "Exploiting vulnerable snapd/flatpak SUID binary yields root", 10)
-	}
-
-	// 36. Map Shared Git Hook Injections
-	for _, gh := range report.GitHooks {
-		if !gh.IsDangerous {
-			continue
-		}
-		ghID := fmt.Sprintf("file:%s", gh.HookPath)
-		g.AddNode(ghID, "File")
-		g.AddEdgeWeight(currentUser, ghID, fmt.Sprintf("Can inject Git hook in shared repo %s", gh.RepoPath), 9)
-		g.AddEdgeWeight(ghID, "goal:root", "Git hook executes as privileged repository owner during git operations", 9)
 	}
 
 	// 37. Map Xinetd Service Hijacking
@@ -609,17 +645,6 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 		g.AddNode(tokID, "Credential")
 		g.AddEdgeWeight(currentUser, tokID, fmt.Sprintf("Active sudo credential or TTY injection: %s", tok.Vector), 9)
 		g.AddEdgeWeight(tokID, "goal:root", "Active sudo session ticket allows passwordless root command execution", 10)
-	}
-
-	// 39. Map Insecure Shared Memory & Tempfs SUID Delivery
-	for _, m := range report.MountResults {
-		if !m.IsDangerous {
-			continue
-		}
-		mID := fmt.Sprintf("mount:%s", m.MountPoint)
-		g.AddNode(mID, "Mount")
-		g.AddEdgeWeight(currentUser, mID, fmt.Sprintf("Insecure mount %s missing %s", m.MountPoint, m.MissingFlag), 8)
-		g.AddEdgeWeight(mID, "goal:root", fmt.Sprintf("Mount %s without %s allows SUID binary delivery and execution", m.MountPoint, m.MissingFlag), 9)
 	}
 
 	// 40. Map Unprivileged User Namespaces & SubUID
@@ -749,17 +774,6 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 		g.AddNode(ptID, "Process")
 		g.AddEdgeWeight(currentUser, ptID, "ptrace_scope=0 allows cross-process shellcode injection", 8)
 		g.AddEdgeWeight(ptID, "goal:root", "Process injection into running root service", 9)
-	}
-
-	// 50. Map File Permissions Exploit
-	for _, f := range report.FilePermsExploit {
-		if !f.IsDangerous {
-			continue
-		}
-		fID := fmt.Sprintf("exploit:%s", f.Path)
-		g.AddNode(fID, "Exploit")
-		g.AddEdgeWeight(currentUser, fID, fmt.Sprintf("Relative binary/script hijack: %s", f.Path), 9)
-		g.AddEdgeWeight(fID, "goal:root", "Execution of hijacked binary path yields root", 10)
 	}
 
 	return g
