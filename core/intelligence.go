@@ -511,6 +511,126 @@ func assessDefenses(targetPath string) DefenseStatus {
 
 
 
+var knownInterpreters = map[string]bool{
+	"bash": true, "sh": true, "dash": true, "zsh": true,
+	"python": true, "python2": true, "python3": true,
+	"perl": true, "ruby": true, "php": true, "node": true,
+}
+
+func matchesDirectOrBasename(command, targetPath, cleanTarget string) bool {
+	// Direct match (absolute path used in command)
+	if strings.Contains(command, cleanTarget) || strings.Contains(command, targetPath) {
+		return true
+	}
+	// Basename match for PATH-resolved execution
+	baseName := filepath.Base(cleanTarget)
+	if baseName != "." && baseName != "/" {
+		if command == baseName || strings.HasPrefix(command, baseName+" ") || strings.Contains(command, " "+baseName) || strings.Contains(command, "./"+baseName) {
+			return true
+		}
+	}
+	return false
+}
+
+func stripEnvAssignments(cmdFields []string) int {
+	idx := 0
+	for idx < len(cmdFields) && strings.Contains(cmdFields[idx], "=") && !strings.HasPrefix(cmdFields[idx], "-") {
+		idx++
+	}
+	return idx
+}
+
+func stripCommandWrappers(cmdFields []string, idx int) int {
+	for idx < len(cmdFields) {
+		base := filepath.Base(cmdFields[idx])
+		if base == "sudo" {
+			idx++
+			for idx < len(cmdFields) && strings.HasPrefix(cmdFields[idx], "-") {
+				if cmdFields[idx] == "-u" || cmdFields[idx] == "-g" {
+					idx += 2
+				} else {
+					idx++
+				}
+			}
+			continue
+		}
+		if base == "env" || base == "nohup" || base == "nice" {
+			idx++
+			for idx < len(cmdFields) && strings.HasPrefix(cmdFields[idx], "-") {
+				idx++
+			}
+			continue
+		}
+		break
+	}
+	return idx
+}
+
+func extractInterpreterTarget(cmdFields []string, idx int) string {
+	execName := cmdFields[idx]
+	baseExec := filepath.Base(execName)
+	if knownInterpreters[baseExec] && idx+1 < len(cmdFields) {
+		for a := idx + 1; a < len(cmdFields); a++ {
+			arg := cmdFields[a]
+			if !strings.HasPrefix(arg, "-") {
+				return arg
+			}
+		}
+	}
+	return execName
+}
+
+func matchesTargetFile(execName, currentDir, cleanTarget string) bool {
+	if execName == "" {
+		return false
+	}
+	execName = strings.Trim(execName, "\"'")
+	execName = strings.TrimPrefix(execName, "./")
+
+	var resolvedPath string
+	if filepath.IsAbs(execName) {
+		resolvedPath = filepath.Clean(execName)
+	} else if currentDir != "" {
+		resolvedPath = filepath.Clean(filepath.Join(currentDir, execName))
+	} else {
+		resolvedPath = execName
+	}
+
+	if resolvedPath == cleanTarget {
+		return true
+	}
+	if absResolved, err := filepath.Abs(resolvedPath); err == nil && absResolved == cleanTarget {
+		return true
+	}
+	return false
+}
+
+func evaluateChainedCommandPart(part string, currentDir *string, cleanTarget string) bool {
+	part = strings.TrimSpace(part)
+	if part == "" {
+		return false
+	}
+	if strings.HasPrefix(part, "cd ") {
+		dir := strings.TrimSpace(strings.TrimPrefix(part, "cd "))
+		*currentDir = strings.Trim(dir, "\"'")
+		return false
+	}
+
+	cmdFields := strings.Fields(part)
+	if len(cmdFields) == 0 {
+		return false
+	}
+
+	idx := stripEnvAssignments(cmdFields)
+	idx = stripCommandWrappers(cmdFields, idx)
+	if idx >= len(cmdFields) {
+		return false
+	}
+
+	execName := extractInterpreterTarget(cmdFields, idx)
+	return matchesTargetFile(execName, *currentDir, cleanTarget)
+}
+
 // resolveCommandPath intelligently checks if a command string eventually targets a specific file path.
 // It handles: direct absolute paths, basename (PATH-resolved), cd+command patterns with filepath.Abs,
 // and command wrappers (sudo, env, nice, nohup).
@@ -519,18 +639,8 @@ func resolveCommandPath(command string, targetPath string) bool {
 		return false
 	}
 	cleanTarget := filepath.Clean(targetPath)
-
-	// Direct match (absolute path used in command)
-	if strings.Contains(command, cleanTarget) || strings.Contains(command, targetPath) {
+	if matchesDirectOrBasename(command, targetPath, cleanTarget) {
 		return true
-	}
-
-	// Basename match for PATH-resolved execution
-	baseName := filepath.Base(cleanTarget)
-	if baseName != "." && baseName != "/" {
-		if command == baseName || strings.HasPrefix(command, baseName+" ") || strings.Contains(command, " "+baseName) || strings.Contains(command, "./"+baseName) {
-			return true
-		}
 	}
 
 	// Normalize chained commands: split by &&, ||, ;, |
@@ -538,91 +648,11 @@ func resolveCommandPath(command string, targetPath string) bool {
 	for _, op := range []string{"&&", "||", ";", "|"} {
 		cmdNormalized = strings.ReplaceAll(cmdNormalized, op, "\n")
 	}
-	parts := strings.Split(cmdNormalized, "\n")
 
 	var currentDir string
-	for _, part := range parts {
-		part = strings.TrimSpace(part)
-		if part == "" {
-			continue
-		}
-
-		if strings.HasPrefix(part, "cd ") {
-			currentDir = strings.TrimSpace(strings.TrimPrefix(part, "cd "))
-			currentDir = strings.Trim(currentDir, "\"'")
-			continue
-		}
-
-		cmdFields := strings.Fields(part)
-		if len(cmdFields) == 0 {
-			continue
-		}
-
-		// Skip variable assignments e.g. VAR=val
-		idx := 0
-		for idx < len(cmdFields) && strings.Contains(cmdFields[idx], "=") && !strings.HasPrefix(cmdFields[idx], "-") {
-			idx++
-		}
-
-		// Strip wrappers: sudo, env, nice, nohup
-		for idx < len(cmdFields) {
-			base := filepath.Base(cmdFields[idx])
-			if base == "sudo" {
-				idx++
-				for idx < len(cmdFields) && strings.HasPrefix(cmdFields[idx], "-") {
-					if cmdFields[idx] == "-u" || cmdFields[idx] == "-g" {
-						idx += 2
-					} else {
-						idx++
-					}
-				}
-				continue
-			}
-			if base == "env" || base == "nohup" || base == "nice" {
-				idx++
-				for idx < len(cmdFields) && strings.HasPrefix(cmdFields[idx], "-") {
-					idx++
-				}
-				continue
-			}
-			break
-		}
-		if idx >= len(cmdFields) {
-			continue
-		}
-
-		execName := cmdFields[idx]
-		baseExec := filepath.Base(execName)
-		interpreters := map[string]bool{"bash": true, "sh": true, "dash": true, "zsh": true, "python": true, "python2": true, "python3": true, "perl": true, "ruby": true, "php": true, "node": true}
-		if interpreters[baseExec] && idx+1 < len(cmdFields) {
-			for a := idx + 1; a < len(cmdFields); a++ {
-				arg := cmdFields[a]
-				if !strings.HasPrefix(arg, "-") {
-					execName = arg
-					break
-				}
-			}
-		}
-
-		if execName != "" {
-			execName = strings.Trim(execName, "\"'")
-			execName = strings.TrimPrefix(execName, "./")
-
-			var resolvedPath string
-			if filepath.IsAbs(execName) {
-				resolvedPath = filepath.Clean(execName)
-			} else if currentDir != "" {
-				resolvedPath = filepath.Clean(filepath.Join(currentDir, execName))
-			} else {
-				resolvedPath = execName
-			}
-
-			if resolvedPath == cleanTarget {
-				return true
-			}
-			if absResolved, err := filepath.Abs(resolvedPath); err == nil && absResolved == cleanTarget {
-				return true
-			}
+	for _, part := range strings.Split(cmdNormalized, "\n") {
+		if evaluateChainedCommandPart(part, &currentDir, cleanTarget) {
+			return true
 		}
 	}
 	return false

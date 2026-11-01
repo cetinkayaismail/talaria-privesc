@@ -1,6 +1,7 @@
 package core
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -260,4 +261,215 @@ func TestT2_2_10_PasswordReuseChainEvaluate(t *testing.T) {
 			t.Fatalf("expected exactly 5 results due to cap, got %d", len(results))
 		}
 	})
+}
+
+// legacyResolveCommandPathForTest is the verbatim pre-refactor reference implementation
+// used to differentially verify byte-identical and logic-identical behavior for T2.2.9.
+func legacyResolveCommandPathForTest(command string, targetPath string) bool {
+	if command == "" || targetPath == "" {
+		return false
+	}
+	cleanTarget := filepath.Clean(targetPath)
+
+	// Direct match (absolute path used in command)
+	if strings.Contains(command, cleanTarget) || strings.Contains(command, targetPath) {
+		return true
+	}
+
+	// Basename match for PATH-resolved execution
+	baseName := filepath.Base(cleanTarget)
+	if baseName != "." && baseName != "/" {
+		if command == baseName || strings.HasPrefix(command, baseName+" ") || strings.Contains(command, " "+baseName) || strings.Contains(command, "./"+baseName) {
+			return true
+		}
+	}
+
+	// Normalize chained commands: split by &&, ||, ;, |
+	cmdNormalized := command
+	for _, op := range []string{"&&", "||", ";", "|"} {
+		cmdNormalized = strings.ReplaceAll(cmdNormalized, op, "\n")
+	}
+	parts := strings.Split(cmdNormalized, "\n")
+
+	var currentDir string
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+
+		if strings.HasPrefix(part, "cd ") {
+			currentDir = strings.TrimSpace(strings.TrimPrefix(part, "cd "))
+			currentDir = strings.Trim(currentDir, "\"'")
+			continue
+		}
+
+		cmdFields := strings.Fields(part)
+		if len(cmdFields) == 0 {
+			continue
+		}
+
+		// Skip variable assignments e.g. VAR=val
+		idx := 0
+		for idx < len(cmdFields) && strings.Contains(cmdFields[idx], "=") && !strings.HasPrefix(cmdFields[idx], "-") {
+			idx++
+		}
+
+		// Strip wrappers: sudo, env, nice, nohup
+		for idx < len(cmdFields) {
+			base := filepath.Base(cmdFields[idx])
+			if base == "sudo" {
+				idx++
+				for idx < len(cmdFields) && strings.HasPrefix(cmdFields[idx], "-") {
+					if cmdFields[idx] == "-u" || cmdFields[idx] == "-g" {
+						idx += 2
+					} else {
+						idx++
+					}
+				}
+				continue
+			}
+			if base == "env" || base == "nohup" || base == "nice" {
+				idx++
+				for idx < len(cmdFields) && strings.HasPrefix(cmdFields[idx], "-") {
+					idx++
+				}
+				continue
+			}
+			break
+		}
+		if idx >= len(cmdFields) {
+			continue
+		}
+
+		execName := cmdFields[idx]
+		baseExec := filepath.Base(execName)
+		interpreters := map[string]bool{"bash": true, "sh": true, "dash": true, "zsh": true, "python": true, "python2": true, "python3": true, "perl": true, "ruby": true, "php": true, "node": true}
+		if interpreters[baseExec] && idx+1 < len(cmdFields) {
+			for a := idx + 1; a < len(cmdFields); a++ {
+				arg := cmdFields[a]
+				if !strings.HasPrefix(arg, "-") {
+					execName = arg
+					break
+				}
+			}
+		}
+
+		if execName != "" {
+			execName = strings.Trim(execName, "\"'")
+			execName = strings.TrimPrefix(execName, "./")
+
+			var resolvedPath string
+			if filepath.IsAbs(execName) {
+				resolvedPath = filepath.Clean(execName)
+			} else if currentDir != "" {
+				resolvedPath = filepath.Clean(filepath.Join(currentDir, execName))
+			} else {
+				resolvedPath = execName
+			}
+
+			if resolvedPath == cleanTarget {
+				return true
+			}
+			if absResolved, err := filepath.Abs(resolvedPath); err == nil && absResolved == cleanTarget {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// TestT2_2_9_ResolveCommandPath verifies table-driven and differential correctness
+// for resolveCommandPath against legacyResolveCommandPathForTest (T2.2.9).
+func TestT2_2_9_ResolveCommandPath(t *testing.T) {
+	testCases := []struct {
+		name     string
+		command  string
+		target   string
+		expected bool
+	}{
+		// 1. Empty / flags-only / missing
+		{"EmptyCommand", "", "/usr/bin/python3", false},
+		{"EmptyTarget", "/usr/bin/python3", "", false},
+		{"BothEmpty", "", "", false},
+		{"FlagsOnly", "-f -v --all", "/usr/bin/python3", false},
+		{"WhitespaceCommand", "   \t  \n  ", "/usr/bin/python3", false},
+
+		// 2. Direct absolute path matches and mismatches
+		{"DirectAbsMatch", "/usr/local/bin/backup.sh", "/usr/local/bin/backup.sh", true},
+		{"DirectAbsMatchWithArgs", "/usr/local/bin/backup.sh --full --dir /tmp", "/usr/local/bin/backup.sh", true},
+		{"DirectAbsMismatch", "/usr/local/bin/backup.sh", "/usr/local/bin/restore.sh", false},
+		{"DirectAbsNormalized", "/usr/local/bin/../bin/backup.sh", "/usr/local/bin/backup.sh", true},
+
+		// 3. Basename & PATH-resolved execution
+		{"BasenameAlone", "python3", "/usr/bin/python3", true},
+		{"BasenamePrefixWithArgs", "python3 script.py", "/usr/bin/python3", true},
+		{"BasenameContainsWithLeadingSpace", "sudo python3 script.py", "/usr/bin/python3", true},
+		{"BasenameDotSlashPrefix", "./backup.sh", "/var/backup.sh", true},
+		{"BasenameMismatch", "python3", "/usr/bin/ruby", false},
+
+		// 4. Relative paths and cd + command
+		{"CdThenDotSlash", "cd /var/www && ./app.bin", "/var/www/app.bin", true},
+		{"CdThenDirect", "cd /opt/myapp && python3 worker.py", "/opt/myapp/worker.py", true},
+		{"CdQuotedDir", "cd \"/opt/custom app\" && ./run.sh", "/opt/custom app/run.sh", true},
+		{"CdSingleQuotedDir", "cd '/opt/custom app' && ./run.sh", "/opt/custom app/run.sh", true},
+		{"CdMismatchTarget", "cd /var/www && ./app.bin", "/var/www/other.bin", false},
+
+		// 5. Environment variable assignments (VAR=val cmd)
+		{"EnvPrefixSingle", "VAR=1 /opt/bin/daemon", "/opt/bin/daemon", true},
+		{"EnvPrefixMultiple", "FOO=bar BAZ=123 PORT=8080 /opt/bin/daemon", "/opt/bin/daemon", true},
+		{"EnvPrefixThenCd", "ENV=prod cd /opt && node server.js", "/opt/server.js", true},
+
+		// 6. Wrappers (sudo, env, nice, nohup)
+		{"SudoDirect", "sudo /usr/local/bin/cleanup", "/usr/local/bin/cleanup", true},
+		{"SudoUserFlag", "sudo -u root /usr/local/bin/cleanup", "/usr/local/bin/cleanup", true},
+		{"SudoUserAndGroupFlags", "sudo -u root -g staff /usr/local/bin/cleanup", "/usr/local/bin/cleanup", true},
+		{"EnvWrapper", "env -i /opt/bin/tool", "/opt/bin/tool", true},
+		{"NohupWrapper", "nohup /opt/bin/long_task &", "/opt/bin/long_task", true},
+		{"NiceWrapper", "nice -n 19 /opt/bin/task", "/opt/bin/task", true},
+		{"NestedWrappers", "sudo env FOO=bar nice -n 10 /opt/bin/task", "/opt/bin/task", true},
+
+		// 7. Interpreters (bash, sh, dash, zsh, python, perl, ruby, php, node)
+		{"BashScriptArg", "bash /opt/scripts/deploy.sh", "/opt/scripts/deploy.sh", true},
+		{"ShFlagThenScript", "sh -x /opt/scripts/deploy.sh", "/opt/scripts/deploy.sh", true},
+		{"Python3Module", "python3 -m unittest", "/opt/scripts/deploy.sh", false},
+		{"PythonScriptArg", "python -u /opt/app/main.py", "/opt/app/main.py", true},
+		{"NodeScriptArg", "node --inspect /var/www/index.js", "/var/www/index.js", true},
+
+		// 8. Chained operators (&&, ||, ;, |)
+		{"AndOperatorSecond", "echo starting && /usr/bin/worker", "/usr/bin/worker", true},
+		{"OrOperatorSecond", "false || /usr/bin/worker", "/usr/bin/worker", true},
+		{"SemicolonOperatorSecond", "ls -la; /usr/bin/worker", "/usr/bin/worker", true},
+		{"PipeOperatorFirst", "/usr/bin/worker | grep error", "/usr/bin/worker", true},
+		{"MultipleChainedOperators", "cd /opt && ./build.sh || echo fail; /opt/bin/app", "/opt/bin/app", true},
+
+		// 9. Quoted paths & arguments
+		{"DoubleQuotedExec", "\"/opt/my tools/backup.sh\"", "/opt/my tools/backup.sh", true},
+		{"SingleQuotedExec", "'/opt/my tools/backup.sh'", "/opt/my tools/backup.sh", true},
+		{"CdWithQuotedScript", "cd /opt && \"./run app.sh\"", "/opt/run app.sh", true},
+
+		// 10. Flag terminators and flags
+		{"SudoDoubleDash", "sudo -- /opt/bin/target", "/opt/bin/target", true},
+		{"BashDoubleDash", "bash -- /opt/scripts/run.sh", "/opt/scripts/run.sh", true},
+	}
+
+	for _, tc := range testCases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			got := resolveCommandPath(tc.command, tc.target)
+			legacy := legacyResolveCommandPathForTest(tc.command, tc.target)
+
+			// Differential check: must match legacy verbatim
+			if got != legacy {
+				t.Fatalf("differential mismatch for cmd=%q target=%q: got=%v, legacy=%v",
+					tc.command, tc.target, got, legacy)
+			}
+
+			// Expected check
+			if got != tc.expected {
+				t.Errorf("expected %v for cmd=%q target=%q, got %v",
+					tc.expected, tc.command, tc.target, got)
+			}
+		})
+	}
 }

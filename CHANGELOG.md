@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #174 — M09c.2 `resolveCommandPath` Decomposition & `T2.2.9` Differential Table Suite (`core/intelligence.go`, `core/m09c_helpers_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Eighth sub-part of **Milestone M09** (`T2.2.9`) — decomposes the 113-line `resolveCommandPath` helper into focused `<= 24`-line command parsing helpers in `core/intelligence.go`, adds `T2.2.9` table/differential tests, and removes its baseline allowlist entry
+
+- **M09c.2 — `resolveCommandPath` Decomposition (`core/intelligence.go`, `scripts/length_baseline.txt`):** Decomposed `resolveCommandPath` (113 lines) into `matchesDirectOrBasename`, `stripEnvAssignments`, `stripCommandWrappers`, `extractInterpreterTarget`, `matchesTargetFile`, and `evaluateChainedCommandPart` (all `<= 24` lines) with 100% byte-identical behavior, removing `core/intelligence.go:resolveCommandPath 113` from `scripts/length_baseline.txt`.
+- **M09c.2 — `T2.2.9` Command Path Table & Differential Suite (`core/m09c_helpers_test.go`):** Added `TestT2_2_9_ResolveCommandPath` covering 44 table-driven scenarios (absolute paths, relative paths, `cd` chains, env assignments, process wrappers `sudo`/`nice`/`nohup`/`env`, shell/script interpreters, quoted arguments, `--` flag terminators, and chained operators) verified against `legacyResolveCommandPathForTest`.
+
+**Files changed:** `core/intelligence.go`, `core/m09c_helpers_test.go`, `scripts/length_baseline.txt`, `CHANGELOG.md`
+
+---
+
 ### #173 — M09c.1 `PasswordReuseChain.Evaluate` Decomposition & `T2.2.10` Suite (`core/chains_auth_creds.go`, `core/intelligence.go`, `core/m09c_helpers_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Seventh sub-part of **Milestone M09** (`T2.2.10`) — decomposes the 114-line `PasswordReuseChain.Evaluate` method into focused `<= 25`-line credential collection and account correlation helpers in `core/chains_auth_creds.go`, adds `T2.2.10` differential/table tests, and removes its baseline allowlist entry
 
