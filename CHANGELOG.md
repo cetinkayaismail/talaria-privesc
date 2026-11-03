@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #182 — M10.1 Refactor `scripts/enforce_standards.go` `main()` (`< 60L`) & Add `T3.2.12` Gate Tests (`scripts/enforce_standards.go`, `scripts/enforce_standards_test.go`)
+**Impact:** 🔧 First sub-part of **Milestone M10** (`T3.2.12`, `R17`) — refactors `scripts/enforce_standards.go` `main()` from 132 lines down to 27 lines (`< 60L`) with modular AST/import helpers (all `<= 30L`) and adds `T3.2.12` unit tests
+
+- **M10.1 — `scripts/enforce_standards.go` Decomposition (`scripts/enforce_standards.go`):** Extracted `auditPackages`, `auditPackageTree`, `auditGoFile`, `auditFileImports`, `auditFileSecurityAST`, `checkTestSuites`, and `printGateReport` from `main()` (reducing `main()` from 132L to 27L and ensuring every function and closure in `scripts/enforce_standards.go` is `<= 30` lines) while preserving 100% identical CLI output and exit behavior.
+- **M10.1 — `T3.2.12` Characterization Suite (`scripts/enforce_standards_test.go`):** Created `scripts/enforce_standards_test.go` covering `TestT3_2_12_CheckGoMod`, `TestT3_2_12_IsAllowedImport`, `TestAuditFileImports`, `TestAuditFileSecurityAST`, `TestPrintGateReport`, and `TestCurrentRepositoryGate`.
+
+**Files changed:** `scripts/enforce_standards.go`, `scripts/enforce_standards_test.go` *(new)*, `CHANGELOG.md`
+
+---
+
 ### #181 — Milestone M09 Complete: Intelligence Engine, Attack Chains & Graph Decomposition (`docs/refactor/STATE.json`, `docs/refactor/M09-engine-chains-graph.md`)
 **Impact:** 🎉 **Milestone M09 DONE (10/15 milestones complete)** — `core/` intelligence engine, 52 attack chains, helpers, and access graph decomposed with 0 functions > 80 lines in `core/`, `T2.2.1–T2.2.16` green, D5 benchmarks within budget, D4 lab E2E clean, and all 5 `audit-orchestrator` specialist gates (`Architecture`, `Security`, `Optimization`, `QA`, `Bugfix & Hygiene`) `PASS`
 
