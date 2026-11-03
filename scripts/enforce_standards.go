@@ -8,6 +8,8 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -176,7 +178,16 @@ func auditPackageTree(fset *token.FileSet, rootDir, pkg string) (int, []string) 
 	fileCount := 0
 	var failures []string
 	err := filepath.Walk(pkgPath, func(path string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() || !strings.HasSuffix(path, ".go") {
+		if err != nil {
+			return nil
+		}
+		if info.IsDir() {
+			if info.Name() == "testdata" || info.Name() == "graphify-out" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") {
 			return nil
 		}
 
@@ -234,4 +245,184 @@ func printGateReport(failures []string) int {
 	}
 	fmt.Println("==================================================")
 	return 1
+}
+
+const maxFunctionLines = 80
+
+type funcSpan struct {
+	File      string
+	Name      string
+	StartLine int
+	EndLine   int
+	Lines     int
+	IsClosure bool
+}
+
+func (f funcSpan) Key() string {
+	return f.File + ":" + f.Name
+}
+
+func formatReceiverTypeName(expr ast.Expr) string {
+	switch t := expr.(type) {
+	case *ast.StarExpr:
+		return formatReceiverTypeName(t.X)
+	case *ast.Ident:
+		return t.Name
+	case *ast.IndexExpr:
+		if id, ok := t.X.(*ast.Ident); ok {
+			return id.Name
+		}
+		return formatReceiverTypeName(t.X)
+	case *ast.IndexListExpr:
+		if id, ok := t.X.(*ast.Ident); ok {
+			return id.Name
+		}
+		return formatReceiverTypeName(t.X)
+	default:
+		return ""
+	}
+}
+
+func formatFuncDeclName(fn *ast.FuncDecl) string {
+	if fn.Recv == nil || len(fn.Recv.List) == 0 {
+		return fn.Name.Name
+	}
+	typeName := formatReceiverTypeName(fn.Recv.List[0].Type)
+	if typeName != "" {
+		return "(" + typeName + ")." + fn.Name.Name
+	}
+	return fn.Name.Name
+}
+
+func collectFileFuncSpans(fset *token.FileSet, node *ast.File, relPath string) []funcSpan {
+	if strings.HasSuffix(relPath, "_test.go") {
+		return nil
+	}
+	var spans []funcSpan
+	for _, decl := range node.Decls {
+		switch d := decl.(type) {
+		case *ast.FuncDecl:
+			if d.Body == nil {
+				continue
+			}
+			start := fset.Position(d.Pos()).Line
+			end := fset.Position(d.End()).Line
+			lines := end - start + 1
+			name := formatFuncDeclName(d)
+			spans = append(spans, funcSpan{
+				File:      relPath,
+				Name:      name,
+				StartLine: start,
+				EndLine:   end,
+				Lines:     lines,
+				IsClosure: false,
+			})
+			ast.Inspect(d.Body, func(n ast.Node) bool {
+				lit, ok := n.(*ast.FuncLit)
+				if !ok || lit.Body == nil {
+					return true
+				}
+				cStart := fset.Position(lit.Pos()).Line
+				cEnd := fset.Position(lit.End()).Line
+				cLines := cEnd - cStart + 1
+				cName := fmt.Sprintf("%s$func%d", name, cStart)
+				spans = append(spans, funcSpan{
+					File:      relPath,
+					Name:      cName,
+					StartLine: cStart,
+					EndLine:   cEnd,
+					Lines:     cLines,
+					IsClosure: true,
+				})
+				return true
+			})
+		case *ast.GenDecl:
+			ast.Inspect(d, func(n ast.Node) bool {
+				lit, ok := n.(*ast.FuncLit)
+				if !ok || lit.Body == nil {
+					return true
+				}
+				cStart := fset.Position(lit.Pos()).Line
+				cEnd := fset.Position(lit.End()).Line
+				cLines := cEnd - cStart + 1
+				cName := fmt.Sprintf("func@L%d", cStart)
+				spans = append(spans, funcSpan{
+					File:      relPath,
+					Name:      cName,
+					StartLine: cStart,
+					EndLine:   cEnd,
+					Lines:     cLines,
+					IsClosure: true,
+				})
+				return true
+			})
+		}
+	}
+	return spans
+}
+
+func parseLengthBaseline(path string) (map[string]int, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+
+	entries := make(map[string]int)
+	sc := bufio.NewScanner(f)
+	lineNo := 0
+	for sc.Scan() {
+		lineNo++
+		line := strings.TrimSpace(sc.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) != 2 {
+			return nil, fmt.Errorf("%s:%d: invalid baseline entry %q", path, lineNo, line)
+		}
+		n, convErr := strconv.Atoi(fields[1])
+		if convErr != nil || n < 0 {
+			return nil, fmt.Errorf("%s:%d: invalid line count %q", path, lineNo, fields[1])
+		}
+		if _, dup := entries[fields[0]]; dup {
+			return nil, fmt.Errorf("%s:%d: duplicate baseline key %q", path, lineNo, fields[0])
+		}
+		entries[fields[0]] = n
+	}
+	return entries, sc.Err()
+}
+
+func evaluateFunctionLengths(spans []funcSpan, baseline map[string]int, maxLines int) []string {
+	var failures []string
+	oversizedSeen := make(map[string]bool)
+
+	for _, s := range spans {
+		if s.Lines <= maxLines {
+			continue
+		}
+		key := s.Key()
+		oversizedSeen[key] = true
+		allowed, inBaseline := baseline[key]
+		if !inBaseline {
+			failures = append(failures, fmt.Sprintf("[FUNC-LENGTH] %s:%d %s is %d lines (max %d)", s.File, s.StartLine, s.Name, s.Lines, maxLines))
+		} else if s.Lines > allowed {
+			failures = append(failures, fmt.Sprintf("[FUNC-GROWTH] %s:%d %s grew from baseline %d lines to %d lines", s.File, s.StartLine, s.Name, allowed, s.Lines))
+		}
+	}
+
+	if len(baseline) > 0 {
+		var baseKeys []string
+		for k := range baseline {
+			baseKeys = append(baseKeys, k)
+		}
+		sort.Strings(baseKeys)
+		for _, k := range baseKeys {
+			if !oversizedSeen[k] {
+				failures = append(failures, fmt.Sprintf("[STALE-BASELINE] baseline entry %s (%d lines) can be removed (now <= %d lines)", k, baseline[k], maxLines))
+			}
+		}
+	}
+
+	return failures
 }

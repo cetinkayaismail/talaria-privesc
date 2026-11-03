@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #183 — M10.2 Gate Fixtures & AST Function/Closure Length Evaluation Suite (`T3.2.1–T3.2.8`, `T3.2.13`) (`scripts/enforce_standards.go`, `scripts/enforce_standards_test.go`, `scripts/testdata/*`)
+**Impact:** 🔧 Second sub-part of **Milestone M10** (`T3.2.1–T3.2.8`, `T3.2.13`, `R17`) — adds AST function/closure length measurement & baseline evaluation helpers in `scripts/enforce_standards.go`, fixture Go files under `scripts/testdata/`, and unit tests `T3.2.1–T3.2.8` & `T3.2.13`
+
+- **M10.2 — AST Length Measurement & Baseline Helpers (`scripts/enforce_standards.go`):** Added `funcSpan`, `formatReceiverTypeName`, `formatFuncDeclName`, `collectFileFuncSpans` (measuring `FuncDecl` and `FuncLit` closures separately and inside their parent, skipping `_test.go`), `parseLengthBaseline`, and `evaluateFunctionLengths` (reporting `[FUNC-LENGTH]`, `[FUNC-GROWTH]`, and `[STALE-BASELINE]`), and updated `auditPackageTree` to skip `testdata` and `graphify-out` directories via `filepath.SkipDir`.
+- **M10.2 — `T3.2.1–T3.2.8` & `T3.2.13` Fixture Suite (`scripts/testdata/*`, `scripts/enforce_standards_test.go`):** Added 8 fixture files under `scripts/testdata/` (`exact80.go`, `over81.go`, `method_receiver.go`, `generic_func.go`, `closure.go`, `ignored_test.go`, `baselined.go`, `syntax_error.go`) and unit tests covering 80-line pass (`T3.2.1`), 81-line fail (`T3.2.2`), receiver method > 80L (`T3.2.3`), generic function > 80L (`T3.2.4`), 90L closure in 100L parent (`T3.2.5`), `_test.go` ignored (`T3.2.6`), baselined pass & stale detection when fixed (`T3.2.7`), baselined growth fail (`T3.2.8`), and syntax error fail (`T3.2.13`).
+
+**Files changed:** `scripts/enforce_standards.go`, `scripts/enforce_standards_test.go`, `scripts/testdata/*` *(new)*, `CHANGELOG.md`
+
+---
+
 ### #182 — M10.1 Refactor `scripts/enforce_standards.go` `main()` (`< 60L`) & Add `T3.2.12` Gate Tests (`scripts/enforce_standards.go`, `scripts/enforce_standards_test.go`)
 **Impact:** 🔧 First sub-part of **Milestone M10** (`T3.2.12`, `R17`) — refactors `scripts/enforce_standards.go` `main()` from 132 lines down to 27 lines (`< 60L`) with modular AST/import helpers (all `<= 30L`) and adds `T3.2.12` unit tests
 

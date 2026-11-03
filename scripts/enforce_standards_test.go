@@ -1,6 +1,8 @@
 package main
 
 import (
+	"fmt"
+	"go/ast"
 	"go/parser"
 	"go/token"
 	"os"
@@ -248,5 +250,251 @@ func TestPrintGateReport(t *testing.T) {
 	}
 	if code := printGateReport([]string{"sample failure"}); code != 1 {
 		t.Fatalf("expected 1 on failures, got %d", code)
+	}
+}
+
+func parseFixtureAST(t *testing.T, relPath string) (*token.FileSet, *ast.File) {
+	t.Helper()
+	fset := token.NewFileSet()
+	node, err := parser.ParseFile(fset, relPath, nil, parser.ParseComments)
+	if err != nil {
+		t.Fatalf("failed to parse fixture %s: %v", relPath, err)
+	}
+	return fset, node
+}
+
+func TestT3_2_1_FunctionExactly80Lines(t *testing.T) {
+	fixture := filepath.Join("testdata", "exact80.go")
+	fset, node := parseFixtureAST(t, fixture)
+	spans := collectFileFuncSpans(fset, node, fixture)
+	if len(spans) != 1 {
+		t.Fatalf("expected 1 span, got %d", len(spans))
+	}
+	if spans[0].Lines != 80 {
+		t.Fatalf("expected exactly 80 lines, got %d", spans[0].Lines)
+	}
+	fails := evaluateFunctionLengths(spans, nil, maxFunctionLines)
+	if len(fails) != 0 {
+		t.Fatalf("expected 0 failures for exactly 80-line function, got: %v", fails)
+	}
+}
+
+func TestT3_2_2_Function81Lines(t *testing.T) {
+	fixture := filepath.Join("testdata", "over81.go")
+	fset, node := parseFixtureAST(t, fixture)
+	spans := collectFileFuncSpans(fset, node, fixture)
+	if len(spans) != 1 {
+		t.Fatalf("expected 1 span, got %d", len(spans))
+	}
+	if spans[0].Lines != 81 {
+		t.Fatalf("expected exactly 81 lines, got %d", spans[0].Lines)
+	}
+	fails := evaluateFunctionLengths(spans, nil, maxFunctionLines)
+	if len(fails) != 1 {
+		t.Fatalf("expected 1 failure for 81-line function, got: %v", fails)
+	}
+	expectedSub := "[FUNC-LENGTH] testdata/over81.go:3 Exactly81Lines is 81 lines (max 80)"
+	if !strings.Contains(fails[0], expectedSub) {
+		t.Fatalf("expected error containing %q, got %q", expectedSub, fails[0])
+	}
+}
+
+func TestT3_2_3_MethodWithReceiverOver80Lines(t *testing.T) {
+	fixture := filepath.Join("testdata", "method_receiver.go")
+	fset, node := parseFixtureAST(t, fixture)
+	spans := collectFileFuncSpans(fset, node, fixture)
+	if len(spans) != 1 {
+		t.Fatalf("expected 1 span, got %d", len(spans))
+	}
+	if spans[0].Name != "(ReceiverWorker).OversizedMethod" {
+		t.Fatalf("expected formatted receiver name '(ReceiverWorker).OversizedMethod', got %q", spans[0].Name)
+	}
+	if spans[0].Lines <= maxFunctionLines {
+		t.Fatalf("expected > 80 lines, got %d", spans[0].Lines)
+	}
+	fails := evaluateFunctionLengths(spans, nil, maxFunctionLines)
+	if len(fails) != 1 || !strings.Contains(fails[0], "(ReceiverWorker).OversizedMethod") {
+		t.Fatalf("expected receiver failure for (ReceiverWorker).OversizedMethod, got: %v", fails)
+	}
+}
+
+func TestT3_2_4_GenericFunctionOver80Lines(t *testing.T) {
+	fixture := filepath.Join("testdata", "generic_func.go")
+	fset, node := parseFixtureAST(t, fixture)
+	spans := collectFileFuncSpans(fset, node, fixture)
+	if len(spans) != 1 {
+		t.Fatalf("expected 1 span, got %d", len(spans))
+	}
+	if spans[0].Name != "GenericOversized" {
+		t.Fatalf("expected name 'GenericOversized', got %q", spans[0].Name)
+	}
+	if spans[0].Lines <= maxFunctionLines {
+		t.Fatalf("expected > 80 lines, got %d", spans[0].Lines)
+	}
+	fails := evaluateFunctionLengths(spans, nil, maxFunctionLines)
+	if len(fails) != 1 || !strings.Contains(fails[0], "GenericOversized") {
+		t.Fatalf("expected generic func failure, got: %v", fails)
+	}
+}
+
+func TestT3_2_5_Closure90LinesIn100LineParent(t *testing.T) {
+	fixture := filepath.Join("testdata", "closure.go")
+	fset, node := parseFixtureAST(t, fixture)
+	spans := collectFileFuncSpans(fset, node, fixture)
+	if len(spans) != 2 {
+		t.Fatalf("expected 2 spans (parent + closure), got %d: %+v", len(spans), spans)
+	}
+
+	var parent, closure *funcSpan
+	for i := range spans {
+		if spans[i].IsClosure {
+			closure = &spans[i]
+		} else {
+			parent = &spans[i]
+		}
+	}
+	if parent == nil || closure == nil {
+		t.Fatalf("expected both parent and closure spans, got parent=%v closure=%v", parent, closure)
+	}
+	if parent.Lines != 100 {
+		t.Fatalf("expected parent 100 lines, got %d", parent.Lines)
+	}
+	if closure.Lines != 90 {
+		t.Fatalf("expected closure 90 lines, got %d", closure.Lines)
+	}
+	if !strings.HasPrefix(closure.Name, "ParentWithClosure$func") {
+		t.Fatalf("expected closure name to have prefix 'ParentWithClosure$func', got %q", closure.Name)
+	}
+
+	fails := evaluateFunctionLengths(spans, nil, maxFunctionLines)
+	if len(fails) != 2 {
+		t.Fatalf("expected 2 failures (both parent and closure reported), got %d: %v", len(fails), fails)
+	}
+	if !strings.Contains(fails[0], "ParentWithClosure") || !strings.Contains(fails[1], "ParentWithClosure$func") {
+		t.Fatalf("expected failures for both parent and closure, got: %v", fails)
+	}
+}
+
+func TestT3_2_6_OversizedFunctionInTestFileIgnored(t *testing.T) {
+	fixture := filepath.Join("testdata", "ignored_test.go")
+	fset, node := parseFixtureAST(t, fixture)
+	spans := collectFileFuncSpans(fset, node, fixture)
+	if len(spans) != 0 {
+		t.Fatalf("expected 0 spans for _test.go file, got %d", len(spans))
+	}
+	fails := evaluateFunctionLengths(spans, nil, maxFunctionLines)
+	if len(fails) != 0 {
+		t.Fatalf("expected 0 failures for ignored _test.go file, got: %v", fails)
+	}
+}
+
+func TestT3_2_7_BaselinedFunctionPassesAndFlaggedWhenFixed(t *testing.T) {
+	fixture := filepath.Join("testdata", "baselined.go")
+	fset, node := parseFixtureAST(t, fixture)
+	spans := collectFileFuncSpans(fset, node, fixture)
+	if len(spans) != 1 {
+		t.Fatalf("expected 1 span, got %d", len(spans))
+	}
+	key := spans[0].Key()
+	lines := spans[0].Lines
+
+	// 1. Oversized function listed in baseline passes
+	baseline := map[string]int{key: lines}
+	fails := evaluateFunctionLengths(spans, baseline, maxFunctionLines)
+	if len(fails) != 0 {
+		t.Fatalf("expected baselined function to pass with 0 failures, got: %v", fails)
+	}
+
+	// 2. Once fixed (<= 80 lines), flagged "baseline entry ... can be removed"
+	fixedSpans := []funcSpan{{
+		File:      spans[0].File,
+		Name:      spans[0].Name,
+		StartLine: spans[0].StartLine,
+		EndLine:   spans[0].StartLine + 40,
+		Lines:     41,
+	}}
+	fixedFails := evaluateFunctionLengths(fixedSpans, baseline, maxFunctionLines)
+	if len(fixedFails) != 1 {
+		t.Fatalf("expected 1 failure for stale baseline entry, got %d: %v", len(fixedFails), fixedFails)
+	}
+	if !strings.Contains(fixedFails[0], "[STALE-BASELINE]") || !strings.Contains(fixedFails[0], "can be removed") {
+		t.Fatalf("expected stale baseline error with 'can be removed', got: %v", fixedFails[0])
+	}
+
+	// 3. Completely removed function also flagged as stale baseline entry
+	emptyFails := evaluateFunctionLengths(nil, baseline, maxFunctionLines)
+	if len(emptyFails) != 1 || !strings.Contains(emptyFails[0], "[STALE-BASELINE]") {
+		t.Fatalf("expected stale baseline failure when function removed, got: %v", emptyFails)
+	}
+}
+
+func TestT3_2_8_BaselinedFunctionGrowthFails(t *testing.T) {
+	fixture := filepath.Join("testdata", "baselined.go")
+	fset, node := parseFixtureAST(t, fixture)
+	spans := collectFileFuncSpans(fset, node, fixture)
+	if len(spans) != 1 {
+		t.Fatalf("expected 1 span, got %d", len(spans))
+	}
+	key := spans[0].Key()
+	lines := spans[0].Lines
+
+	// Baseline allowed lines - 1 (simulating growth by 1 line)
+	baseline := map[string]int{key: lines - 1}
+	fails := evaluateFunctionLengths(spans, baseline, maxFunctionLines)
+	if len(fails) != 1 {
+		t.Fatalf("expected 1 failure on growth, got %d: %v", len(fails), fails)
+	}
+	if !strings.Contains(fails[0], "[FUNC-GROWTH]") {
+		t.Fatalf("expected [FUNC-GROWTH] failure, got: %v", fails[0])
+	}
+	expectedMsg := fmt.Sprintf("grew from baseline %d lines to %d lines", lines-1, lines)
+	if !strings.Contains(fails[0], expectedMsg) {
+		t.Fatalf("expected %q in failure message, got %q", expectedMsg, fails[0])
+	}
+}
+
+func TestT3_2_13_SyntaxErrorGoFileFails(t *testing.T) {
+	fixture := filepath.Join("testdata", "syntax_error.go")
+	fset := token.NewFileSet()
+	fails := auditGoFile(fset, "testdata", fixture)
+	if len(fails) == 0 {
+		t.Fatalf("expected syntax error failures, got 0")
+	}
+	if !strings.Contains(fails[0], "[PARSE-ERROR]") {
+		t.Fatalf("expected [PARSE-ERROR] failure, got: %v", fails[0])
+	}
+	exitCode := printGateReport(fails)
+	if exitCode == 0 {
+		t.Fatalf("expected non-zero exit code for syntax error file, got 0")
+	}
+}
+
+func TestParseLengthBaseline(t *testing.T) {
+	baselinePath := "length_baseline.txt"
+	entries, err := parseLengthBaseline(baselinePath)
+	if err != nil {
+		t.Fatalf("failed to parse %s: %v", baselinePath, err)
+	}
+	if len(entries) == 0 {
+		t.Fatalf("expected baseline entries, got 0")
+	}
+
+	// Test invalid entry format
+	tmpDir := t.TempDir()
+	badFile := filepath.Join(tmpDir, "bad.txt")
+	if err := os.WriteFile(badFile, []byte("invalid_line\n"), 0600); err != nil {
+		t.Fatalf("failed to write bad baseline: %v", err)
+	}
+	if _, err := parseLengthBaseline(badFile); err == nil {
+		t.Fatalf("expected error for malformed baseline file, got nil")
+	}
+
+	// Test duplicate key
+	dupFile := filepath.Join(tmpDir, "dup.txt")
+	if err := os.WriteFile(dupFile, []byte("file.go:Func 90\nfile.go:Func 95\n"), 0600); err != nil {
+		t.Fatalf("failed to write dup baseline: %v", err)
+	}
+	if _, err := parseLengthBaseline(dupFile); err == nil {
+		t.Fatalf("expected error for duplicate baseline key, got nil")
 	}
 }
