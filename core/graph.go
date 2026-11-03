@@ -676,22 +676,7 @@ func addServiceAndContainerEdges(g *Graph, report *models.ScanReport, currentUse
 	addKernelAndVulnerabilityEdges(g, report, currentUser)
 }
 
-// BuildIntelligenceGraph creates a lightweight graph from interesting scan report findings
-func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
-	g := NewGraph()
-
-	currentUser := fmt.Sprintf("user:%s", report.TargetUser)
-	g.AddNode(currentUser, "User")
-	g.AddNode("goal:root", "Goal")
-	g.AddNode("goal:sudo", "Goal")
-	g.AddNode("goal:shadow", "Goal")
-	g.AddNode("goal:docker_group", "Goal")
-
-	addFilesystemEdges(g, report, currentUser)
-	addScheduledEdges(g, report, currentUser)
-	addPrivilegeEdges(g, report, currentUser)
-	addServiceAndContainerEdges(g, report, currentUser)
-
+func addGroupAndSessionEdges(g *Graph, report *models.ScanReport, currentUser string) {
 	// 4. Map Groups (e.g., Docker, LXD)
 	for _, grp := range report.Groups {
 		grpID := fmt.Sprintf("group:%s", grp.GroupName)
@@ -730,6 +715,19 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 		}
 	}
 
+	// 48. Map X11 Session Hijack
+	for _, x := range report.XAuthority {
+		if !x.IsDangerous {
+			continue
+		}
+		xID := fmt.Sprintf("x11:%s", x.TargetUser)
+		g.AddNode(xID, "Session")
+		g.AddEdgeWeight(currentUser, xID, fmt.Sprintf("Readable .Xauthority for user %s", x.TargetUser), 8)
+		g.AddEdgeWeight(xID, "goal:root", "X11 session hijacking enables keystroke injection and command execution as target user", 9)
+	}
+}
+
+func addCredentialAndSecretEdges(g *Graph, report *models.ScanReport, currentUser string) {
 	// 9. Map SSH Keys to user goals
 	for _, key := range report.SSHKeys {
 		if key.IsDangerous && key.TargetUser != report.TargetUser {
@@ -803,17 +801,29 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 			g.AddEdgeWeight(secID, "goal:root", "Readable private key or admin credentials", 9)
 		}
 	}
+}
 
-	// 48. Map X11 Session Hijack
-	for _, x := range report.XAuthority {
-		if !x.IsDangerous {
-			continue
-		}
-		xID := fmt.Sprintf("x11:%s", x.TargetUser)
-		g.AddNode(xID, "Session")
-		g.AddEdgeWeight(currentUser, xID, fmt.Sprintf("Readable .Xauthority for user %s", x.TargetUser), 8)
-		g.AddEdgeWeight(xID, "goal:root", "X11 session hijacking enables keystroke injection and command execution as target user", 9)
-	}
+func addCredentialAndGroupEdges(g *Graph, report *models.ScanReport, currentUser string) {
+	addGroupAndSessionEdges(g, report, currentUser)
+	addCredentialAndSecretEdges(g, report, currentUser)
+}
+
+// BuildIntelligenceGraph creates a lightweight graph from interesting scan report findings
+func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
+	g := NewGraph()
+
+	currentUser := fmt.Sprintf("user:%s", report.TargetUser)
+	g.AddNode(currentUser, "User")
+	g.AddNode("goal:root", "Goal")
+	g.AddNode("goal:sudo", "Goal")
+	g.AddNode("goal:shadow", "Goal")
+	g.AddNode("goal:docker_group", "Goal")
+
+	addFilesystemEdges(g, report, currentUser)
+	addScheduledEdges(g, report, currentUser)
+	addPrivilegeEdges(g, report, currentUser)
+	addServiceAndContainerEdges(g, report, currentUser)
+	addCredentialAndGroupEdges(g, report, currentUser)
 
 	return g
 }

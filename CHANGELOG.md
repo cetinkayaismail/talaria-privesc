@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #180 — M09d.5 `addCredentialAndGroupEdges`, `<50L` `BuildIntelligenceGraph` Coordinator & `T2.2.11–T2.2.16` Suite (`core/graph.go`, `core/m09d_graph_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Fourteenth (final) code sub-part of **Milestone M09** (`T2.2.11–T2.2.16`, `T0.2.8`, `T0.6.1`) — extracts `addCredentialAndGroupEdges`, reduces `BuildIntelligenceGraph` from 715 lines to an 18-line coordinator (`< 50L`), achieves **0 functions > 80 lines across all of `core/`**, and completes `T2.2.11–T2.2.16`
+
+- **M09d.5 — `addCredentialAndGroupEdges` & `<50L` Coordinator (`core/graph.go`, `scripts/length_baseline.txt`):** Extracted the remaining 8 credential, session, shell startup, cloud, and group graph sections (`4. Groups`, `8. SessionHijack`, `9. SSHKeys`, `23. ProcEnvSecrets`, `27. CloudMetadata`, `32. ShellRCHijack`, `47. Secrets/History`, `48. XAuthority`) into `addCredentialAndGroupEdges` and sub-helpers (`addGroupAndSessionEdges` 50L, `addCredentialAndSecretEdges` 75L), reducing `BuildIntelligenceGraph` to an 18-line coordinator calling the 5 domain builders (`addFilesystemEdges`, `addScheduledEdges`, `addPrivilegeEdges`, `addServiceAndContainerEdges`, `addCredentialAndGroupEdges`) and removing `core/graph.go:BuildIntelligenceGraph 715` from `scripts/length_baseline.txt`.
+- **M09d.5 — `T2.2.11–T2.2.16` Verification Suite (`core/m09d_graph_test.go`):** Added `AddCredentialAndGroupEdges_Isolated` (`T2.2.11`), deterministic/cycle-safe DFS path search tests (`T2.2.12`), nil/empty/single-section graph construction safety tests (`T2.2.13`), engine+graph benchmark (`T2.2.14`), AST function-length budget enforcement across `core/` (`T2.2.15`, 0 functions > 80L), and `core` ↛ `cmd` import check (`T2.2.16`).
+
+**Files changed:** `core/graph.go`, `core/m09d_graph_test.go`, `scripts/length_baseline.txt`, `CHANGELOG.md`
+
+---
+
 ### #179 — M09d.4 `addServiceAndContainerEdges` Graph Domain Builder & `T2.2.11` Coverage (`core/graph.go`, `core/m09d_graph_test.go`)
 **Impact:** 🔧 Thirteenth sub-part of **Milestone M09** (`T2.2.11`, `T0.2.8`) — extracts 15 service, daemon, container, package, and kernel graph sections into `addServiceAndContainerEdges` and focused sub-helpers (all `<= 64` lines) and extends `T2.2.11` domain tests
 
