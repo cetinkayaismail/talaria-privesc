@@ -243,20 +243,7 @@ func addScheduledEdges(g *Graph, report *models.ScanReport, currentUser string) 
 	}
 }
 
-// BuildIntelligenceGraph creates a lightweight graph from interesting scan report findings
-func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
-	g := NewGraph()
-
-	currentUser := fmt.Sprintf("user:%s", report.TargetUser)
-	g.AddNode(currentUser, "User")
-	g.AddNode("goal:root", "Goal")
-	g.AddNode("goal:sudo", "Goal")
-	g.AddNode("goal:shadow", "Goal")
-	g.AddNode("goal:docker_group", "Goal")
-
-	addFilesystemEdges(g, report, currentUser)
-	addScheduledEdges(g, report, currentUser)
-
+func addSudoPrivilegeEdges(g *Graph, report *models.ScanReport, currentUser string) {
 	// 3. Map Sudo Privileges
 	for _, sudo := range report.SudoPrivileges {
 		if sudo.NoPassword {
@@ -286,6 +273,213 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 			}
 		}
 	}
+
+	// 31. Map Sudoers Drop-In Configurations
+	for _, s := range report.SudoersDropin {
+		if !s.IsDangerous {
+			continue
+		}
+		sID := fmt.Sprintf("file:%s", s.Path)
+		g.AddNode(sID, "File")
+		g.AddEdgeWeight(currentUser, sID, fmt.Sprintf("Can write to sudoers drop-in %s", s.Path), 10)
+		g.AddEdgeWeight(sID, "goal:root", "Writable sudoers drop-in grants arbitrary NOPASSWD root privileges", 10)
+	}
+
+	// 38. Map Active Sudo Tokens & TTY Injection Hijack
+	for _, tok := range report.SudoTokens {
+		if !tok.IsDangerous {
+			continue
+		}
+		tokID := fmt.Sprintf("token:%s", tok.Vector)
+		if tok.Path != "" {
+			tokID = fmt.Sprintf("token:%s", tok.Path)
+		}
+		g.AddNode(tokID, "Credential")
+		g.AddEdgeWeight(currentUser, tokID, fmt.Sprintf("Active sudo credential or TTY injection: %s", tok.Vector), 9)
+		g.AddEdgeWeight(tokID, "goal:root", "Active sudo session ticket allows passwordless root command execution", 10)
+	}
+}
+
+func addAuthPolicyEdges(g *Graph, report *models.ScanReport, currentUser string) {
+	// 13. Map Polkit Rules
+	for _, pk := range report.PolkitRules {
+		if !pk.IsDangerous {
+			continue
+		}
+		ruleID := fmt.Sprintf("file:%s", pk.FilePath)
+		g.AddNode(ruleID, "File")
+		g.AddEdgeWeight(currentUser, ruleID, fmt.Sprintf("Subject to custom Polkit rule in %s", pk.FilePath), 9)
+		g.AddEdgeWeight(ruleID, "goal:root", fmt.Sprintf("Rule grants passwordless authorization for %s", pk.Action), 10)
+	}
+
+	// 14. Map PAM Misconfigurations & Writable Modules
+	for _, pam := range report.PAMResults {
+		if !pam.IsDangerous {
+			continue
+		}
+		pamID := fmt.Sprintf("file:%s", pam.Path)
+		g.AddNode(pamID, "File")
+		g.AddEdgeWeight(currentUser, pamID, fmt.Sprintf("Can access writable PAM asset %s (%s)", pam.Path, pam.Type), 9)
+		g.AddEdgeWeight(pamID, "goal:root", fmt.Sprintf("PAM %s permits authentication bypass / root code execution", pam.Type), 10)
+	}
+}
+
+func addSudoAndAuthPolicyEdges(g *Graph, report *models.ScanReport, currentUser string) {
+	addSudoPrivilegeEdges(g, report, currentUser)
+	addAuthPolicyEdges(g, report, currentUser)
+}
+
+func addBinaryAndCapabilityEdges(g *Graph, report *models.ScanReport, currentUser string) {
+	// 6. Map PATH hijack + SUID cross-chain (#1)
+	for _, ph := range report.PATHHijack {
+		if ph.IsDangerous && ph.IsWriteable {
+			pathID := fmt.Sprintf("path:%s", ph.Directory)
+			g.AddNode(pathID, "File")
+			g.AddEdgeWeight(currentUser, pathID, "Writable PATH entry", 6)
+			for _, suid := range report.SUID {
+				if suid.IsDangerous && !strings.HasPrefix(suid.Path, "/snap") {
+					suidID := fmt.Sprintf("suid:%s", suid.Path)
+					g.AddNode(suidID, "File")
+					g.AddEdgeWeight(pathID, suidID, "Writable PATH can hijack SUID script", 9)
+					g.AddEdgeWeight(suidID, "goal:root", "SUID binary provides root", 10)
+				}
+			}
+		}
+	}
+
+	// 11. Map Capabilities
+	for _, capResult := range report.Capabilities {
+		if !capResult.IsDangerous {
+			continue
+		}
+		capID := fmt.Sprintf("file:%s", capResult.Path)
+		g.AddNode(capID, "File")
+		capsLower := strings.ToLower(capResult.Capabilities)
+		if strings.Contains(capsLower, "cap_setuid") || strings.Contains(capsLower, "cap_sys_admin") || strings.Contains(capsLower, "cap_dac_override") {
+			g.AddEdgeWeight(currentUser, capID, fmt.Sprintf("Can execute capability binary %s", capResult.Path), 9)
+			g.AddEdgeWeight(capID, "goal:root", fmt.Sprintf("Binary has %s", capResult.Capabilities), 10)
+		} else if strings.Contains(capsLower, "cap_dac_read_search") {
+			g.AddEdgeWeight(currentUser, capID, fmt.Sprintf("Can execute capability binary %s", capResult.Path), 8)
+			g.AddEdgeWeight(capID, "goal:shadow", fmt.Sprintf("Binary has %s (bypass file read checks)", capResult.Capabilities), 9)
+		}
+	}
+
+	// 35. Map Snap/Flatpak SUID Helpers
+	for _, snap := range report.SnapAudit {
+		if !snap.IsDangerous {
+			continue
+		}
+		snapID := fmt.Sprintf("binary:%s", snap.Path)
+		g.AddNode(snapID, "Binary")
+		g.AddEdgeWeight(currentUser, snapID, fmt.Sprintf("Vulnerable SUID helper %s (%s)", snap.Binary, snap.CVE), 10)
+		g.AddEdgeWeight(snapID, "goal:root", "Exploiting vulnerable snapd/flatpak SUID binary yields root", 10)
+	}
+
+	// 43. Map Dangerous SGID Binaries
+	for _, sg := range report.SGID {
+		if !sg.IsDangerous {
+			continue
+		}
+		sgID := fmt.Sprintf("sgid:%s", sg.Path)
+		g.AddNode(sgID, "Binary")
+		g.AddEdgeWeight(currentUser, sgID, fmt.Sprintf("SGID binary %s", sg.Path), 8)
+		if strings.Contains(strings.ToLower(sg.OwnerGroup), "shadow") {
+			g.AddEdgeWeight(sgID, "goal:shadow", "SGID shadow binary allows cracking password hashes", 8)
+		} else if strings.Contains(strings.ToLower(sg.OwnerGroup), "disk") {
+			g.AddEdgeWeight(sgID, "goal:root", "SGID disk binary allows raw block device write", 9)
+		} else {
+			g.AddEdgeWeight(sgID, "goal:root", fmt.Sprintf("SGID binary executes with group %s permissions", sg.OwnerGroup), 7)
+		}
+	}
+}
+
+func addLibraryAndRuntimePrivilegeEdges(g *Graph, report *models.ScanReport, currentUser string) {
+	// 20. Map Dynamic ELF RPATH / RUNPATH Vectors
+	for _, r := range report.ELFRPathResults {
+		if !r.IsDangerous {
+			continue
+		}
+		elfID := fmt.Sprintf("file:%s", r.Path)
+		g.AddNode(elfID, "File")
+		g.AddEdgeWeight(currentUser, elfID, fmt.Sprintf("Can hijack SUID binary %s via %s %s", r.Path, r.TagType, r.Value), 9)
+		g.AddEdgeWeight(elfID, "goal:root", "Shared library hijacking on SUID binary yields root", 10)
+	}
+
+	// 25. Map Dynamic Linker & NSS Configuration Flaws
+	for _, r := range report.LDNSSResults {
+		if !r.IsDangerous {
+			continue
+		}
+		ldID := fmt.Sprintf("file:%s", r.Path)
+		g.AddNode(ldID, "File")
+		g.AddEdgeWeight(currentUser, ldID, fmt.Sprintf("Can write to dynamic linker / NSS path %s", r.Path), 10)
+		g.AddEdgeWeight(ldID, "goal:root", "Shared library injection into dynamic linker yields root execution", 10)
+	}
+
+	// 28. Map VirtualEnv & Wrapper Executables
+	for _, vw := range report.VenvWrapResults {
+		if !vw.IsDangerous {
+			continue
+		}
+		vwID := fmt.Sprintf("file:%s", vw.Path)
+		g.AddNode(vwID, "File")
+		g.AddEdgeWeight(currentUser, vwID, fmt.Sprintf("Can write to %s %s", vw.TargetType, vw.Path), 9)
+		g.AddEdgeWeight(vwID, "goal:root", "Execution of poisoned package or wrapper by root grants root", 10)
+	}
+
+	// 29. Map Wildcard Injections
+	for _, w := range report.Wildcards {
+		if !w.IsDangerous {
+			continue
+		}
+		wID := fmt.Sprintf("cmd:wildcard:%s:%s", w.VulnerableCmd, w.SourceFile)
+		g.AddNode(wID, "Command")
+		weight := 7
+		desc := fmt.Sprintf("Wildcard expansion on %s in %s", w.VulnerableCmd, w.SourceFile)
+		if w.IsWritableDir {
+			weight = 10
+			desc = fmt.Sprintf("Can plant wildcard files in writable dir %s for %s", w.WorkingDir, w.VulnerableCmd)
+		}
+		g.AddEdgeWeight(currentUser, wID, desc, weight)
+		g.AddEdgeWeight(wID, "goal:root", fmt.Sprintf("Wildcard injection in %s executes arbitrary commands as root", w.VulnerableCmd), weight)
+	}
+
+	// 30. Map Python Library Hijacking Vectors
+	for _, ph := range report.PythonHijack {
+		if !ph.IsDangerous {
+			continue
+		}
+		phID := fmt.Sprintf("file:%s", ph.Path)
+		g.AddNode(phID, "File")
+		weight := 8
+		if ph.Type == "Writable Script Directory" {
+			weight = 10
+		}
+		g.AddEdgeWeight(currentUser, phID, fmt.Sprintf("Can plant hijacking module in %s (%s)", ph.Path, ph.Type), weight)
+		g.AddEdgeWeight(phID, "goal:root", "Python module hijacking yields arbitrary root code execution", weight)
+	}
+}
+
+func addPrivilegeEdges(g *Graph, report *models.ScanReport, currentUser string) {
+	addSudoAndAuthPolicyEdges(g, report, currentUser)
+	addBinaryAndCapabilityEdges(g, report, currentUser)
+	addLibraryAndRuntimePrivilegeEdges(g, report, currentUser)
+}
+
+// BuildIntelligenceGraph creates a lightweight graph from interesting scan report findings
+func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
+	g := NewGraph()
+
+	currentUser := fmt.Sprintf("user:%s", report.TargetUser)
+	g.AddNode(currentUser, "User")
+	g.AddNode("goal:root", "Goal")
+	g.AddNode("goal:sudo", "Goal")
+	g.AddNode("goal:shadow", "Goal")
+	g.AddNode("goal:docker_group", "Goal")
+
+	addFilesystemEdges(g, report, currentUser)
+	addScheduledEdges(g, report, currentUser)
+	addPrivilegeEdges(g, report, currentUser)
 
 	// 4. Map Groups (e.g., Docker, LXD)
 	for _, grp := range report.Groups {
@@ -320,23 +514,6 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 			g.AddNode(sockID, "File")
 			g.AddEdgeWeight(currentUser, sockID, "Can access host container daemon socket", 9)
 			g.AddEdgeWeight(sockID, "goal:root", "Container socket provides trivial root access", 10)
-		}
-	}
-
-	// 6. Map PATH hijack + SUID cross-chain (#1)
-	for _, ph := range report.PATHHijack {
-		if ph.IsDangerous && ph.IsWriteable {
-			pathID := fmt.Sprintf("path:%s", ph.Directory)
-			g.AddNode(pathID, "File")
-			g.AddEdgeWeight(currentUser, pathID, "Writable PATH entry", 6)
-			for _, suid := range report.SUID {
-				if suid.IsDangerous && !strings.HasPrefix(suid.Path, "/snap") {
-					suidID := fmt.Sprintf("suid:%s", suid.Path)
-					g.AddNode(suidID, "File")
-					g.AddEdgeWeight(pathID, suidID, "Writable PATH can hijack SUID script", 9)
-					g.AddEdgeWeight(suidID, "goal:root", "SUID binary provides root", 10)
-				}
-			}
 		}
 	}
 
@@ -382,45 +559,6 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 			g.AddEdgeWeight(currentUser, keyID, fmt.Sprintf("Can access %s for %s", key.Type, targetUser), 8)
 			g.AddEdgeWeight(keyID, userGoal, fmt.Sprintf("SSH access as %s", targetUser), 10)
 		}
-	}
-
-	// 11. Map Capabilities
-	for _, capResult := range report.Capabilities {
-		if !capResult.IsDangerous {
-			continue
-		}
-		capID := fmt.Sprintf("file:%s", capResult.Path)
-		g.AddNode(capID, "File")
-		capsLower := strings.ToLower(capResult.Capabilities)
-		if strings.Contains(capsLower, "cap_setuid") || strings.Contains(capsLower, "cap_sys_admin") || strings.Contains(capsLower, "cap_dac_override") {
-			g.AddEdgeWeight(currentUser, capID, fmt.Sprintf("Can execute capability binary %s", capResult.Path), 9)
-			g.AddEdgeWeight(capID, "goal:root", fmt.Sprintf("Binary has %s", capResult.Capabilities), 10)
-		} else if strings.Contains(capsLower, "cap_dac_read_search") {
-			g.AddEdgeWeight(currentUser, capID, fmt.Sprintf("Can execute capability binary %s", capResult.Path), 8)
-			g.AddEdgeWeight(capID, "goal:shadow", fmt.Sprintf("Binary has %s (bypass file read checks)", capResult.Capabilities), 9)
-		}
-	}
-
-	// 13. Map Polkit Rules
-	for _, pk := range report.PolkitRules {
-		if !pk.IsDangerous {
-			continue
-		}
-		ruleID := fmt.Sprintf("file:%s", pk.FilePath)
-		g.AddNode(ruleID, "File")
-		g.AddEdgeWeight(currentUser, ruleID, fmt.Sprintf("Subject to custom Polkit rule in %s", pk.FilePath), 9)
-		g.AddEdgeWeight(ruleID, "goal:root", fmt.Sprintf("Rule grants passwordless authorization for %s", pk.Action), 10)
-	}
-
-	// 14. Map PAM Misconfigurations & Writable Modules
-	for _, pam := range report.PAMResults {
-		if !pam.IsDangerous {
-			continue
-		}
-		pamID := fmt.Sprintf("file:%s", pam.Path)
-		g.AddNode(pamID, "File")
-		g.AddEdgeWeight(currentUser, pamID, fmt.Sprintf("Can access writable PAM asset %s (%s)", pam.Path, pam.Type), 9)
-		g.AddEdgeWeight(pamID, "goal:root", fmt.Sprintf("PAM %s permits authentication bypass / root code execution", pam.Type), 10)
 	}
 
 	// 15. Map Systemd EnvironmentFile Results
@@ -480,17 +618,6 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 		g.AddEdgeWeight(subID, "goal:root", "User namespace creation enables unprivileged container root mapping", 7)
 	}
 
-	// 20. Map Dynamic ELF RPATH / RUNPATH Vectors
-	for _, r := range report.ELFRPathResults {
-		if !r.IsDangerous {
-			continue
-		}
-		elfID := fmt.Sprintf("file:%s", r.Path)
-		g.AddNode(elfID, "File")
-		g.AddEdgeWeight(currentUser, elfID, fmt.Sprintf("Can hijack SUID binary %s via %s %s", r.Path, r.TagType, r.Value), 9)
-		g.AddEdgeWeight(elfID, "goal:root", "Shared library hijacking on SUID binary yields root", 10)
-	}
-
 	// 21. Map Udev Event Rules & Execution Targets
 	for _, u := range report.UdevResults {
 		if !u.IsDangerous {
@@ -531,17 +658,6 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 		g.AddEdgeWeight(pkgID, "goal:root", fmt.Sprintf("Package manager %s executes arbitrary root commands on package events", pkg.Name), weight)
 	}
 
-	// 25. Map Dynamic Linker & NSS Configuration Flaws
-	for _, r := range report.LDNSSResults {
-		if !r.IsDangerous {
-			continue
-		}
-		ldID := fmt.Sprintf("file:%s", r.Path)
-		g.AddNode(ldID, "File")
-		g.AddEdgeWeight(currentUser, ldID, fmt.Sprintf("Can write to dynamic linker / NSS path %s", r.Path), 10)
-		g.AddEdgeWeight(ldID, "goal:root", "Shared library injection into dynamic linker yields root execution", 10)
-	}
-
 	// 26. Map Modprobe Kernel Module Execution Hooks
 	for _, m := range report.ModprobeResults {
 		if !m.IsDangerous {
@@ -567,60 +683,6 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 		g.AddEdgeWeight(cmID, "goal:root", fmt.Sprintf("%s credential allows cluster/infrastructure privilege takeover", cm.Provider), 9)
 	}
 
-	// 28. Map VirtualEnv & Wrapper Executables
-	for _, vw := range report.VenvWrapResults {
-		if !vw.IsDangerous {
-			continue
-		}
-		vwID := fmt.Sprintf("file:%s", vw.Path)
-		g.AddNode(vwID, "File")
-		g.AddEdgeWeight(currentUser, vwID, fmt.Sprintf("Can write to %s %s", vw.TargetType, vw.Path), 9)
-		g.AddEdgeWeight(vwID, "goal:root", "Execution of poisoned package or wrapper by root grants root", 10)
-	}
-
-	// 29. Map Wildcard Injections
-	for _, w := range report.Wildcards {
-		if !w.IsDangerous {
-			continue
-		}
-		wID := fmt.Sprintf("cmd:wildcard:%s:%s", w.VulnerableCmd, w.SourceFile)
-		g.AddNode(wID, "Command")
-		weight := 7
-		desc := fmt.Sprintf("Wildcard expansion on %s in %s", w.VulnerableCmd, w.SourceFile)
-		if w.IsWritableDir {
-			weight = 10
-			desc = fmt.Sprintf("Can plant wildcard files in writable dir %s for %s", w.WorkingDir, w.VulnerableCmd)
-		}
-		g.AddEdgeWeight(currentUser, wID, desc, weight)
-		g.AddEdgeWeight(wID, "goal:root", fmt.Sprintf("Wildcard injection in %s executes arbitrary commands as root", w.VulnerableCmd), weight)
-	}
-
-	// 30. Map Python Library Hijacking Vectors
-	for _, ph := range report.PythonHijack {
-		if !ph.IsDangerous {
-			continue
-		}
-		phID := fmt.Sprintf("file:%s", ph.Path)
-		g.AddNode(phID, "File")
-		weight := 8
-		if ph.Type == "Writable Script Directory" {
-			weight = 10
-		}
-		g.AddEdgeWeight(currentUser, phID, fmt.Sprintf("Can plant hijacking module in %s (%s)", ph.Path, ph.Type), weight)
-		g.AddEdgeWeight(phID, "goal:root", "Python module hijacking yields arbitrary root code execution", weight)
-	}
-
-	// 31. Map Sudoers Drop-In Configurations
-	for _, s := range report.SudoersDropin {
-		if !s.IsDangerous {
-			continue
-		}
-		sID := fmt.Sprintf("file:%s", s.Path)
-		g.AddNode(sID, "File")
-		g.AddEdgeWeight(currentUser, sID, fmt.Sprintf("Can write to sudoers drop-in %s", s.Path), 10)
-		g.AddEdgeWeight(sID, "goal:root", "Writable sudoers drop-in grants arbitrary NOPASSWD root privileges", 10)
-	}
-
 	// 32. Map Root Shell Startup Script Poisoning
 	for _, rc := range report.ShellRC {
 		if !rc.IsDangerous {
@@ -636,17 +698,6 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 		g.AddEdgeWeight(rcID, "goal:root", "Shell initialization file poisoning executes commands on root session login", weight)
 	}
 
-	// 35. Map Snap/Flatpak SUID Helpers
-	for _, snap := range report.SnapAudit {
-		if !snap.IsDangerous {
-			continue
-		}
-		snapID := fmt.Sprintf("binary:%s", snap.Path)
-		g.AddNode(snapID, "Binary")
-		g.AddEdgeWeight(currentUser, snapID, fmt.Sprintf("Vulnerable SUID helper %s (%s)", snap.Binary, snap.CVE), 10)
-		g.AddEdgeWeight(snapID, "goal:root", "Exploiting vulnerable snapd/flatpak SUID binary yields root", 10)
-	}
-
 	// 37. Map Xinetd Service Hijacking
 	for _, x := range report.Xinetd {
 		if !x.IsDangerous {
@@ -656,20 +707,6 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 		g.AddNode(xID, "File")
 		g.AddEdgeWeight(currentUser, xID, fmt.Sprintf("Can hijack xinetd service %s", x.ServiceName), 10)
 		g.AddEdgeWeight(xID, "goal:root", "Writable xinetd service configuration executes arbitrary command as root", 10)
-	}
-
-	// 38. Map Active Sudo Tokens & TTY Injection Hijack
-	for _, tok := range report.SudoTokens {
-		if !tok.IsDangerous {
-			continue
-		}
-		tokID := fmt.Sprintf("token:%s", tok.Vector)
-		if tok.Path != "" {
-			tokID = fmt.Sprintf("token:%s", tok.Path)
-		}
-		g.AddNode(tokID, "Credential")
-		g.AddEdgeWeight(currentUser, tokID, fmt.Sprintf("Active sudo credential or TTY injection: %s", tok.Vector), 9)
-		g.AddEdgeWeight(tokID, "goal:root", "Active sudo session ticket allows passwordless root command execution", 10)
 	}
 
 	// 40. Map Unprivileged User Namespaces & SubUID
@@ -712,23 +749,6 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 		g.AddNode(escID, "Container")
 		g.AddEdgeWeight(currentUser, escID, fmt.Sprintf("Container breakout vector: %s", c.Reason), 9)
 		g.AddEdgeWeight(escID, "goal:root", "Container escape yields host root execution", 10)
-	}
-
-	// 43. Map Dangerous SGID Binaries
-	for _, sg := range report.SGID {
-		if !sg.IsDangerous {
-			continue
-		}
-		sgID := fmt.Sprintf("sgid:%s", sg.Path)
-		g.AddNode(sgID, "Binary")
-		g.AddEdgeWeight(currentUser, sgID, fmt.Sprintf("SGID binary %s", sg.Path), 8)
-		if strings.Contains(strings.ToLower(sg.OwnerGroup), "shadow") {
-			g.AddEdgeWeight(sgID, "goal:shadow", "SGID shadow binary allows cracking password hashes", 8)
-		} else if strings.Contains(strings.ToLower(sg.OwnerGroup), "disk") {
-			g.AddEdgeWeight(sgID, "goal:root", "SGID disk binary allows raw block device write", 9)
-		} else {
-			g.AddEdgeWeight(sgID, "goal:root", fmt.Sprintf("SGID binary executes with group %s permissions", sg.OwnerGroup), 7)
-		}
 	}
 
 	// 46. Map D-Bus Policy Bypasses

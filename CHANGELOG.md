@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #178 — M09d.3 `addPrivilegeEdges` Graph Domain Builder & `T2.2.11` Coverage (`core/graph.go`, `core/m09d_graph_test.go`)
+**Impact:** 🔧 Twelfth sub-part of **Milestone M09** (`T2.2.11`, `T0.2.8`) — extracts the 14 privilege, sudo, binary, capability, and library/runtime graph sections into `addPrivilegeEdges` and focused sub-helpers (all `<= 66` lines) and extends `T2.2.11` domain tests
+
+- **M09d.3 — `addPrivilegeEdges` Domain Builder (`core/graph.go`):** Extracted 14 privilege escalation graph sections (`3. SudoPrivileges`, `6. PATH+SUID`, `11. Capabilities`, `13. PolkitRules`, `14. PAMAudit`, `20. RPATHBinaries`, `25. LDNSS`, `28. VirtualEnv`, `29. Wildcards`, `30. PythonHijack`, `31. SudoersAudit`, `35. SnapAudit`, `38. SudoTokens`, `43. SGIDBinaries`) from `BuildIntelligenceGraph` into `addPrivilegeEdges` and focused sub-helpers (`addSudoPrivilegeEdges`, `addAuthPolicyEdges`, `addSudoAndAuthPolicyEdges`, `addBinaryAndCapabilityEdges`, `addLibraryAndRuntimePrivilegeEdges`, all `<= 66` lines), preserving exact node IDs and edge weights (`T0.2.8`).
+- **M09d.3 — `T2.2.11` Privilege Domain Snapshot Coverage (`core/m09d_graph_test.go`):** Added `AddPrivilegeEdges_Isolated` under `TestT2_2_11_GraphDomainBuildersAndCombined` verifying expected privilege/binary/sudo/library nodes, 20× determinism, and full `BuildIntelligenceGraph` golden parity against `testdata/golden/graph.golden.json`.
+
+**Files changed:** `core/graph.go`, `core/m09d_graph_test.go`, `CHANGELOG.md`
+
+---
+
 ### #177 — M09d.2 `addScheduledEdges` Graph Domain Builder & `T2.2.11` Coverage (`core/graph.go`, `core/m09d_graph_test.go`)
 **Impact:** 🔧 Eleventh sub-part of **Milestone M09** (`T2.2.11`, `T0.2.8`) — extracts the 5 scheduled task graph sections (`CronJobs`, `CronDirResults`, `AtJobs`, `SystemdTimers`, `Logrotate`) into `addScheduledEdges` (67 lines `<= 75`) and extends `T2.2.11` domain tests
 
