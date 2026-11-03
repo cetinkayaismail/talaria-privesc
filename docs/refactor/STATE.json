@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "current": "M09",
- "next_subpart": "M09: 4. M09d: one domain edge builder per commit, then the coordinator.",
+ "current": "M10",
+ "next_subpart": "M10: 1. Refactor `main()` below the limit (behavior-preserving).",
  "status": {
   "M00": "done",
   "M01": "done",
@@ -12,7 +12,7 @@
   "M06": "done",
   "M07": "done",
   "M08": "done",
-  "M09": "doing",
+  "M09": "done",
   "M10": "todo",
   "M11": "todo",
   "M12": "todo",
@@ -40,7 +40,8 @@
   "M05": "c8db6dd",
   "M06": "10d6907",
   "M07": "d71fd7b",
-  "M08": "ad70ac8"
+  "M08": "ad70ac8",
+  "M09": "c02e8f3"
  },
  "gaps": []
 }

@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :-- | :-- |
-| Status | not started |
+| Status | done |
 | Depends on | M01, M02 |
 | Blocks | — (final strict gate in M14 requires all tracks done) |
 | Size | **large** (4 sub-steps, separate commits) |
@@ -63,8 +63,8 @@ Ordering after concurrency; dedupe tie-break rules; `enrichTriggerAndMitre` prec
 - M01 goldens/snapshots; M02 baselines and lab script.
 
 ## Exit criteria
-- T2.2.1–T2.2.16 green; zero functions > 80 lines in `core/`; lab diff clean.
-- `skills` pass before merge: `architecture-review`, `optimization-review`, `qa-review`.
+- [x] T2.2.1–T2.2.16 green; zero functions > 80 lines in `core/`; lab diff clean.
+- [x] `skills` pass before merge: `architecture-review`, `optimization-review`, `qa-review`.
 
 ## Rollback
 - Revert the last sub-step commit.

@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #181 — Milestone M09 Complete: Intelligence Engine, Attack Chains & Graph Decomposition (`docs/refactor/STATE.json`, `docs/refactor/M09-engine-chains-graph.md`)
+**Impact:** 🎉 **Milestone M09 DONE (10/15 milestones complete)** — `core/` intelligence engine, 52 attack chains, helpers, and access graph decomposed with 0 functions > 80 lines in `core/`, `T2.2.1–T2.2.16` green, D5 benchmarks within budget, D4 lab E2E clean, and all 5 `audit-orchestrator` specialist gates (`Architecture`, `Security`, `Optimization`, `QA`, `Bugfix & Hygiene`) `PASS`
+
+- **M09 — Complete Verification & State Close-Out (`docs/refactor/STATE.json`, `docs/refactor/M09-engine-chains-graph.md`):** Marked M09 `done` via `refactor.py done M09` (`merge: c02e8f3`) after completing all 14 sub-parts (`M09a`, `M09b.1–5`, `M09c.1–3`, `M09d.1–5`), verifying 116 functions/closures in `core/` are `<= 80` lines (`BuildIntelligenceGraph` 18L `< 50L`), all 52 chains have positive & negative tests (`T2.2.2`/`T2.2.3`), and all 5 specialist review gates approved.
+
+**Files changed:** `docs/refactor/STATE.json`, `docs/refactor/M09-engine-chains-graph.md`, `CHANGELOG.md`
+
+---
+
 ### #180 — M09d.5 `addCredentialAndGroupEdges`, `<50L` `BuildIntelligenceGraph` Coordinator & `T2.2.11–T2.2.16` Suite (`core/graph.go`, `core/m09d_graph_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Fourteenth (final) code sub-part of **Milestone M09** (`T2.2.11–T2.2.16`, `T0.2.8`, `T0.6.1`) — extracts `addCredentialAndGroupEdges`, reduces `BuildIntelligenceGraph` from 715 lines to an 18-line coordinator (`< 50L`), achieves **0 functions > 80 lines across all of `core/`**, and completes `T2.2.11–T2.2.16`
 
