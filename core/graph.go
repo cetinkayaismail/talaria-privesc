@@ -175,19 +175,7 @@ func addFilesystemEdges(g *Graph, report *models.ScanReport, currentUser string)
 	addNfsGitHookAndExploitEdges(g, report, currentUser)
 }
 
-// BuildIntelligenceGraph creates a lightweight graph from interesting scan report findings
-func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
-	g := NewGraph()
-
-	currentUser := fmt.Sprintf("user:%s", report.TargetUser)
-	g.AddNode(currentUser, "User")
-	g.AddNode("goal:root", "Goal")
-	g.AddNode("goal:sudo", "Goal")
-	g.AddNode("goal:shadow", "Goal")
-	g.AddNode("goal:docker_group", "Goal")
-
-	addFilesystemEdges(g, report, currentUser)
-
+func addScheduledEdges(g *Graph, report *models.ScanReport, currentUser string) {
 	// 2. Map CronJobs
 	for _, cron := range report.CronJobs {
 		// Identify user goals from cronjob owners
@@ -209,6 +197,65 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 			}
 		}
 	}
+
+	// 22. Map Cron & Timer Directory Permission Drift
+	for _, cd := range report.CronDirResults {
+		if !cd.IsDangerous {
+			continue
+		}
+		cdID := fmt.Sprintf("file:%s", cd.Path)
+		g.AddNode(cdID, "File")
+		g.AddEdgeWeight(currentUser, cdID, fmt.Sprintf("Can write to system task directory %s", cd.Path), 10)
+		g.AddEdgeWeight(cdID, "goal:root", "Cron/task directory writability permits arbitrary root payload creation", 10)
+	}
+
+	// 33. Map at Daemon Scheduled Jobs
+	for _, at := range report.AtJobs {
+		if !at.IsDangerous {
+			continue
+		}
+		atID := fmt.Sprintf("file:%s", at.Path)
+		g.AddNode(atID, "File")
+		g.AddEdgeWeight(currentUser, atID, fmt.Sprintf("Can modify at job / spool path %s", at.Path), 10)
+		g.AddEdgeWeight(atID, "goal:root", "at daemon job tampering grants scheduled root execution", 10)
+	}
+
+	// 44. Map Systemd Timers
+	for _, t := range report.SystemdTimers {
+		if !t.IsDangerous {
+			continue
+		}
+		timerID := fmt.Sprintf("timer:%s", t.Path)
+		g.AddNode(timerID, "Timer")
+		g.AddEdgeWeight(currentUser, timerID, fmt.Sprintf("Writable systemd timer/service: %s", t.ServiceName), 9)
+		g.AddEdgeWeight(timerID, "goal:root", "Systemd timer executes modified service unit as root", 10)
+	}
+
+	// 45. Map Writable Logrotate Entries
+	for _, l := range report.Logrotate {
+		if !l.IsWritable && len(l.PostrotatePaths) == 0 && l.RiskLevel != "CRITICAL" {
+			continue
+		}
+		logID := fmt.Sprintf("logrotate:%s", l.ConfigPath)
+		g.AddNode(logID, "Logrotate")
+		g.AddEdgeWeight(currentUser, logID, fmt.Sprintf("Writable logrotate entry: %s", l.ConfigPath), 9)
+		g.AddEdgeWeight(logID, "goal:root", "Logrotate daily/hourly execution triggers arbitrary command execution as root", 9)
+	}
+}
+
+// BuildIntelligenceGraph creates a lightweight graph from interesting scan report findings
+func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
+	g := NewGraph()
+
+	currentUser := fmt.Sprintf("user:%s", report.TargetUser)
+	g.AddNode(currentUser, "User")
+	g.AddNode("goal:root", "Goal")
+	g.AddNode("goal:sudo", "Goal")
+	g.AddNode("goal:shadow", "Goal")
+	g.AddNode("goal:docker_group", "Goal")
+
+	addFilesystemEdges(g, report, currentUser)
+	addScheduledEdges(g, report, currentUser)
 
 	// 3. Map Sudo Privileges
 	for _, sudo := range report.SudoPrivileges {
@@ -455,17 +502,6 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 		g.AddEdgeWeight(udevID, "goal:root", "Udev event rule execution grants root code execution on device events", 10)
 	}
 
-	// 22. Map Cron & Timer Directory Permission Drift
-	for _, cd := range report.CronDirResults {
-		if !cd.IsDangerous {
-			continue
-		}
-		cdID := fmt.Sprintf("file:%s", cd.Path)
-		g.AddNode(cdID, "File")
-		g.AddEdgeWeight(currentUser, cdID, fmt.Sprintf("Can write to system task directory %s", cd.Path), 10)
-		g.AddEdgeWeight(cdID, "goal:root", "Cron/task directory writability permits arbitrary root payload creation", 10)
-	}
-
 	// 23. Map Exposed Process Environment Secrets
 	for _, pe := range report.ProcEnvResults {
 		if !pe.IsDangerous {
@@ -600,17 +636,6 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 		g.AddEdgeWeight(rcID, "goal:root", "Shell initialization file poisoning executes commands on root session login", weight)
 	}
 
-	// 33. Map at Daemon Scheduled Jobs
-	for _, at := range report.AtJobs {
-		if !at.IsDangerous {
-			continue
-		}
-		atID := fmt.Sprintf("file:%s", at.Path)
-		g.AddNode(atID, "File")
-		g.AddEdgeWeight(currentUser, atID, fmt.Sprintf("Can modify at job / spool path %s", at.Path), 10)
-		g.AddEdgeWeight(atID, "goal:root", "at daemon job tampering grants scheduled root execution", 10)
-	}
-
 	// 35. Map Snap/Flatpak SUID Helpers
 	for _, snap := range report.SnapAudit {
 		if !snap.IsDangerous {
@@ -704,28 +729,6 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 		} else {
 			g.AddEdgeWeight(sgID, "goal:root", fmt.Sprintf("SGID binary executes with group %s permissions", sg.OwnerGroup), 7)
 		}
-	}
-
-	// 44. Map Systemd Timers
-	for _, t := range report.SystemdTimers {
-		if !t.IsDangerous {
-			continue
-		}
-		timerID := fmt.Sprintf("timer:%s", t.Path)
-		g.AddNode(timerID, "Timer")
-		g.AddEdgeWeight(currentUser, timerID, fmt.Sprintf("Writable systemd timer/service: %s", t.ServiceName), 9)
-		g.AddEdgeWeight(timerID, "goal:root", "Systemd timer executes modified service unit as root", 10)
-	}
-
-	// 45. Map Writable Logrotate Entries
-	for _, l := range report.Logrotate {
-		if !l.IsWritable && len(l.PostrotatePaths) == 0 && l.RiskLevel != "CRITICAL" {
-			continue
-		}
-		logID := fmt.Sprintf("logrotate:%s", l.ConfigPath)
-		g.AddNode(logID, "Logrotate")
-		g.AddEdgeWeight(currentUser, logID, fmt.Sprintf("Writable logrotate entry: %s", l.ConfigPath), 9)
-		g.AddEdgeWeight(logID, "goal:root", "Logrotate daily/hourly execution triggers arbitrary command execution as root", 9)
 	}
 
 	// 46. Map D-Bus Policy Bypasses

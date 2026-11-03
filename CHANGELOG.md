@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #177 — M09d.2 `addScheduledEdges` Graph Domain Builder & `T2.2.11` Coverage (`core/graph.go`, `core/m09d_graph_test.go`)
+**Impact:** 🔧 Eleventh sub-part of **Milestone M09** (`T2.2.11`, `T0.2.8`) — extracts the 5 scheduled task graph sections (`CronJobs`, `CronDirResults`, `AtJobs`, `SystemdTimers`, `Logrotate`) into `addScheduledEdges` (67 lines `<= 75`) and extends `T2.2.11` domain tests
+
+- **M09d.2 — `addScheduledEdges` Domain Builder (`core/graph.go`):** Extracted scheduled execution graph sections (`2. CronJobs`, `22. CronDirResults`, `33. AtJobs`, `44. SystemdTimers`, `45. Logrotate`) from `BuildIntelligenceGraph` into `addScheduledEdges` (67 lines `<= 75`), preserving exact node IDs and edge weights (`T0.2.8`).
+- **M09d.2 — `T2.2.11` Scheduled Domain Snapshot Coverage (`core/m09d_graph_test.go`):** Added `AddScheduledEdges_Isolated` under `TestT2_2_11_GraphDomainBuildersAndCombined` verifying expected scheduled nodes, 20× determinism, and full `BuildIntelligenceGraph` golden parity against `testdata/golden/graph.golden.json`.
+
+**Files changed:** `core/graph.go`, `core/m09d_graph_test.go`, `CHANGELOG.md`
+
+---
+
 ### #176 — M09d.1 `addFilesystemEdges` Graph Domain Builder & `T2.2.11` Suite (`core/graph.go`, `core/m09d_graph_test.go`, `cmd/completeness_meta_test.go`)
 **Impact:** 🔧 Tenth sub-part of **Milestone M09** (`T2.2.11`, `T0.2.8`, `T0.4.1`) — extracts the 8 filesystem, mount, and permission sections from `BuildIntelligenceGraph` into `addFilesystemEdges` (`<= 45` lines per function) and starts the `T2.2.11` domain graph builder test suite
 

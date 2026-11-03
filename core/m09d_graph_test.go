@@ -10,7 +10,7 @@ import (
 )
 
 // TestT2_2_11_GraphDomainBuildersAndCombined tests the modular graph domain builders
-// (starting with addFilesystemEdges in M09d.1) on the deterministic fixture and verifies
+// (addFilesystemEdges, addScheduledEdges in M09d) on the deterministic fixture and verifies
 // that the combined graph snapshot matches testdata/golden/graph.golden.json (T2.2.11).
 func TestT2_2_11_GraphDomainBuildersAndCombined(t *testing.T) {
 	report := testutil.NewDeterministicReport()
@@ -60,6 +60,56 @@ func TestT2_2_11_GraphDomainBuildersAndCombined(t *testing.T) {
 
 			if len(gAgain.Nodes) != len(g.Nodes) || len(gAgain.Edges) != len(g.Edges) {
 				t.Fatalf("T2.2.11: addFilesystemEdges non-deterministic on iteration %d", i)
+			}
+		}
+	})
+
+	t.Run("AddScheduledEdges_Isolated", func(t *testing.T) {
+		g := NewGraph()
+		currentUser := fmt.Sprintf("user:%s", report.TargetUser)
+		g.AddNode(currentUser, "User")
+		g.AddNode("goal:root", "Goal")
+		g.AddNode("goal:sudo", "Goal")
+		g.AddNode("goal:shadow", "Goal")
+		g.AddNode("goal:docker_group", "Goal")
+
+		addScheduledEdges(g, report, currentUser)
+
+		// Assert deterministic non-empty nodes and edges
+		if len(g.Nodes) <= 5 {
+			t.Fatalf("T2.2.11: expected scheduled nodes to be added, got %d total nodes", len(g.Nodes))
+		}
+		if len(g.Edges) == 0 {
+			t.Fatalf("T2.2.11: expected scheduled edges to be added, got 0 edges")
+		}
+
+		// Verify specific expected scheduled nodes exist
+		expectedNodes := []string{
+			"file:/usr/local/bin/backup.sh",
+			"file:/etc/cron.d",
+			"file:/var/spool/cron/atjobs/a0000101",
+			"timer:/etc/systemd/system/cleanup.timer",
+			"logrotate:/etc/logrotate.d/app",
+		}
+		for _, nodeID := range expectedNodes {
+			if _, ok := g.Nodes[nodeID]; !ok {
+				t.Errorf("T2.2.11: expected scheduled node %s to exist", nodeID)
+			}
+		}
+
+		// Verify deterministic behavior over 20 iterations
+		for i := 0; i < 20; i++ {
+			gAgain := NewGraph()
+			gAgain.AddNode(currentUser, "User")
+			gAgain.AddNode("goal:root", "Goal")
+			gAgain.AddNode("goal:sudo", "Goal")
+			gAgain.AddNode("goal:shadow", "Goal")
+			gAgain.AddNode("goal:docker_group", "Goal")
+
+			addScheduledEdges(gAgain, report, currentUser)
+
+			if len(gAgain.Nodes) != len(g.Nodes) || len(gAgain.Edges) != len(g.Edges) {
+				t.Fatalf("T2.2.11: addScheduledEdges non-deterministic on iteration %d", i)
 			}
 		}
 	})
