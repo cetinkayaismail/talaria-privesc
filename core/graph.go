@@ -466,39 +466,72 @@ func addPrivilegeEdges(g *Graph, report *models.ScanReport, currentUser string) 
 	addLibraryAndRuntimePrivilegeEdges(g, report, currentUser)
 }
 
-// BuildIntelligenceGraph creates a lightweight graph from interesting scan report findings
-func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
-	g := NewGraph()
-
-	currentUser := fmt.Sprintf("user:%s", report.TargetUser)
-	g.AddNode(currentUser, "User")
-	g.AddNode("goal:root", "Goal")
-	g.AddNode("goal:sudo", "Goal")
-	g.AddNode("goal:shadow", "Goal")
-	g.AddNode("goal:docker_group", "Goal")
-
-	addFilesystemEdges(g, report, currentUser)
-	addScheduledEdges(g, report, currentUser)
-	addPrivilegeEdges(g, report, currentUser)
-
-	// 4. Map Groups (e.g., Docker, LXD)
-	for _, grp := range report.Groups {
-		grpID := fmt.Sprintf("group:%s", grp.GroupName)
-		g.AddNode(grpID, "Group")
-		g.AddEdgeWeight(currentUser, grpID, "Member of group", 3)
-
-		switch strings.ToLower(grp.GroupName) {
-		case "docker":
-			g.AddEdgeWeight(grpID, "goal:root", "Docker group provides trivial root access", 10)
-		case "lxd":
-			g.AddEdgeWeight(grpID, "goal:root", "LXD group provides trivial root access", 10)
-		case "shadow":
-			g.AddEdgeWeight(grpID, "goal:shadow", "Shadow group allows cracking passwords", 7)
-		case "disk":
-			g.AddEdgeWeight(grpID, "goal:root", "Disk group allows raw disk read/write", 8)
+func addSystemdAndDaemonServiceEdges(g *Graph, report *models.ScanReport, currentUser string) {
+	// 7. Map writable .service files to root goal (#3)
+	for _, w := range report.Writeable {
+		if strings.Contains(w.Type, "Systemd Service") || strings.Contains(w.Type, "Systemd Generator") {
+			fileID := fmt.Sprintf("file:%s", w.Path)
+			g.AddEdgeWeight(fileID, "goal:root", "Writable systemd unit — root execution on restart", 10)
 		}
 	}
 
+	// 15. Map Systemd EnvironmentFile Results
+	for _, ef := range report.EnvFileResults {
+		if !ef.IsWritable {
+			continue
+		}
+		envID := fmt.Sprintf("file:%s", ef.EnvFilePath)
+		g.AddNode(envID, "File")
+		g.AddEdgeWeight(currentUser, envID, fmt.Sprintf("Can write to Systemd EnvironmentFile %s", ef.EnvFilePath), 9)
+		g.AddEdgeWeight(envID, "goal:root", fmt.Sprintf("Service %s executes %s payload as root on restart", ef.ServiceName, ef.InjectionType), 10)
+	}
+
+	// 17. Map Systemd Unit Overrides
+	for _, ov := range report.SystemdOverrides {
+		if !ov.IsDangerous {
+			continue
+		}
+		ovID := fmt.Sprintf("file:%s", ov.Path)
+		g.AddNode(ovID, "File")
+		g.AddEdgeWeight(currentUser, ovID, fmt.Sprintf("Can access Systemd override %s (%s)", ov.Path, ov.Type), 9)
+		g.AddEdgeWeight(ovID, "goal:root", fmt.Sprintf("Systemd override for service %s grants root code execution", ov.ServiceName), 10)
+	}
+
+	// Map systemd-tmpfiles drop-ins & configurations
+	for _, tf := range report.TmpfilesD {
+		if !tf.IsDangerous {
+			continue
+		}
+		tfID := fmt.Sprintf("tmpfile:%s", tf.Path)
+		g.AddNode(tfID, "File")
+		g.AddEdgeWeight(currentUser, tfID, fmt.Sprintf("Can abuse systemd-tmpfiles (%s)", tf.Type), 8)
+		g.AddEdgeWeight(tfID, "goal:root", "systemd-tmpfiles executes as root creating or modifying system files", 9)
+	}
+
+	// 37. Map Xinetd Service Hijacking
+	for _, x := range report.Xinetd {
+		if !x.IsDangerous {
+			continue
+		}
+		xID := fmt.Sprintf("file:%s", x.ConfigFile)
+		g.AddNode(xID, "File")
+		g.AddEdgeWeight(currentUser, xID, fmt.Sprintf("Can hijack xinetd service %s", x.ServiceName), 10)
+		g.AddEdgeWeight(xID, "goal:root", "Writable xinetd service configuration executes arbitrary command as root", 10)
+	}
+
+	// 46. Map D-Bus Policy Bypasses
+	for _, d := range report.DBusPolicy {
+		if !d.IsDangerous {
+			continue
+		}
+		dbusID := fmt.Sprintf("dbus:%s", d.ServiceName)
+		g.AddNode(dbusID, "DBus")
+		g.AddEdgeWeight(currentUser, dbusID, fmt.Sprintf("Unauthenticated D-Bus service: %s", d.ServiceName), 9)
+		g.AddEdgeWeight(dbusID, "goal:root", "Invoking privileged D-Bus method enables root code execution", 9)
+	}
+}
+
+func addContainerAndSocketEdges(g *Graph, report *models.ScanReport, currentUser string) {
 	// 5. Map Sockets (Docker socket)
 	for _, sock := range report.Sockets {
 		if strings.Contains(sock.Service, "docker") && sock.IsDangerous {
@@ -517,11 +550,163 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 		}
 	}
 
-	// 7. Map writable .service files to root goal (#3)
-	for _, w := range report.Writeable {
-		if strings.Contains(w.Type, "Systemd Service") || strings.Contains(w.Type, "Systemd Generator") {
-			fileID := fmt.Sprintf("file:%s", w.Path)
-			g.AddEdgeWeight(fileID, "goal:root", "Writable systemd unit — root execution on restart", 10)
+	// 18. Map SubUID / Unprivileged User Namespaces
+	for _, sub := range report.SubUIDResults {
+		if !sub.IsDangerous {
+			continue
+		}
+		subID := fmt.Sprintf("subuid:%s", sub.Type)
+		g.AddNode(subID, "File")
+		g.AddEdgeWeight(currentUser, subID, fmt.Sprintf("Has %s (%s)", sub.Type, sub.TargetUser), 6)
+		g.AddEdgeWeight(subID, "goal:root", "User namespace creation enables unprivileged container root mapping", 7)
+	}
+
+	// 40. Map Unprivileged User Namespaces & SubUID
+	for _, sub := range report.SubUIDResults {
+		if !sub.IsDangerous {
+			continue
+		}
+		subID := fmt.Sprintf("userns:%s", sub.Type)
+		g.AddNode(subID, "Capability")
+		g.AddEdgeWeight(currentUser, subID, fmt.Sprintf("Unprivileged user namespace capability (%s)", sub.Reason), 8)
+		g.AddEdgeWeight(subID, "goal:root", "User namespace creation enables container escape & kernel LPE exploits", 9)
+	}
+
+	// 42. Map Container Escape Vectors
+	for _, c := range report.ContainerEscape {
+		if !c.IsDangerous {
+			continue
+		}
+		escID := fmt.Sprintf("container:%s", c.Vector)
+		g.AddNode(escID, "Container")
+		g.AddEdgeWeight(currentUser, escID, fmt.Sprintf("Container breakout vector: %s", c.Reason), 9)
+		g.AddEdgeWeight(escID, "goal:root", "Container escape yields host root execution", 10)
+	}
+}
+
+func addPackageAndDriverEdges(g *Graph, report *models.ScanReport, currentUser string) {
+	// 21. Map Udev Event Rules & Execution Targets
+	for _, u := range report.UdevResults {
+		if !u.IsDangerous {
+			continue
+		}
+		udevID := fmt.Sprintf("file:%s", u.Path)
+		g.AddNode(udevID, "File")
+		g.AddEdgeWeight(currentUser, udevID, fmt.Sprintf("Can write to udev rule / target %s (%s)", u.Path, u.Directive), 10)
+		g.AddEdgeWeight(udevID, "goal:root", "Udev event rule execution grants root code execution on device events", 10)
+	}
+
+	// 24. Map Package Manager Hooks & Repository Configurations
+	for _, pkg := range report.Packages {
+		if !pkg.IsDangerous {
+			continue
+		}
+		pkgID := fmt.Sprintf("file:%s", pkg.Path)
+		if pkg.Path == "" {
+			pkgID = fmt.Sprintf("pkg:%s", pkg.Name)
+		}
+		g.AddNode(pkgID, "File")
+		weight := 7
+		if pkg.IsHookDir {
+			weight = 10
+		}
+		g.AddEdgeWeight(currentUser, pkgID, fmt.Sprintf("Can write to package manager %s configuration/hook (%s)", pkg.Name, pkg.Path), weight)
+		g.AddEdgeWeight(pkgID, "goal:root", fmt.Sprintf("Package manager %s executes arbitrary root commands on package events", pkg.Name), weight)
+	}
+
+	// 26. Map Modprobe Kernel Module Execution Hooks
+	for _, m := range report.ModprobeResults {
+		if !m.IsDangerous {
+			continue
+		}
+		modID := fmt.Sprintf("file:%s", m.Path)
+		g.AddNode(modID, "File")
+		g.AddEdgeWeight(currentUser, modID, fmt.Sprintf("Can write to modprobe configuration / target %s", m.Path), 10)
+		g.AddEdgeWeight(modID, "goal:root", "Kernel module loading executes arbitrary root commands", 10)
+	}
+}
+
+func addKernelAndVulnerabilityEdges(g *Graph, report *models.ScanReport, currentUser string) {
+	// 16. Map Kernel Sysctl Hardening Gaps
+	// Sysctl deviations (e.g. fs.suid_dumpable, kernel.kptr_restrict) are defensive posture gaps / enablers,
+	// not standalone execution paths to root. We map them as informational nodes reachable from currentUser
+	// without a direct edge to goal:root, preventing false-positive attack paths in DFS synthesis.
+	for _, sys := range report.SysctlResults {
+		if !sys.IsDangerous {
+			continue
+		}
+		sysID := fmt.Sprintf("sysctl:%s", sys.Key)
+		g.AddNode(sysID, "File")
+		g.AddEdgeWeight(currentUser, sysID, fmt.Sprintf("Unprotected sysctl %s = %s", sys.Key, sys.CurrentValue), 7)
+	}
+
+	// 41. Map High-Reliability Kernel & Software Vulnerabilities
+	for _, v := range report.Vulnerabilities {
+		if !v.IsDangerous {
+			continue
+		}
+		for _, sub := range v.Vulnerabilities {
+			if sub.PatchStatus == "likely_patched" {
+				continue
+			}
+			if v.Software == "Kernel" && report.AuditMode {
+				// In Audit mode, unverified kernel version heuristics do not construct speculative root edges
+				continue
+			}
+			cveID := fmt.Sprintf("cve:%s", sub.Name)
+			g.AddNode(cveID, "Vulnerability")
+			g.AddEdgeWeight(currentUser, cveID, fmt.Sprintf("High-reliability exploit: %s (%s)", sub.Name, sub.Description), 9)
+			g.AddEdgeWeight(cveID, "goal:root", fmt.Sprintf("Exploiting %s yields immediate root privileges", sub.Name), 10)
+		}
+	}
+
+	// 49. Map Ptrace Memory Injection
+	if report.PtraceScope != nil && report.PtraceScope.IsDangerous {
+		ptID := "ptrace:scope0"
+		g.AddNode(ptID, "Process")
+		g.AddEdgeWeight(currentUser, ptID, "ptrace_scope=0 allows cross-process shellcode injection", 8)
+		g.AddEdgeWeight(ptID, "goal:root", "Process injection into running root service", 9)
+	}
+}
+
+func addServiceAndContainerEdges(g *Graph, report *models.ScanReport, currentUser string) {
+	addSystemdAndDaemonServiceEdges(g, report, currentUser)
+	addContainerAndSocketEdges(g, report, currentUser)
+	addPackageAndDriverEdges(g, report, currentUser)
+	addKernelAndVulnerabilityEdges(g, report, currentUser)
+}
+
+// BuildIntelligenceGraph creates a lightweight graph from interesting scan report findings
+func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
+	g := NewGraph()
+
+	currentUser := fmt.Sprintf("user:%s", report.TargetUser)
+	g.AddNode(currentUser, "User")
+	g.AddNode("goal:root", "Goal")
+	g.AddNode("goal:sudo", "Goal")
+	g.AddNode("goal:shadow", "Goal")
+	g.AddNode("goal:docker_group", "Goal")
+
+	addFilesystemEdges(g, report, currentUser)
+	addScheduledEdges(g, report, currentUser)
+	addPrivilegeEdges(g, report, currentUser)
+	addServiceAndContainerEdges(g, report, currentUser)
+
+	// 4. Map Groups (e.g., Docker, LXD)
+	for _, grp := range report.Groups {
+		grpID := fmt.Sprintf("group:%s", grp.GroupName)
+		g.AddNode(grpID, "Group")
+		g.AddEdgeWeight(currentUser, grpID, "Member of group", 3)
+
+		switch strings.ToLower(grp.GroupName) {
+		case "docker":
+			g.AddEdgeWeight(grpID, "goal:root", "Docker group provides trivial root access", 10)
+		case "lxd":
+			g.AddEdgeWeight(grpID, "goal:root", "LXD group provides trivial root access", 10)
+		case "shadow":
+			g.AddEdgeWeight(grpID, "goal:shadow", "Shadow group allows cracking passwords", 7)
+		case "disk":
+			g.AddEdgeWeight(grpID, "goal:root", "Disk group allows raw disk read/write", 8)
 		}
 	}
 
@@ -561,74 +746,6 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 		}
 	}
 
-	// 15. Map Systemd EnvironmentFile Results
-	for _, ef := range report.EnvFileResults {
-		if !ef.IsWritable {
-			continue
-		}
-		envID := fmt.Sprintf("file:%s", ef.EnvFilePath)
-		g.AddNode(envID, "File")
-		g.AddEdgeWeight(currentUser, envID, fmt.Sprintf("Can write to Systemd EnvironmentFile %s", ef.EnvFilePath), 9)
-		g.AddEdgeWeight(envID, "goal:root", fmt.Sprintf("Service %s executes %s payload as root on restart", ef.ServiceName, ef.InjectionType), 10)
-	}
-
-	// 16. Map Kernel Sysctl Hardening Gaps
-	// Sysctl deviations (e.g. fs.suid_dumpable, kernel.kptr_restrict) are defensive posture gaps / enablers,
-	// not standalone execution paths to root. We map them as informational nodes reachable from currentUser
-	// without a direct edge to goal:root, preventing false-positive attack paths in DFS synthesis.
-	for _, sys := range report.SysctlResults {
-		if !sys.IsDangerous {
-			continue
-		}
-		sysID := fmt.Sprintf("sysctl:%s", sys.Key)
-		g.AddNode(sysID, "File")
-		g.AddEdgeWeight(currentUser, sysID, fmt.Sprintf("Unprotected sysctl %s = %s", sys.Key, sys.CurrentValue), 7)
-	}
-
-	// 17. Map Systemd Unit Overrides
-	for _, ov := range report.SystemdOverrides {
-		if !ov.IsDangerous {
-			continue
-		}
-		ovID := fmt.Sprintf("file:%s", ov.Path)
-		g.AddNode(ovID, "File")
-		g.AddEdgeWeight(currentUser, ovID, fmt.Sprintf("Can access Systemd override %s (%s)", ov.Path, ov.Type), 9)
-		g.AddEdgeWeight(ovID, "goal:root", fmt.Sprintf("Systemd override for service %s grants root code execution", ov.ServiceName), 10)
-	}
-
-	// Map systemd-tmpfiles drop-ins & configurations
-	for _, tf := range report.TmpfilesD {
-		if !tf.IsDangerous {
-			continue
-		}
-		tfID := fmt.Sprintf("tmpfile:%s", tf.Path)
-		g.AddNode(tfID, "File")
-		g.AddEdgeWeight(currentUser, tfID, fmt.Sprintf("Can abuse systemd-tmpfiles (%s)", tf.Type), 8)
-		g.AddEdgeWeight(tfID, "goal:root", "systemd-tmpfiles executes as root creating or modifying system files", 9)
-	}
-
-	// 18. Map SubUID / Unprivileged User Namespaces
-	for _, sub := range report.SubUIDResults {
-		if !sub.IsDangerous {
-			continue
-		}
-		subID := fmt.Sprintf("subuid:%s", sub.Type)
-		g.AddNode(subID, "File")
-		g.AddEdgeWeight(currentUser, subID, fmt.Sprintf("Has %s (%s)", sub.Type, sub.TargetUser), 6)
-		g.AddEdgeWeight(subID, "goal:root", "User namespace creation enables unprivileged container root mapping", 7)
-	}
-
-	// 21. Map Udev Event Rules & Execution Targets
-	for _, u := range report.UdevResults {
-		if !u.IsDangerous {
-			continue
-		}
-		udevID := fmt.Sprintf("file:%s", u.Path)
-		g.AddNode(udevID, "File")
-		g.AddEdgeWeight(currentUser, udevID, fmt.Sprintf("Can write to udev rule / target %s (%s)", u.Path, u.Directive), 10)
-		g.AddEdgeWeight(udevID, "goal:root", "Udev event rule execution grants root code execution on device events", 10)
-	}
-
 	// 23. Map Exposed Process Environment Secrets
 	for _, pe := range report.ProcEnvResults {
 		if !pe.IsDangerous {
@@ -638,35 +755,6 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 		g.AddNode(peID, "Credential")
 		g.AddEdgeWeight(currentUser, peID, fmt.Sprintf("Exposed environment secret %s in process %s (PID %d)", pe.Key, pe.ProcessName, pe.PID), 8)
 		g.AddEdgeWeight(peID, "goal:root", fmt.Sprintf("Plaintext secret %s in /proc/%d/environ allows authentication / escalation", pe.Key, pe.PID), 9)
-	}
-
-	// 24. Map Package Manager Hooks & Repository Configurations
-	for _, pkg := range report.Packages {
-		if !pkg.IsDangerous {
-			continue
-		}
-		pkgID := fmt.Sprintf("file:%s", pkg.Path)
-		if pkg.Path == "" {
-			pkgID = fmt.Sprintf("pkg:%s", pkg.Name)
-		}
-		g.AddNode(pkgID, "File")
-		weight := 7
-		if pkg.IsHookDir {
-			weight = 10
-		}
-		g.AddEdgeWeight(currentUser, pkgID, fmt.Sprintf("Can write to package manager %s configuration/hook (%s)", pkg.Name, pkg.Path), weight)
-		g.AddEdgeWeight(pkgID, "goal:root", fmt.Sprintf("Package manager %s executes arbitrary root commands on package events", pkg.Name), weight)
-	}
-
-	// 26. Map Modprobe Kernel Module Execution Hooks
-	for _, m := range report.ModprobeResults {
-		if !m.IsDangerous {
-			continue
-		}
-		modID := fmt.Sprintf("file:%s", m.Path)
-		g.AddNode(modID, "File")
-		g.AddEdgeWeight(currentUser, modID, fmt.Sprintf("Can write to modprobe configuration / target %s", m.Path), 10)
-		g.AddEdgeWeight(modID, "goal:root", "Kernel module loading executes arbitrary root commands", 10)
 	}
 
 	// 27. Map Cloud & Kubernetes Credential Harvester
@@ -698,70 +786,6 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 		g.AddEdgeWeight(rcID, "goal:root", "Shell initialization file poisoning executes commands on root session login", weight)
 	}
 
-	// 37. Map Xinetd Service Hijacking
-	for _, x := range report.Xinetd {
-		if !x.IsDangerous {
-			continue
-		}
-		xID := fmt.Sprintf("file:%s", x.ConfigFile)
-		g.AddNode(xID, "File")
-		g.AddEdgeWeight(currentUser, xID, fmt.Sprintf("Can hijack xinetd service %s", x.ServiceName), 10)
-		g.AddEdgeWeight(xID, "goal:root", "Writable xinetd service configuration executes arbitrary command as root", 10)
-	}
-
-	// 40. Map Unprivileged User Namespaces & SubUID
-	for _, sub := range report.SubUIDResults {
-		if !sub.IsDangerous {
-			continue
-		}
-		subID := fmt.Sprintf("userns:%s", sub.Type)
-		g.AddNode(subID, "Capability")
-		g.AddEdgeWeight(currentUser, subID, fmt.Sprintf("Unprivileged user namespace capability (%s)", sub.Reason), 8)
-		g.AddEdgeWeight(subID, "goal:root", "User namespace creation enables container escape & kernel LPE exploits", 9)
-	}
-
-	// 41. Map High-Reliability Kernel & Software Vulnerabilities
-	for _, v := range report.Vulnerabilities {
-		if !v.IsDangerous {
-			continue
-		}
-		for _, sub := range v.Vulnerabilities {
-			if sub.PatchStatus == "likely_patched" {
-				continue
-			}
-			if v.Software == "Kernel" && report.AuditMode {
-				// In Audit mode, unverified kernel version heuristics do not construct speculative root edges
-				continue
-			}
-			cveID := fmt.Sprintf("cve:%s", sub.Name)
-			g.AddNode(cveID, "Vulnerability")
-			g.AddEdgeWeight(currentUser, cveID, fmt.Sprintf("High-reliability exploit: %s (%s)", sub.Name, sub.Description), 9)
-			g.AddEdgeWeight(cveID, "goal:root", fmt.Sprintf("Exploiting %s yields immediate root privileges", sub.Name), 10)
-		}
-	}
-
-	// 42. Map Container Escape Vectors
-	for _, c := range report.ContainerEscape {
-		if !c.IsDangerous {
-			continue
-		}
-		escID := fmt.Sprintf("container:%s", c.Vector)
-		g.AddNode(escID, "Container")
-		g.AddEdgeWeight(currentUser, escID, fmt.Sprintf("Container breakout vector: %s", c.Reason), 9)
-		g.AddEdgeWeight(escID, "goal:root", "Container escape yields host root execution", 10)
-	}
-
-	// 46. Map D-Bus Policy Bypasses
-	for _, d := range report.DBusPolicy {
-		if !d.IsDangerous {
-			continue
-		}
-		dbusID := fmt.Sprintf("dbus:%s", d.ServiceName)
-		g.AddNode(dbusID, "DBus")
-		g.AddEdgeWeight(currentUser, dbusID, fmt.Sprintf("Unauthenticated D-Bus service: %s", d.ServiceName), 9)
-		g.AddEdgeWeight(dbusID, "goal:root", "Invoking privileged D-Bus method enables root code execution", 9)
-	}
-
 	// 47. Map History & Sensitive Secrets
 	for _, h := range report.HistorySecrets {
 		if strings.EqualFold(h.RiskLevel, "CRITICAL") {
@@ -789,14 +813,6 @@ func BuildIntelligenceGraph(report *models.ScanReport) *Graph {
 		g.AddNode(xID, "Session")
 		g.AddEdgeWeight(currentUser, xID, fmt.Sprintf("Readable .Xauthority for user %s", x.TargetUser), 8)
 		g.AddEdgeWeight(xID, "goal:root", "X11 session hijacking enables keystroke injection and command execution as target user", 9)
-	}
-
-	// 49. Map Ptrace Memory Injection
-	if report.PtraceScope != nil && report.PtraceScope.IsDangerous {
-		ptID := "ptrace:scope0"
-		g.AddNode(ptID, "Process")
-		g.AddEdgeWeight(currentUser, ptID, "ptrace_scope=0 allows cross-process shellcode injection", 8)
-		g.AddEdgeWeight(ptID, "goal:root", "Process injection into running root service", 9)
 	}
 
 	return g

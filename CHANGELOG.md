@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #179 — M09d.4 `addServiceAndContainerEdges` Graph Domain Builder & `T2.2.11` Coverage (`core/graph.go`, `core/m09d_graph_test.go`)
+**Impact:** 🔧 Thirteenth sub-part of **Milestone M09** (`T2.2.11`, `T0.2.8`) — extracts 15 service, daemon, container, package, and kernel graph sections into `addServiceAndContainerEdges` and focused sub-helpers (all `<= 64` lines) and extends `T2.2.11` domain tests
+
+- **M09d.4 — `addServiceAndContainerEdges` Domain Builder (`core/graph.go`):** Extracted 15 service, container, package, and kernel graph sections (`5. Sockets/DockerSockets`, `7. Writable Systemd Units`, `15. EnvFileResults`, `16. SysctlResults`, `17. SystemdOverrides`, `18. SubUID`, `21. UdevResults`, `24. Packages`, `26. ModprobeResults`, `37. Xinetd`, `40. UserNamespaces`, `41. Vulnerabilities`, `42. ContainerEscape`, `46. DBusPolicy`, `49. PtraceScope`, plus `TmpfilesD`) from `BuildIntelligenceGraph` into `addServiceAndContainerEdges` and 4 focused sub-helpers (`addSystemdAndDaemonServiceEdges`, `addContainerAndSocketEdges`, `addPackageAndDriverEdges`, `addKernelAndVulnerabilityEdges`, all `<= 64` lines), preserving exact node IDs and edge weights (`T0.2.8`).
+- **M09d.4 — `T2.2.11` Service & Container Domain Snapshot Coverage (`core/m09d_graph_test.go`):** Added `AddServiceAndContainerEdges_Isolated` under `TestT2_2_11_GraphDomainBuildersAndCombined` verifying expected service/container/kernel nodes, 20× determinism, and full `BuildIntelligenceGraph` golden parity against `testdata/golden/graph.golden.json`.
+
+**Files changed:** `core/graph.go`, `core/m09d_graph_test.go`, `CHANGELOG.md`
+
+---
+
 ### #178 — M09d.3 `addPrivilegeEdges` Graph Domain Builder & `T2.2.11` Coverage (`core/graph.go`, `core/m09d_graph_test.go`)
 **Impact:** 🔧 Twelfth sub-part of **Milestone M09** (`T2.2.11`, `T0.2.8`) — extracts the 14 privilege, sudo, binary, capability, and library/runtime graph sections into `addPrivilegeEdges` and focused sub-helpers (all `<= 66` lines) and extends `T2.2.11` domain tests
 
