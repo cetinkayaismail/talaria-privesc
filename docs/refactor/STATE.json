@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M11",
- "next_subpart": "M11 Wave 1 (5/19): characterization for `cronjobs` (`scanners/cronjobs.go`).",
+ "next_subpart": "M11 Wave 1 (6/19): characterization for `sudo` (`scanners/sudo.go`).",
  "status": {
   "M00": "done",
   "M01": "done",
@@ -50,6 +50,7 @@
   "ssh_keys: isWritableBy S_IWOTH fallthrough on owner match; /root,/home,/etc/ssh hardcoded (M12)",
   "network: /etc/hosts and /etc/resolv.conf hardcoded in ScanNetworkEnvironment (M12)",
   "writeable: hardcoded /etc,/lib,/run paths in ScanSystemdGenerators/ScanWritableServices/ScanMotdProfiledHijack (M12/M14)",
-  "pam: pamDir := /etc/pam.d hardcoded in ScanPAM (M12)"
+  "pam: pamDir := /etc/pam.d hardcoded in ScanPAM (M12)",
+  "cronjobs: hardcoded cronPaths, /etc/anacrontab, and systemdPaths (M12)"
  ]
 }

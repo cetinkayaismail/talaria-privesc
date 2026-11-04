@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #191 — M11 Wave 1 (5/19): `cronjobs` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/cronjobs_test.go`, `scanners/testdata/char_cronjobs.json`)
+**Impact:** 🔧 Fifth Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/DAC/JSON-snapshot characterization tests for `scanners/cronjobs.go` without modifying production code
+
+- **M11 Wave 1 (5/19) — `cronjobs` Characterization (`scanners/cronjobs_test.go`, `scanners/testdata/char_cronjobs.json`):** Added `TestCronJobs` covering `parseFile`, `extractCronTargets`, and `analyzeCronLine` across dangerous env vars (`LD_PRELOAD`), writable targets, writable directories, suspicious root cron heuristics (`hidden script`, `/var/www/html`, `backdoor`, `sudo`), and wildcard injection (`T0.5.1`), comments/safe env/read-only crontab/maintenance skip patterns (`T0.5.2`), empty/missing files (`T0.5.3`), malformed lines (`T0.5.4`), `> 64 KiB` long-line regression (`T0.5.5`), permission denied (`T0.5.6`), dangling/self-referential symlinks (`T0.5.7`), POSIX DAC combinations (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/cronjobs_test.go` *(new)*, `scanners/testdata/char_cronjobs.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #190 — M11 Wave 1 (4/19): `pam` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/pam_test.go`, `scanners/testdata/char_pam.json`)
 **Impact:** 🔧 Fourth Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/DAC/JSON-snapshot characterization tests for `scanners/pam.go` via the `pamSecurityDirs` seam without modifying production code
 

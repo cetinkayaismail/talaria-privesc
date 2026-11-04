@@ -1,0 +1,64 @@
+[
+  {
+    "owner": "root",
+    "schedule": "env",
+    "command": "LD_PRELOAD=/tmp/evil.so",
+    "is_root_job": true,
+    "is_privileged_job": false,
+    "is_dangerous": true,
+    "reason": "Writable crontab sets dangerous env var LD_PRELOAD=/tmp/evil.so — can hijack root job execution",
+    "cron_file": "<TEMP>/crontab"
+  },
+  {
+    "owner": "root",
+    "schedule": "* * * * *",
+    "command": "<TEMP>/writable_job.sh",
+    "is_root_job": true,
+    "is_privileged_job": true,
+    "is_dangerous": true,
+    "risk_level": "CRITICAL",
+    "reason": "Cron executes a WRITABLE target: <TEMP>/writable_job.sh",
+    "cron_file": "<TEMP>/crontab",
+    "remediation": "chown root:root <TEMP>/crontab && chmod 0600 <TEMP>/crontab",
+    "compliance_tag": "CIS-Linux-5.1.2 / NIST-CM-6"
+  },
+  {
+    "owner": "root",
+    "schedule": "* * * * *",
+    "command": "<TEMP>/wdir/missing_job.sh",
+    "is_root_job": true,
+    "is_privileged_job": true,
+    "is_dangerous": true,
+    "risk_level": "CRITICAL",
+    "reason": "Cron executes target in a WRITABLE directory: <TEMP>/wdir",
+    "cron_file": "<TEMP>/crontab",
+    "remediation": "chown root:root <TEMP>/crontab && chmod 0600 <TEMP>/crontab",
+    "compliance_tag": "CIS-Linux-5.1.2 / NIST-CM-6"
+  },
+  {
+    "owner": "root",
+    "schedule": "0 * * * *",
+    "command": "cd /var/www/html && sudo -u root python3 .hidden_backdoor.py",
+    "is_root_job": true,
+    "is_privileged_job": true,
+    "is_dangerous": true,
+    "risk_level": "CRITICAL",
+    "reason": "Root cron executes anomalous task: hidden script execution, non-standard/web directory: /var/www/html, suspicious script keyword, invokes sudo from root",
+    "cron_file": "<TEMP>/crontab",
+    "remediation": "chown root:root <TEMP>/crontab && chmod 0600 <TEMP>/crontab",
+    "compliance_tag": "CIS-Linux-5.1.2 / NIST-CM-6"
+  },
+  {
+    "owner": "root",
+    "schedule": "15 2 * * *",
+    "command": "/bin/tar czf /opt/backup.tgz *",
+    "is_root_job": true,
+    "is_privileged_job": true,
+    "is_dangerous": true,
+    "risk_level": "CRITICAL",
+    "reason": "Cron executes 'tar' with wildcard (*) - vulnerable to Wildcard Injection",
+    "cron_file": "<TEMP>/crontab",
+    "remediation": "chown root:root <TEMP>/crontab && chmod 0600 <TEMP>/crontab",
+    "compliance_tag": "CIS-Linux-5.1.2 / NIST-CM-6"
+  }
+]
