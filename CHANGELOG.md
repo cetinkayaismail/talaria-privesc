@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #186 — Milestone M10 Complete: AST Standards Gate with Shrink-Only Baseline & Package Boundaries (`docs/refactor/STATE.json`, `docs/refactor/M10-standards-gate.md`, `refactoring_plan.md`)
+**Impact:** 🎉 **Milestone M10 DONE (11/15 milestones complete)** — `scripts/enforce_standards.go` `main()` decomposed below 60 lines (`33L`), AST function/closure length enforcement (`<= 80` lines) wired with shrink-only `scripts/length_baseline.txt`, unidirectional package-dependency boundaries enforced (`models ↛ scanners/core/cmd`, `scanners ↛ core/cmd`, `core ↛ cmd`), and `T3.2.1–T3.2.14` green
+
+- **M10 — Complete Verification & State Close-Out (`docs/refactor/STATE.json`, `docs/refactor/M10-standards-gate.md`, `refactoring_plan.md`):** Marked M10 `done` via `refactor.py done M10` (`merge: 7bd80e8`) after completing all 4 sub-parts (`M10.1–M10.4`), verifying all 20 functions in `scripts/enforce_standards.go` are `<= 66` lines, all 816 repository functions/closures pass the baseline gate, and `T3.2.1–T3.2.14` pass under `-race`.
+
+**Files changed:** `docs/refactor/STATE.json`, `docs/refactor/M10-standards-gate.md`, `refactoring_plan.md`, `CHANGELOG.md`
+
+---
+
 ### #185 — M10.4 Architectural Package-Dependency Boundary Gate (`T3.2.9–T3.2.11`) (`scripts/enforce_standards.go`, `scripts/enforce_standards_test.go`, `scripts/testdata/*`)
 **Impact:** 🔧 Fourth (final) code sub-part of **Milestone M10** (`T3.2.9–T3.2.11`, `R17`) — enforces unidirectional architectural package boundaries (`models ↛ scanners/core/cmd`, `scanners ↛ core/cmd`, `core ↛ cmd`) in `scripts/enforce_standards.go` and completes `T3.2.1–T3.2.14`
 

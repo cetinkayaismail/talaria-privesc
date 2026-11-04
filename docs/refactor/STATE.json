@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "current": "M10",
- "next_subpart": "M10: 4. Package-dependency gate (with or after M04).",
+ "current": "M11",
+ "next_subpart": "M11: - One scanner per commit: `test(scanners): characterization for <scanner>`; Wave 1 first.",
  "status": {
   "M00": "done",
   "M01": "done",
@@ -13,7 +13,7 @@
   "M07": "done",
   "M08": "done",
   "M09": "done",
-  "M10": "doing",
+  "M10": "done",
   "M11": "todo",
   "M12": "todo",
   "M13": "todo",
@@ -42,7 +42,8 @@
   "M06": "10d6907",
   "M07": "d71fd7b",
   "M08": "ad70ac8",
-  "M09": "c02e8f3"
+  "M09": "c02e8f3",
+  "M10": "7bd80e8"
  },
  "gaps": []
 }

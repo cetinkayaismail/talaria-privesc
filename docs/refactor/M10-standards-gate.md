@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :-- | :-- |
-| Status | not started |
+| Status | done |
 | Depends on | M02 (function-length inventory baseline) |
 | Blocks | M12, M13, M14 |
 | Size | small |
@@ -57,7 +57,7 @@ Gate ambiguity (closures, methods, generics, test files, line counting); a buggy
 - M02 exit criteria met (T0.6.1 inventory exists).
 
 ## Exit criteria
-- T3.2.1–T3.2.14 green; baseline allowlist committed; CI green.
+- [x] T3.2.1–T3.2.14 green; baseline allowlist committed; CI green.
 - (T3.2.15 — gate passes with an **empty** baseline — is the exit criterion of **M14**.)
 
 ## Rollback
