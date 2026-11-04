@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #184 — M10.3 Wire AST Function-Length Gate + Baseline Enforcement & `T3.2.14` (`scripts/enforce_standards.go`, `scripts/enforce_standards_test.go`, `docs/refactor/STATE.json`)
+**Impact:** 🔧 Third sub-part of **Milestone M10** (`T3.2.14`, `R17`) — wires repository-wide AST function/closure length enforcement (`<= 80` lines) with shrink-only `scripts/length_baseline.txt` verification into `scripts/enforce_standards.go` and adds `T3.2.14` repository gate test
+
+- **M10.3 — Repository-Wide AST Function-Length Gate (`scripts/enforce_standards.go`):** Added `collectPackageFuncSpans` and `checkRepoFunctionLengths` scanning production `.go` files across `cmd`, `core`, `models`, `scanners`, `internal`, and `scripts` (excluding `_test.go`, `testdata/`, and `graphify-out/`), verifying against `scripts/length_baseline.txt`, and explicitly reporting the `FuncDecl end-start+1 (comments/blanks included); closures measured separately and inside parent` rule in gate output while keeping `main()` at 33 lines (`< 60L`).
+- **M10.3 — `T3.2.14` Repository Baseline Gate Test (`scripts/enforce_standards_test.go`):** Added `TestT3_2_14_GateOnCurrentRepoPassesWithBaseline` and `TestCheckRepoFunctionLengths_ErrorHandling` verifying that the live repository passes the full length gate using `scripts/length_baseline.txt` (816 functions/closures audited) and that `scripts/enforce_standards.go` itself contains 0 functions `> 80` lines.
+
+**Files changed:** `scripts/enforce_standards.go`, `scripts/enforce_standards_test.go`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #183 — M10.2 Gate Fixtures & AST Function/Closure Length Evaluation Suite (`T3.2.1–T3.2.8`, `T3.2.13`) (`scripts/enforce_standards.go`, `scripts/enforce_standards_test.go`, `scripts/testdata/*`)
 **Impact:** 🔧 Second sub-part of **Milestone M10** (`T3.2.1–T3.2.8`, `T3.2.13`, `R17`) — adds AST function/closure length measurement & baseline evaluation helpers in `scripts/enforce_standards.go`, fixture Go files under `scripts/testdata/`, and unit tests `T3.2.1–T3.2.8` & `T3.2.13`
 

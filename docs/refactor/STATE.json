@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M10",
- "next_subpart": "M10: 1. Refactor `main()` below the limit (behavior-preserving).",
+ "next_subpart": "M10: 4. Package-dependency gate (with or after M04).",
  "status": {
   "M00": "done",
   "M01": "done",

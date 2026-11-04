@@ -498,3 +498,67 @@ func TestParseLengthBaseline(t *testing.T) {
 		t.Fatalf("expected error for duplicate baseline key, got nil")
 	}
 }
+
+func TestT3_2_14_GateOnCurrentRepoPassesWithBaseline(t *testing.T) {
+	repoRoot := ".."
+
+	// 1. Verify go.mod has 0 external dependencies
+	if err := checkGoMod(filepath.Join(repoRoot, "go.mod")); err != nil {
+		t.Fatalf("checkGoMod failed on repository root: %v", err)
+	}
+
+	// 2. AST inspection across packages
+	fileCount, astFailures := auditPackages(repoRoot, defaultPackages)
+	if fileCount == 0 {
+		t.Fatalf("expected auditPackages to find files, found 0")
+	}
+	if len(astFailures) > 0 {
+		t.Fatalf("expected 0 AST audit failures on repository, got %d: %v", len(astFailures), astFailures)
+	}
+
+	// 3. Test suites presence check
+	missingSuites := checkTestSuites(repoRoot, defaultTestSuites)
+	if len(missingSuites) > 0 {
+		t.Fatalf("missing required test suites: %v", missingSuites)
+	}
+
+	// 4. Function-length gate with shrink-only baseline allowlist
+	baselineRelPath := filepath.Join("scripts", "length_baseline.txt")
+	funcCount, lenFailures := checkRepoFunctionLengths(repoRoot, defaultPackages, baselineRelPath)
+	if funcCount == 0 {
+		t.Fatalf("expected checkRepoFunctionLengths to find functions, found 0")
+	}
+	if len(lenFailures) > 0 {
+		t.Fatalf("expected 0 function-length failures on repository with baseline, got %d: %v", len(lenFailures), lenFailures)
+	}
+
+	// 5. Verify scripts/enforce_standards.go itself has 0 functions > 80 lines
+	standardsScript := filepath.Join(repoRoot, "scripts", "enforce_standards.go")
+	fset, node := parseFixtureAST(t, standardsScript)
+	spans := collectFileFuncSpans(fset, node, "scripts/enforce_standards.go")
+	if len(spans) == 0 {
+		t.Fatalf("expected function spans from %s, found 0", standardsScript)
+	}
+	for _, span := range spans {
+		if span.Lines > maxFunctionLines {
+			t.Errorf("function %s in %s has %d lines (max allowed: %d)", span.Name, span.File, span.Lines, maxFunctionLines)
+		}
+	}
+}
+
+func TestCheckRepoFunctionLengths_ErrorHandling(t *testing.T) {
+	// 1. Missing baseline file error
+	_, fails := checkRepoFunctionLengths(".", defaultPackages, "nonexistent_baseline.txt")
+	if len(fails) != 1 || !strings.Contains(fails[0], "[BASELINE-ERROR]") {
+		t.Fatalf("expected [BASELINE-ERROR], got: %v", fails)
+	}
+
+	// 2. Non-existent package is handled gracefully (returns nil, nil)
+	spans, err := collectPackageFuncSpans(token.NewFileSet(), ".", "nonexistent_package_dir")
+	if err != nil {
+		t.Fatalf("expected nil error for missing directory, got: %v", err)
+	}
+	if len(spans) != 0 {
+		t.Fatalf("expected 0 spans for missing directory, got: %d", len(spans))
+	}
+}

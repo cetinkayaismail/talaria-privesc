@@ -36,7 +36,7 @@ var forbiddenMutationCalls = map[string]bool{
 	"Rename":     true,
 }
 
-var defaultPackages = []string{"cmd", "core", "models", "scanners", "internal"}
+var defaultPackages = []string{"cmd", "core", "models", "scanners", "internal", "scripts"}
 
 var defaultTestSuites = []string{
 	"cmd/cli_test.go",
@@ -70,12 +70,18 @@ func main() {
 	failures = append(failures, astFailures...)
 	fmt.Printf("✅ [AST-ANALYSIS] Audited %d Go source files across core packages\n", fileCount)
 
-	// 3. Test Suite Presence Check
+	// 3. Function-length gate with shrink-only baseline allowlist
+	// Measurement rule: FuncDecl end-start+1 (comments/blanks included); closures measured separately and inside parent.
+	funcCount, lenFailures := checkRepoFunctionLengths(".", defaultPackages, filepath.Join("scripts", "length_baseline.txt"))
+	failures = append(failures, lenFailures...)
+	fmt.Printf("✅ [FUNC-LENGTH] Audited %d functions across packages (max %dL; rule: FuncDecl end-start+1 [comments/blanks included]; closures measured separately and inside parent)\n", funcCount, maxFunctionLines)
+
+	// 4. Test Suite Presence Check
 	suiteFailures := checkTestSuites(".", defaultTestSuites)
 	failures = append(failures, suiteFailures...)
 	fmt.Printf("✅ [TEST-HYGIENE] Verified core package test suites exist and are tracked\n")
 
-	// 4. Report Final Results
+	// 5. Report Final Results
 	os.Exit(printGateReport(failures))
 }
 
@@ -235,6 +241,7 @@ func printGateReport(failures []string) int {
 		fmt.Println("   • CGO strictly disabled & forbidden")
 		fmt.Println("   • Subprocess execution bounded and context-safe")
 		fmt.Println("   • Unit test coverage verified for core and scanner modules")
+		fmt.Println("   • Function length <= 80 lines (rule: FuncDecl end-start+1; closures measured separately and inside parent) & shrink-only baseline verified")
 		fmt.Println("==================================================")
 		return 0
 	}
@@ -425,4 +432,64 @@ func evaluateFunctionLengths(spans []funcSpan, baseline map[string]int, maxLines
 	}
 
 	return failures
+}
+
+func collectPackageFuncSpans(fset *token.FileSet, rootDir, pkg string) ([]funcSpan, error) {
+	pkgPath := filepath.Clean(filepath.Join(rootDir, pkg))
+	if _, err := os.Stat(pkgPath); os.IsNotExist(err) {
+		return nil, nil
+	}
+
+	var spans []funcSpan
+	err := filepath.Walk(pkgPath, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return nil
+		}
+		if info.IsDir() {
+			if info.Name() == "testdata" || info.Name() == "graphify-out" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+
+		rel, err := filepath.Rel(rootDir, path)
+		if err != nil {
+			return err
+		}
+		relPath := filepath.ToSlash(rel)
+
+		node, parseErr := parser.ParseFile(fset, path, nil, parser.ParseComments)
+		if parseErr != nil {
+			return fmt.Errorf("failed to parse %s: %w", relPath, parseErr)
+		}
+
+		spans = append(spans, collectFileFuncSpans(fset, node, relPath)...)
+		return nil
+	})
+
+	return spans, err
+}
+
+func checkRepoFunctionLengths(rootDir string, packages []string, baselineRelPath string) (int, []string) {
+	baselinePath := filepath.Join(rootDir, baselineRelPath)
+	baseline, err := parseLengthBaseline(baselinePath)
+	if err != nil {
+		return 0, []string{fmt.Sprintf("[BASELINE-ERROR] Failed to load %s: %v", baselinePath, err)}
+	}
+
+	fset := token.NewFileSet()
+	var allSpans []funcSpan
+	for _, pkg := range packages {
+		spans, err := collectPackageFuncSpans(fset, rootDir, pkg)
+		if err != nil {
+			return 0, []string{fmt.Sprintf("[FUNC-SCAN-ERROR] %v", err)}
+		}
+		allSpans = append(allSpans, spans...)
+	}
+
+	failures := evaluateFunctionLengths(allSpans, baseline, maxFunctionLines)
+	return len(allSpans), failures
 }
