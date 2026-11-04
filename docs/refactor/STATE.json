@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M11",
- "next_subpart": "M11 Wave 1 (2/19): characterization for `network` (`scanners/network.go`).",
+ "next_subpart": "M11 Wave 1 (3/19): characterization for `writeable` (`scanners/writeable.go`).",
  "status": {
   "M00": "done",
   "M01": "done",
@@ -47,6 +47,7 @@
   "M10": "7bd80e8"
  },
  "gaps": [
-  "ssh_keys: isWritableBy S_IWOTH fallthrough on owner match; /root,/home,/etc/ssh hardcoded (M12)"
+  "ssh_keys: isWritableBy S_IWOTH fallthrough on owner match; /root,/home,/etc/ssh hardcoded (M12)",
+  "network: /etc/hosts and /etc/resolv.conf hardcoded in ScanNetworkEnvironment (M12)"
  ]
 }

@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #188 — M11 Wave 1 (2/19): `network` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/network_test.go`, `scanners/testdata/char_network.json`)
+**Impact:** 🔧 Second Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/JSON-snapshot characterization tests for `scanners/network.go` without modifying production code
+
+- **M11 Wave 1 (2/19) — `network` Characterization (`scanners/network_test.go`, `scanners/testdata/char_network.json`):** Added `TestNetwork` covering `scanNetFile` positive three-layer risk grading (LPE Gold Mine localhost/exposed, HIGH->CRITICAL promotion, MEDIUM->HIGH root promotion, localhost unknown root service), `ScanNetworkEnvironment` proxy deduplication, `parseAddr`, and `getConnectionState` (`T0.5.1`), benign ports/states/ephemeral/non-root negative guards (`T0.5.2`), empty/header-only/missing files (`T0.5.3`), malformed lines (`T0.5.4`), `> 64 KiB` long-line regression (`T0.5.5`), permission denied (`T0.5.6`), dangling/self-referential symlinks (`T0.5.7`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/network_test.go` *(new)*, `scanners/testdata/char_network.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #187 — M11 Wave 1 (1/19): `ssh_keys` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/ssh_keys_test.go`, `scanners/testdata/char_ssh_keys.json`)
 **Impact:** 🔧 First Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/DAC/JSON-snapshot characterization tests for `scanners/ssh_keys.go` without modifying production code
 
