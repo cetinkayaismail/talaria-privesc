@@ -1,0 +1,10 @@
+[
+  {
+    "path": "/tmp/tmux-9999/default",
+    "target_user": "victimuser",
+    "is_dangerous": true,
+    "reason": "Tmux socket writable — can hijack session of user victimuser",
+    "remediation": "chmod 0700 $(dirname /tmp/tmux-9999/default) && chmod 0600 /tmp/tmux-9999/default",
+    "compliance_tag": "CIS-Linux-5.4.1 / NIST-AC-3"
+  }
+]

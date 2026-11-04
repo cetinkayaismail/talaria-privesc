@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #195 — M11 Wave 1 (9/19): `sessions` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/sessions_test.go`, `scanners/testdata/char_sessions.json`)
+**Impact:** 🔧 Ninth Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/DAC/symlink/JSON-snapshot characterization tests for `scanners/sessions.go` without modifying production code
+
+- **M11 Wave 1 (9/19) — `sessions` Characterization (`scanners/sessions_test.go`, `scanners/testdata/char_sessions.json`):** Added `TestSessions` covering writable tmux session socket detection (`T0.5.1`), read-only sockets and own-session skip by UID and directory name (`T0.5.2`), empty directories (`T0.5.3`), permission-denied subdirectory degradation (`T0.5.6`), dangling/self-referential/circular symlinks (`T0.5.7`), group-member/non-member/world-writable POSIX DAC combinations (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/sessions_test.go` *(new)*, `scanners/testdata/char_sessions.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #194 — M11 Wave 1 (8/19): `secrets` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/secrets_test.go`, `scanners/testdata/char_secrets.json`)
 **Impact:** 🔧 Eighth Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/FP-01/JSON-snapshot characterization tests for `scanners/secrets.go` without modifying production code
 

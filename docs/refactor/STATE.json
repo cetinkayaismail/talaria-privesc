@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M11",
- "next_subpart": "M11 Wave 1 (9/19): characterization for `sessions` (`scanners/sessions.go`).",
+ "next_subpart": "M11 Wave 1 (10/19): characterization for `fileperms_exploit` (`scanners/fileperms_exploit.go`).",
  "status": {
   "M00": "done",
   "M01": "done",
@@ -53,6 +53,7 @@
   "pam: pamDir := /etc/pam.d hardcoded in ScanPAM (M12)",
   "cronjobs: hardcoded cronPaths, /etc/anacrontab, and systemdPaths (M12)",
   "sudo: checkSudoDanger substring ALL matches /usr/bin/killall, wall (M13)",
-  "container: hardcoded /.dockerenv, /proc/*, and /etc/dbus-1/system.d paths (M14)"
+  "container: hardcoded /.dockerenv, /proc/*, and /etc/dbus-1/system.d paths (M14)",
+  "sessions: hardcoded /tmp/tmux-* and /var/run/screen paths in ScanSessionHijack (M13)"
  ]
 }
