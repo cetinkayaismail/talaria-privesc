@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #194 — M11 Wave 1 (8/19): `secrets` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/secrets_test.go`, `scanners/testdata/char_secrets.json`)
+**Impact:** 🔧 Eighth Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/FP-01/JSON-snapshot characterization tests for `scanners/secrets.go` without modifying production code
+
+- **M11 Wave 1 (8/19) — `secrets` Characterization (`scanners/secrets_test.go`, `scanners/testdata/char_secrets.json`):** Added `TestSecrets` covering `ScanSecrets` (Tier 1 critical `id_rsa`/`.kdbx`, Tier 2 `.env`, Tier 3 AWS key, dual-signal comment credential, and specialized `.my.cnf`/`.ovpn`/`auth.txt`/`.docker/config.json`/`.git/config`/`.irssi/config`/`fstab` analyzers), `ScanRootSecrets`, and `ScanMailSpools` (`T0.5.1`), `.pub`/single-signal comment/inline comment/template/placeholder/binary/size-limit FP guards (`T0.5.2`), empty/missing roots (`T0.5.3`), malformed/binary/CRLF content (`T0.5.4`), `> 64 KiB` long-line regression (`T0.5.5`), unreadable `shadow` `FP-01` guard (`T0.5.6`), symlink loop/dangling skip (`T0.5.7`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/secrets_test.go` *(new)*, `scanners/testdata/char_secrets.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #193 — M11 Wave 1 (7/19): `container` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/container_test.go`, `scanners/testdata/char_container.json`)
 **Impact:** 🔧 Seventh Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/multi-chunk/symlink/JSON-snapshot characterization tests for `scanners/container.go` without modifying production code or existing `scanners/dbus_test.go`
 

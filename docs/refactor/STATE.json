@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M11",
- "next_subpart": "M11 Wave 1 (8/19): characterization for `secrets` (`scanners/secrets.go`).",
+ "next_subpart": "M11 Wave 1 (9/19): characterization for `sessions` (`scanners/sessions.go`).",
  "status": {
   "M00": "done",
   "M01": "done",
