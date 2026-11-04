@@ -1,0 +1,49 @@
+[
+  {
+    "command": "/usr/bin/vim",
+    "run_as": "root",
+    "no_password": true,
+    "is_dangerous": true,
+    "has_set_env": false,
+    "has_ld_preload": false,
+    "risk_level": "CRITICAL",
+    "reason": "Direct shell escape or SETENV privilege",
+    "remediation": "visudo -f /etc/sudoers (remove NOPASSWD/SETENV and restrict command arguments)",
+    "compliance_tag": "CIS-Linux-5.3.4 / DISA-STIG-V-230534"
+  },
+  {
+    "command": "/opt/app/run.sh",
+    "run_as": "root",
+    "no_password": false,
+    "is_dangerous": true,
+    "has_set_env": true,
+    "has_ld_preload": false,
+    "risk_level": "CRITICAL",
+    "reason": "Direct shell escape or SETENV privilege",
+    "remediation": "visudo -f /etc/sudoers (remove NOPASSWD/SETENV and restrict command arguments)",
+    "compliance_tag": "CIS-Linux-5.3.4 / DISA-STIG-V-230534"
+  },
+  {
+    "command": "/usr/bin/id",
+    "run_as": "www-data",
+    "no_password": true,
+    "is_dangerous": false,
+    "has_set_env": false,
+    "has_ld_preload": false,
+    "risk_level": "HIGH",
+    "reason": "NOPASSWD entry without dangerous command — context-dependent",
+    "remediation": "visudo -f /etc/sudoers (require password authentication for privileged commands)",
+    "compliance_tag": "CIS-Linux-5.3.4 / DISA-STIG-V-230534"
+  },
+  {
+    "command": "/usr/bin/psql",
+    "run_as": "postgres",
+    "no_password": false,
+    "is_dangerous": false,
+    "has_set_env": false,
+    "has_ld_preload": false,
+    "risk_level": "LOW",
+    "reason": "Normal sudo privilege",
+    "compliance_tag": "CIS-Linux-5.3.4 / DISA-STIG-V-230534"
+  }
+]

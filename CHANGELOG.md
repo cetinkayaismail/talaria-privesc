@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #192 — M11 Wave 1 (6/19): `sudo` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/sudo_test.go`, `scanners/testdata/char_sudo.json`)
+**Impact:** 🔧 Sixth Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/timeout/JSON-snapshot characterization tests for `scanners/sudo.go` via a fake `sudo` binary on `PATH` without modifying production code
+
+- **M11 Wave 1 (6/19) — `sudo` Characterization (`scanners/sudo_test.go`, `scanners/testdata/char_sudo.json`):** Added `TestSudo` covering `ScanSudoPrivileges` (`sudo -n -l` and `sudo -S -l` with stdin password) and `checkSudoDanger` across `CRITICAL` (`vim`, `SETENV:`, `LD_PRELOAD`/`LD_LIBRARY_PATH`/`LD_AUDIT`/`LD_DEBUG` in `env_keep`, `ALL`, all 23 `CriticalSudoCommands`, `find -exec`, `docker`, `kubectl`), `HIGH` (`NOPASSWD` benign), and `LOW` (`psql` with password) (`T0.5.1`), negative boundary & pre-M13 `"ALL"` substring characterization (`T0.5.2`), empty output/non-zero exit (`T0.5.3`), malformed lines & CRLF (`T0.5.4`), `> 64 KiB` long-line regression (`T0.5.5`), missing binary & context timeout (`T0.5.6`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/sudo_test.go` *(new)*, `scanners/testdata/char_sudo.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #191 — M11 Wave 1 (5/19): `cronjobs` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/cronjobs_test.go`, `scanners/testdata/char_cronjobs.json`)
 **Impact:** 🔧 Fifth Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/DAC/JSON-snapshot characterization tests for `scanners/cronjobs.go` without modifying production code
 
