@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M11",
- "next_subpart": "M11 Wave 1 (7/19): characterization for `container` (`scanners/container.go`).",
+ "next_subpart": "M11 Wave 1 (8/19): characterization for `secrets` (`scanners/secrets.go`).",
  "status": {
   "M00": "done",
   "M01": "done",
@@ -52,6 +52,7 @@
   "writeable: hardcoded /etc,/lib,/run paths in ScanSystemdGenerators/ScanWritableServices/ScanMotdProfiledHijack (M12/M14)",
   "pam: pamDir := /etc/pam.d hardcoded in ScanPAM (M12)",
   "cronjobs: hardcoded cronPaths, /etc/anacrontab, and systemdPaths (M12)",
-  "sudo: checkSudoDanger substring ALL matches /usr/bin/killall, wall (M13)"
+  "sudo: checkSudoDanger substring ALL matches /usr/bin/killall, wall (M13)",
+  "container: hardcoded /.dockerenv, /proc/*, and /etc/dbus-1/system.d paths (M14)"
  ]
 }

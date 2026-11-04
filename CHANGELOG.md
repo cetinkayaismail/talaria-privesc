@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #193 — M11 Wave 1 (7/19): `container` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/container_test.go`, `scanners/testdata/char_container.json`)
+**Impact:** 🔧 Seventh Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/multi-chunk/symlink/JSON-snapshot characterization tests for `scanners/container.go` without modifying production code or existing `scanners/dbus_test.go`
+
+- **M11 Wave 1 (7/19) — `container` Characterization (`scanners/container_test.go`, `scanners/testdata/char_container.json`):** Added `TestContainer` covering `IsCIEnvironment` (`CI`, `GITHUB_ACTIONS`, `GITLAB_CI`), `parseDBusAllowRules` (`send_destination="*"`, `own="*"`, `send_interface`, `at_console="true"`), and `isDBusServiceRunning` (`Comm` exact, second-to-last component, `Cmdline` fallback) (`T0.5.1`), negative boundary (`<allow user="root"/>`, interface-restricted wildcard, `nil` snapshot, ignored generic prefixes `freedesktop`/`org`/`com`/`fi`) (`T0.5.2`), empty/missing files (`T0.5.3`), malformed XML/binary garbage/CRLF (`T0.5.4`), `> 72 KiB` multi-chunk reader (`T0.5.5`), permission denied (`T0.5.6`), dangling/self-referential symlinks (`T0.5.7`), host smoke runs (`T0.5.8`), and JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/container_test.go` *(new)*, `scanners/testdata/char_container.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #192 — M11 Wave 1 (6/19): `sudo` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/sudo_test.go`, `scanners/testdata/char_sudo.json`)
 **Impact:** 🔧 Sixth Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/timeout/JSON-snapshot characterization tests for `scanners/sudo.go` via a fake `sudo` binary on `PATH` without modifying production code
 

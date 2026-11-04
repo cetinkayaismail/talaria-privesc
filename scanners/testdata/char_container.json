@@ -1,0 +1,72 @@
+[
+  {
+    "case": "parse_wildcard_dest",
+    "rules": [
+      "send_destination=*"
+    ],
+    "has_wildcard": true,
+    "console_only": false
+  },
+  {
+    "case": "parse_wildcard_own",
+    "rules": [
+      "own=*"
+    ],
+    "has_wildcard": true,
+    "console_only": false
+  },
+  {
+    "case": "parse_packagekit_console",
+    "rules": [
+      "send_destination=org.freedesktop.PackageKit send_interface=org.freedesktop.PackageKit.Transaction at_console=true"
+    ],
+    "has_wildcard": false,
+    "console_only": true
+  },
+  {
+    "case": "parse_interface_restricted",
+    "rules": [
+      "send_destination=* send_interface=org.freedesktop.DBus.Peer"
+    ],
+    "has_wildcard": false,
+    "console_only": false
+  },
+  {
+    "case": "running_packagekitd_exact",
+    "service_name": "org.freedesktop.PackageKit",
+    "comm": "packagekitd",
+    "running": true
+  },
+  {
+    "case": "running_accounts_daemon_exact",
+    "service_name": "org.freedesktop.Accounts",
+    "comm": "accounts-daemon",
+    "running": true
+  },
+  {
+    "case": "running_usbcreator_second_to_last",
+    "service_name": "com.ubuntu.USBCreator",
+    "comm": "ubuntu",
+    "running": true
+  },
+  {
+    "case": "running_cmdline_fallback",
+    "service_name": "org.freedesktop.PackageKit",
+    "comm": "python3",
+    "cmdline": "/usr/share/packagekit/daemon.py",
+    "running": true
+  },
+  {
+    "case": "not_running_generic_prefix",
+    "service_name": "org.freedesktop.PackageKit",
+    "comm": "freedesktop",
+    "running": false
+  },
+  {
+    "case": "not_running_sshd",
+    "service_name": "org.freedesktop.PackageKit",
+    "comm": "sshd",
+    "cmdline": "/usr/sbin/sshd -D",
+    "running": false
+  }
+]
