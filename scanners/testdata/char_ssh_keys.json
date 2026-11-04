@@ -1,0 +1,11 @@
+[
+  {
+    "path": "<TEMP>/agent.sock",
+    "type": "ssh_agent_socket",
+    "target_user": "active_session",
+    "is_dangerous": true,
+    "reason": "Active SSH Agent socket found and writable → hijack via: ssh-add -l",
+    "remediation": "chmod 0700 $(dirname <TEMP>/agent.sock)",
+    "compliance_tag": "CIS-Linux-5.2.20 / NIST-AC-17"
+  }
+]

@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #187 — M11 Wave 1 (1/19): `ssh_keys` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/ssh_keys_test.go`, `scanners/testdata/char_ssh_keys.json`)
+**Impact:** 🔧 First Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/DAC/JSON-snapshot characterization tests for `scanners/ssh_keys.go` without modifying production code
+
+- **M11 Wave 1 (1/19) — `ssh_keys` Characterization (`scanners/ssh_keys_test.go`, `scanners/testdata/char_ssh_keys.json`):** Added `TestSSHKeys` covering writable `SSH_AUTH_SOCK` positive detection (`T0.5.1`), read-only/non-writable boundary (`T0.5.2`), empty/missing paths (`T0.5.3`), permission-denied directory degradation (`T0.5.6`), dangling/self-referential symlinks (`T0.5.7`), `isWritableBy` DAC ownership/mode combinations (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`), while recording pre-M12 seams/DAC gaps in `docs/refactor/STATE.json`.
+
+**Files changed:** `scanners/ssh_keys_test.go` *(new)*, `scanners/testdata/char_ssh_keys.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #186 — Milestone M10 Complete: AST Standards Gate with Shrink-Only Baseline & Package Boundaries (`docs/refactor/STATE.json`, `docs/refactor/M10-standards-gate.md`, `refactoring_plan.md`)
 **Impact:** 🎉 **Milestone M10 DONE (11/15 milestones complete)** — `scripts/enforce_standards.go` `main()` decomposed below 60 lines (`33L`), AST function/closure length enforcement (`<= 80` lines) wired with shrink-only `scripts/length_baseline.txt`, unidirectional package-dependency boundaries enforced (`models ↛ scanners/core/cmd`, `scanners ↛ core/cmd`, `core ↛ cmd`), and `T3.2.1–T3.2.14` green
 
