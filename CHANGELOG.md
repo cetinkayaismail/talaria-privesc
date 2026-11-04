@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #196 — M11 Wave 1 (10/19): `fileperms_exploit` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/fileperms_exploit_test.go`, `scanners/testdata/char_fileperms_exploit.json`)
+**Impact:** 🔧 Tenth Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/symlink/JSON-snapshot characterization tests for `scanners/fileperms_exploit.go` without modifying production code
+
+- **M11 Wave 1 (10/19) — `fileperms_exploit` Characterization (`scanners/fileperms_exploit_test.go`, `scanners/testdata/char_fileperms_exploit.json`):** Added `TestFilePermissionsExploit` covering `isLikelyScript`, `findRelativeCommands` (`cat`, `tar`, `cp`, `mv`, `rm`, `grep`), and `findBinaryRelativeCommands` (space- and null-terminated relative binary strings) (`T0.5.1`), non-script/absolute-path negative guards (`T0.5.2`), empty/missing files (`T0.5.3`), 100-line/100 KB bounds, CRLF, and binary garbage (`T0.5.4`), `> 64 KiB` long-line regression (`T0.5.5`), permission denied (`T0.5.6`), dangling/self-referential symlinks (`T0.5.7`), `ScanFilePermissionsExploit` host smoke run (`T0.5.8`), and JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/fileperms_exploit_test.go` *(new)*, `scanners/testdata/char_fileperms_exploit.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #195 — M11 Wave 1 (9/19): `sessions` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/sessions_test.go`, `scanners/testdata/char_sessions.json`)
 **Impact:** 🔧 Ninth Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/DAC/symlink/JSON-snapshot characterization tests for `scanners/sessions.go` without modifying production code
 

@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M11",
- "next_subpart": "M11 Wave 1 (10/19): characterization for `fileperms_exploit` (`scanners/fileperms_exploit.go`).",
+ "next_subpart": "M11 Wave 1 (11/19): characterization for `filepermissions` (`scanners/filepermissions.go`).",
  "status": {
   "M00": "done",
   "M01": "done",
@@ -54,6 +54,7 @@
   "cronjobs: hardcoded cronPaths, /etc/anacrontab, and systemdPaths (M12)",
   "sudo: checkSudoDanger substring ALL matches /usr/bin/killall, wall (M13)",
   "container: hardcoded /.dockerenv, /proc/*, and /etc/dbus-1/system.d paths (M14)",
-  "sessions: hardcoded /tmp/tmux-* and /var/run/screen paths in ScanSessionHijack (M13)"
+  "sessions: hardcoded /tmp/tmux-* and /var/run/screen paths in ScanSessionHijack (M13)",
+  "fileperms_exploit: hardcoded searchDirs; systemSUIDs key-existence skips suid-env:false; findRelativeCommands matches comments (M14)"
  ]
 }
