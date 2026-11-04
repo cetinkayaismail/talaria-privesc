@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #190 — M11 Wave 1 (4/19): `pam` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/pam_test.go`, `scanners/testdata/char_pam.json`)
+**Impact:** 🔧 Fourth Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/DAC/JSON-snapshot characterization tests for `scanners/pam.go` via the `pamSecurityDirs` seam without modifying production code
+
+- **M11 Wave 1 (4/19) — `pam` Characterization (`scanners/pam_test.go`, `scanners/testdata/char_pam.json`):** Added `TestPAM` covering writable custom `.so` PAM module detection (`pam_module_writable`, `CRITICAL`) (`T0.5.1`), read-only module FP guard (`T0.5.2`), empty/missing security directories (`T0.5.3`), permission-denied directory degradation (`T0.5.6`), dangling and self-referential symlinks (`T0.5.7`), `getFileOwnership` and POSIX DAC precedence (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/pam_test.go` *(new)*, `scanners/testdata/char_pam.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #189 — M11 Wave 1 (3/19): `writeable` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/writeable_test.go`, `scanners/testdata/char_writeable.json`)
 **Impact:** 🔧 Third Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/shebang/DAC/symlink/JSON-snapshot characterization tests for `scanners/writeable.go` without modifying production code
 

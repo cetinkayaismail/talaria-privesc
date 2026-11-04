@@ -1,0 +1,12 @@
+[
+  {
+    "path": "<TEMP_SEC>/pam_test.so",
+    "type": "pam_module_writable",
+    "risk_level": "CRITICAL",
+    "reason": "PAM module pam_test.so referenced in <PAM_SERVICE> is writable",
+    "exploit_hint": "Overwrite <TEMP_SEC>/pam_test.so with a custom malicious shared library",
+    "remediation": "chown root:root <TEMP_SEC>/pam_test.so && chmod 0755 <TEMP_SEC>/pam_test.so",
+    "compliance_tag": "CIS-Linux-5.3.3 / NIST-SI-7",
+    "is_dangerous": true
+  }
+]
