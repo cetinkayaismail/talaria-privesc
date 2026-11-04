@@ -1,0 +1,50 @@
+[
+  {
+    "path": "<TEMP>/deploy.sh",
+    "owner_uid": 1000,
+    "current_user_owns": false,
+    "is_executable": true,
+    "is_dangerous": true,
+    "type": "Writable (Other User)",
+    "risk_level": "HIGH",
+    "reason": "Writable executable owned by another user. High risk of lateral movement.",
+    "remediation": "chmod o-w,g-w <TEMP>/deploy.sh",
+    "compliance_tag": "CIS-Linux-6.2.11 / NIST-AC-6"
+  },
+  {
+    "path": "<TEMP>/plain.txt",
+    "owner_uid": 1000,
+    "current_user_owns": false,
+    "is_executable": false,
+    "is_dangerous": false,
+    "type": "Writable (Other User)",
+    "risk_level": "MEDIUM",
+    "reason": "Writable file owned by another user. Can be modified for lateral movement.",
+    "remediation": "chmod o-w,g-w <TEMP>/plain.txt",
+    "compliance_tag": "CIS-Linux-6.2.11 / NIST-AC-6"
+  },
+  {
+    "path": "<TEMP>/python_runner.cfg",
+    "owner_uid": 1000,
+    "current_user_owns": false,
+    "is_executable": false,
+    "is_dangerous": true,
+    "type": "Writable (Other User)",
+    "risk_level": "HIGH",
+    "reason": "Writable file owned by another user. Can be modified for lateral movement.",
+    "remediation": "chmod o-w,g-w <TEMP>/python_runner.cfg",
+    "compliance_tag": "CIS-Linux-6.2.11 / NIST-AC-6"
+  },
+  {
+    "path": "<TEMP>/script.log",
+    "owner_uid": 1000,
+    "current_user_owns": false,
+    "is_executable": true,
+    "is_dangerous": true,
+    "type": "Writable (Other User)",
+    "risk_level": "HIGH",
+    "reason": "Writable executable owned by another user. High risk of lateral movement.",
+    "remediation": "chmod o-w,g-w <TEMP>/script.log",
+    "compliance_tag": "CIS-Linux-6.2.11 / NIST-AC-6"
+  }
+]

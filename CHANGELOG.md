@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #189 — M11 Wave 1 (3/19): `writeable` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/writeable_test.go`, `scanners/testdata/char_writeable.json`)
+**Impact:** 🔧 Third Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/shebang/DAC/symlink/JSON-snapshot characterization tests for `scanners/writeable.go` without modifying production code
+
+- **M11 Wave 1 (3/19) — `writeable` Characterization (`scanners/writeable_test.go`, `scanners/testdata/char_writeable.json`):** Added `TestWriteable` covering `ScanWriteable` SUID writable (`CRITICAL`) and other-user writable executables, dangerous binary keyword matches, and shebang-verified `.log` scripts (`T0.5.1`), read-only, C1 `/tmp` noise filter, and non-shebang `.pid`/`.lock`/`.sock`/`.log`/zero-byte executable classification guards (`T0.5.2`), empty/missing roots (`T0.5.3`), `hasShebang` edge cases (`T0.5.4`), permission denied (`T0.5.6`), symlink loop/dangling skip (`T0.5.7`), POSIX DAC combinations (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/writeable_test.go` *(new)*, `scanners/testdata/char_writeable.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #188 — M11 Wave 1 (2/19): `network` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/network_test.go`, `scanners/testdata/char_network.json`)
 **Impact:** 🔧 Second Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/JSON-snapshot characterization tests for `scanners/network.go` without modifying production code
 

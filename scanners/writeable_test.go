@@ -1,0 +1,622 @@
+package scanners
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"syscall"
+	"testing"
+)
+
+func TestWriteable(t *testing.T) {
+	t.Run("T0.5.1_Positive_SUID_Writable", testWriteablePositiveSUID)
+	t.Run("T0.5.1_Positive_OtherUser", testWriteablePositiveOtherUser)
+	t.Run("T0.5.2_Negative_ReadOnly", testWriteableNegativeReadOnly)
+	t.Run("T0.5.2_Negative_TempDirFilter", testWriteableNegativeTempDirFilter)
+	t.Run("T0.5.2_Negative_ExecutableGuards", testWriteableNegativeExecutableGuards)
+	t.Run("T0.5.3_EmptyAndMissingPath", testWriteableEmptyAndMissingPath)
+	t.Run("T0.5.4_HasShebang", testWriteableHasShebang)
+	t.Run("T0.5.6_PermissionDenied", testWriteablePermissionDenied)
+	t.Run("T0.5.7_Symlinks", testWriteableSymlinks)
+	t.Run("T0.5.9_DACCombinations", testWriteableDACCombinations)
+	t.Run("T0.5.10_ResultLevelGolden", testWriteableResultLevelGolden)
+	t.Run("Auxiliary_Scanners", testWriteableAuxiliaryScanners)
+}
+
+// testWriteablePositiveSUID tests detection of writable SUID binaries (T0.5.1).
+func testWriteablePositiveSUID(t *testing.T) {
+	tmpDir := t.TempDir()
+	binPath := filepath.Join(tmpDir, "suid_bin")
+	if err := os.WriteFile(binPath, []byte("#!/bin/sh\necho suid\n"), 0755); err != nil {
+		t.Fatalf("failed to write suid_bin: %v", err)
+	}
+	if err := os.Chmod(binPath, os.ModeSetuid|0755); err != nil {
+		t.Skipf("cannot set SUID bit: %v", err)
+	}
+
+	fi, err := os.Stat(binPath)
+	if err != nil || fi.Mode()&os.ModeSetuid == 0 {
+		t.Skip("filesystem ignores SUID bit")
+	}
+
+	// ScanWriteable filters out paths starting with /tmp/ when owned by current user.
+	// Pass a relative path so strings.HasPrefix(path, "/tmp/") is false.
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("os.Getwd failed: %v", err)
+	}
+	relRoot, err := filepath.Rel(wd, tmpDir)
+	if err != nil {
+		t.Fatalf("filepath.Rel failed: %v", err)
+	}
+
+	results, err := ScanWriteable(relRoot)
+	if err != nil {
+		t.Fatalf("ScanWriteable returned error: %v", err)
+	}
+
+	var matched *WriteableResult
+	for i := range results {
+		if filepath.Base(results[i].Path) == "suid_bin" {
+			matched = &results[i]
+			break
+		}
+	}
+
+	if matched == nil {
+		t.Fatalf("expected SUID Writable finding for suid_bin, got none in %v", results)
+	}
+	if matched.Type != "SUID Writable" {
+		t.Errorf("expected Type 'SUID Writable', got %q", matched.Type)
+	}
+	if matched.RiskLevel != "CRITICAL" {
+		t.Errorf("expected RiskLevel 'CRITICAL', got %q", matched.RiskLevel)
+	}
+	if !matched.IsDangerous {
+		t.Errorf("expected IsDangerous true, got false")
+	}
+	if !matched.CurrentUserOwns {
+		t.Errorf("expected CurrentUserOwns true, got false")
+	}
+	if matched.ComplianceTag != "CIS-Linux-6.1.13 / NIST-AC-6(1)" {
+		t.Errorf("unexpected ComplianceTag %q", matched.ComplianceTag)
+	}
+}
+
+// testWriteablePositiveOtherUser tests detection of writable other-user files (T0.5.1).
+func testWriteablePositiveOtherUser(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("skipping other-user test when running as root")
+	}
+
+	InitUserContext()
+	origCtx := cachedUserCtx
+	cachedUserCtx = &UserContext{
+		UID:  os.Getuid() + 5000,
+		GID:  os.Getgid() + 5000,
+		GIDs: map[int]bool{os.Getgid(): true},
+	}
+	t.Cleanup(func() {
+		cachedUserCtx = origCtx
+	})
+
+	tmpDir := t.TempDir()
+
+	deploySh := filepath.Join(tmpDir, "deploy.sh")
+	if err := os.WriteFile(deploySh, []byte("#!/bin/sh\necho deploy\n"), 0775); err != nil {
+		t.Fatalf("failed to create deploy.sh: %v", err)
+	}
+	_ = os.Chmod(deploySh, 0775)
+
+	pyCfg := filepath.Join(tmpDir, "python_runner.cfg")
+	if err := os.WriteFile(pyCfg, []byte("config=true\n"), 0666); err != nil {
+		t.Fatalf("failed to create python_runner.cfg: %v", err)
+	}
+	_ = os.Chmod(pyCfg, 0666)
+
+	plainTxt := filepath.Join(tmpDir, "plain.txt")
+	if err := os.WriteFile(plainTxt, []byte("plain text content\n"), 0666); err != nil {
+		t.Fatalf("failed to create plain.txt: %v", err)
+	}
+	_ = os.Chmod(plainTxt, 0666)
+
+	scriptLog := filepath.Join(tmpDir, "script.log")
+	if err := os.WriteFile(scriptLog, []byte("#!/bin/sh\necho log\n"), 0777); err != nil {
+		t.Fatalf("failed to create script.log: %v", err)
+	}
+	_ = os.Chmod(scriptLog, 0777)
+
+	results, err := ScanWriteable(tmpDir)
+	if err != nil {
+		t.Fatalf("ScanWriteable returned error: %v", err)
+	}
+
+	byName := make(map[string]WriteableResult)
+	for _, r := range results {
+		byName[filepath.Base(r.Path)] = r
+	}
+
+	// 1. deploy.sh: executable script -> HIGH risk, dangerous, executable
+	if r, ok := byName["deploy.sh"]; !ok {
+		t.Errorf("missing result for deploy.sh")
+	} else {
+		if r.Type != "Writable (Other User)" {
+			t.Errorf("deploy.sh: expected Type 'Writable (Other User)', got %q", r.Type)
+		}
+		if r.RiskLevel != "HIGH" {
+			t.Errorf("deploy.sh: expected RiskLevel 'HIGH', got %q", r.RiskLevel)
+		}
+		if !r.IsDangerous {
+			t.Errorf("deploy.sh: expected IsDangerous true")
+		}
+		if !r.IsExecutable {
+			t.Errorf("deploy.sh: expected IsExecutable true")
+		}
+	}
+
+	// 2. python_runner.cfg: non-executable config matching dangerousBinaries ("python") -> HIGH risk, dangerous, not executable
+	if r, ok := byName["python_runner.cfg"]; !ok {
+		t.Errorf("missing result for python_runner.cfg")
+	} else {
+		if r.Type != "Writable (Other User)" {
+			t.Errorf("python_runner.cfg: expected Type 'Writable (Other User)', got %q", r.Type)
+		}
+		if r.RiskLevel != "HIGH" {
+			t.Errorf("python_runner.cfg: expected RiskLevel 'HIGH', got %q", r.RiskLevel)
+		}
+		if !r.IsDangerous {
+			t.Errorf("python_runner.cfg: expected IsDangerous true")
+		}
+		if r.IsExecutable {
+			t.Errorf("python_runner.cfg: expected IsExecutable false")
+		}
+	}
+
+	// 3. plain.txt: non-executable plain file -> MEDIUM risk, not dangerous, not executable
+	if r, ok := byName["plain.txt"]; !ok {
+		t.Errorf("missing result for plain.txt")
+	} else {
+		if r.Type != "Writable (Other User)" {
+			t.Errorf("plain.txt: expected Type 'Writable (Other User)', got %q", r.Type)
+		}
+		if r.RiskLevel != "MEDIUM" {
+			t.Errorf("plain.txt: expected RiskLevel 'MEDIUM', got %q", r.RiskLevel)
+		}
+		if r.IsDangerous {
+			t.Errorf("plain.txt: expected IsDangerous false")
+		}
+		if r.IsExecutable {
+			t.Errorf("plain.txt: expected IsExecutable false")
+		}
+	}
+
+	// 4. script.log: .log extension with mode 0777 and shebang -> executable guard confirms shebang -> HIGH risk, dangerous, executable
+	if r, ok := byName["script.log"]; !ok {
+		t.Errorf("missing result for script.log")
+	} else {
+		if r.Type != "Writable (Other User)" {
+			t.Errorf("script.log: expected Type 'Writable (Other User)', got %q", r.Type)
+		}
+		if r.RiskLevel != "HIGH" {
+			t.Errorf("script.log: expected RiskLevel 'HIGH', got %q", r.RiskLevel)
+		}
+		if !r.IsDangerous {
+			t.Errorf("script.log: expected IsDangerous true")
+		}
+		if !r.IsExecutable {
+			t.Errorf("script.log: expected IsExecutable true")
+		}
+	}
+}
+
+// testWriteableNegativeReadOnly tests that read-only files produce 0 findings (T0.5.2).
+func testWriteableNegativeReadOnly(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	roFile := filepath.Join(tmpDir, "readonly.txt")
+	if err := os.WriteFile(roFile, []byte("read only\n"), 0444); err != nil {
+		t.Fatalf("failed to write readonly.txt: %v", err)
+	}
+	_ = os.Chmod(roFile, 0444)
+
+	roExec := filepath.Join(tmpDir, "readonly.sh")
+	if err := os.WriteFile(roExec, []byte("#!/bin/sh\necho hi\n"), 0555); err != nil {
+		t.Fatalf("failed to write readonly.sh: %v", err)
+	}
+	_ = os.Chmod(roExec, 0555)
+
+	results, err := ScanWriteable(tmpDir)
+	if err != nil {
+		t.Fatalf("ScanWriteable returned error: %v", err)
+	}
+	if len(results) != 0 {
+		t.Fatalf("expected 0 findings for read-only files, got %d: %v", len(results), results)
+	}
+}
+
+// testWriteableNegativeTempDirFilter tests the C1 noise reduction filter for user-owned temp files (T0.5.2).
+func testWriteableNegativeTempDirFilter(t *testing.T) {
+	InitUserContext()
+	origCtx := cachedUserCtx
+	// Ensure context matches current user UID
+	cachedUserCtx = &UserContext{
+		UID:  os.Getuid(),
+		GID:  os.Getgid(),
+		GIDs: map[int]bool{os.Getgid(): true},
+	}
+	t.Cleanup(func() {
+		cachedUserCtx = origCtx
+	})
+
+	tmpDir := t.TempDir()
+	if !strings.HasPrefix(tmpDir, "/tmp/") && !strings.HasPrefix(tmpDir, "/var/tmp/") && !strings.HasPrefix(tmpDir, "/dev/shm/") {
+		t.Skip("t.TempDir() is not under /tmp, /var/tmp, or /dev/shm")
+	}
+
+	writableFile := filepath.Join(tmpDir, "user_scratch.sh")
+	if err := os.WriteFile(writableFile, []byte("#!/bin/sh\necho hi\n"), 0777); err != nil {
+		t.Fatalf("failed to create writableFile: %v", err)
+	}
+	_ = os.Chmod(writableFile, 0777)
+
+	results, err := ScanWriteable(tmpDir)
+	if err != nil {
+		t.Fatalf("ScanWriteable returned error: %v", err)
+	}
+	if len(results) != 0 {
+		t.Fatalf("expected 0 findings due to C1 temp directory noise filter, got %d: %v", len(results), results)
+	}
+}
+
+// testWriteableNegativeExecutableGuards tests executable guard downgrades for non-shebang files (T0.5.2).
+func testWriteableNegativeExecutableGuards(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("skipping other-user test when running as root")
+	}
+
+	InitUserContext()
+	origCtx := cachedUserCtx
+	cachedUserCtx = &UserContext{
+		UID:  os.Getuid() + 5000,
+		GID:  os.Getgid() + 5000,
+		GIDs: map[int]bool{os.Getgid(): true},
+	}
+	t.Cleanup(func() {
+		cachedUserCtx = origCtx
+	})
+
+	tmpDir := t.TempDir()
+
+	files := map[string][]byte{
+		"empty.sh":       {},
+		"service.pid":    []byte("1234\n"),
+		"app.lock":       []byte("locked\n"),
+		"app.sock":       []byte("socket\n"),
+		"app.socket":     []byte("socket\n"),
+		"app.tmp":        []byte("scratch\n"),
+		"debug.log":      []byte("2026-01-01 OK\n"),
+		".hidden_script": []byte("some commands\n"),
+	}
+
+	for name, content := range files {
+		p := filepath.Join(tmpDir, name)
+		if err := os.WriteFile(p, content, 0777); err != nil {
+			t.Fatalf("failed to create %s: %v", name, err)
+		}
+		_ = os.Chmod(p, 0777)
+	}
+
+	results, err := ScanWriteable(tmpDir)
+	if err != nil {
+		t.Fatalf("ScanWriteable returned error: %v", err)
+	}
+
+	if len(results) != len(files) {
+		t.Fatalf("expected %d findings, got %d", len(files), len(results))
+	}
+
+	for _, r := range results {
+		base := filepath.Base(r.Path)
+		if r.IsExecutable {
+			t.Errorf("%s: expected IsExecutable == false after guard check, got true", base)
+		}
+		if r.IsDangerous {
+			t.Errorf("%s: expected IsDangerous == false, got true", base)
+		}
+		if r.RiskLevel != "MEDIUM" {
+			t.Errorf("%s: expected RiskLevel == 'MEDIUM', got %q", base, r.RiskLevel)
+		}
+	}
+}
+
+// testWriteableEmptyAndMissingPath tests handling of empty and nonexistent roots (T0.5.3).
+func testWriteableEmptyAndMissingPath(t *testing.T) {
+	tmpDir := t.TempDir()
+	results, err := ScanWriteable(tmpDir)
+	if err != nil {
+		t.Fatalf("unexpected error on empty directory: %v", err)
+	}
+	if len(results) != 0 {
+		t.Errorf("expected 0 results on empty directory, got %d", len(results))
+	}
+
+	missing := filepath.Join(tmpDir, "does_not_exist")
+	results, err = ScanWriteable(missing)
+	if err != nil {
+		t.Fatalf("unexpected error on nonexistent directory: %v", err)
+	}
+	if len(results) != 0 {
+		t.Errorf("expected 0 results on nonexistent directory, got %d", len(results))
+	}
+}
+
+// testWriteableHasShebang tests shebang detection across various edge cases (T0.5.4).
+func testWriteableHasShebang(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	cases := []struct {
+		name    string
+		content []byte
+		want    bool
+	}{
+		{"empty", []byte{}, false},
+		{"one_byte_hash", []byte("#"), false},
+		{"two_byte_non_shebang", []byte("//"), false},
+		{"binary_elf", []byte("\x7fELF\x02\x01\x01\x00"), false},
+		{"reverse_shebang", []byte("!#\n"), false},
+		{"valid_shebang_bash", []byte("#!/bin/bash\n"), true},
+		{"valid_shebang_space", []byte("#! /usr/bin/env python3\n"), true},
+		{"valid_shebang_min", []byte("#!"), true},
+	}
+
+	for _, tc := range cases {
+		p := filepath.Join(tmpDir, tc.name)
+		if err := os.WriteFile(p, tc.content, 0644); err != nil {
+			t.Fatalf("failed to write %s: %v", tc.name, err)
+		}
+		if got := hasShebang(p); got != tc.want {
+			t.Errorf("hasShebang(%s) = %v; want %v", tc.name, got, tc.want)
+		}
+	}
+
+	// Nonexistent file test
+	if hasShebang(filepath.Join(tmpDir, "nonexistent")) {
+		t.Errorf("hasShebang(nonexistent) = true; want false")
+	}
+}
+
+// testWriteablePermissionDenied tests graceful handling of unreadable subdirectories (T0.5.6).
+func testWriteablePermissionDenied(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root bypasses filesystem permissions")
+	}
+
+	tmpDir := t.TempDir()
+	locked := filepath.Join(tmpDir, "locked_dir")
+	if err := os.Mkdir(locked, 0755); err != nil {
+		t.Fatalf("failed to mkdir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(locked, "inner.sh"), []byte("#!/bin/sh\n"), 0777); err != nil {
+		t.Fatalf("failed to write inner.sh: %v", err)
+	}
+
+	if err := os.Chmod(locked, 0000); err != nil {
+		t.Skipf("cannot chmod 0000: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = os.Chmod(locked, 0755)
+	})
+
+	// ScanWriteable should complete without panicking
+	_, err := ScanWriteable(tmpDir)
+	if err != nil {
+		t.Fatalf("ScanWriteable returned error on unreadable dir: %v", err)
+	}
+}
+
+// testWriteableSymlinks tests that symlinks are ignored and not traversed (T0.5.7).
+func testWriteableSymlinks(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("skipping other-user test when running as root")
+	}
+
+	InitUserContext()
+	origCtx := cachedUserCtx
+	cachedUserCtx = &UserContext{
+		UID:  os.Getuid() + 5000,
+		GID:  os.Getgid() + 5000,
+		GIDs: map[int]bool{os.Getgid(): true},
+	}
+	t.Cleanup(func() {
+		cachedUserCtx = origCtx
+	})
+
+	tmpDir := t.TempDir()
+
+	target := filepath.Join(tmpDir, "real_target.txt")
+	if err := os.WriteFile(target, []byte("target data"), 0666); err != nil {
+		t.Fatalf("failed to write real_target.txt: %v", err)
+	}
+	_ = os.Chmod(target, 0666)
+
+	symlink := filepath.Join(tmpDir, "link_to_target")
+	if err := os.Symlink(target, symlink); err != nil {
+		t.Skipf("cannot create symlink: %v", err)
+	}
+
+	dangling := filepath.Join(tmpDir, "dangling_link")
+	if err := os.Symlink(filepath.Join(tmpDir, "nonexistent"), dangling); err != nil {
+		t.Skipf("cannot create dangling symlink: %v", err)
+	}
+
+	loopA := filepath.Join(tmpDir, "loopA")
+	loopB := filepath.Join(tmpDir, "loopB")
+	_ = os.Symlink(loopB, loopA)
+	_ = os.Symlink(loopA, loopB)
+
+	results, err := ScanWriteable(tmpDir)
+	if err != nil {
+		t.Fatalf("ScanWriteable returned error: %v", err)
+	}
+
+	foundReal := false
+	for _, r := range results {
+		base := filepath.Base(r.Path)
+		if base == "link_to_target" || base == "dangling_link" || base == "loopA" || base == "loopB" {
+			t.Errorf("symlink %s was improperly included in findings", base)
+		}
+		if base == "real_target.txt" {
+			foundReal = true
+		}
+	}
+	if !foundReal {
+		t.Errorf("expected finding for real_target.txt")
+	}
+}
+
+// testWriteableDACCombinations tests POSIX DAC evaluation order in UserContext.CanWrite (T0.5.9).
+func testWriteableDACCombinations(t *testing.T) {
+	// 1. Root context (UID 0) can write to any file regardless of mode
+	rootCtx := &UserContext{UID: 0, GID: 0}
+	if !rootCtx.CanWrite(1000, 1000, 0000) {
+		t.Errorf("root context expected to have write permission for mode 0000")
+	}
+
+	// 2. Owner match (UID matches file UID): checks ONLY owner write bit (S_IWUSR)
+	ownerCtx := &UserContext{UID: 1000, GID: 1000}
+	// Mode 0002 has world write but NOT owner write bit: POSIX requires denying write access
+	if ownerCtx.CanWrite(1000, 2000, syscall.S_IWOTH) {
+		t.Errorf("owner match with mode 0002 must return false under POSIX DAC")
+	}
+	// Mode 0200 has owner write bit
+	if !ownerCtx.CanWrite(1000, 2000, syscall.S_IWUSR) {
+		t.Errorf("owner match with mode 0200 must return true")
+	}
+
+	// 3. Group match (UID does not match, but GID matches): checks ONLY group write bit (S_IWGRP)
+	groupCtx := &UserContext{
+		UID:  1000,
+		GID:  2000,
+		GIDs: map[int]bool{2000: true, 3000: true},
+	}
+	// Mode 0002 has world write but NOT group write bit: POSIX requires denying write access
+	if groupCtx.CanWrite(5000, 2000, syscall.S_IWOTH) {
+		t.Errorf("group match with mode 0002 must return false under POSIX DAC")
+	}
+	// Mode 0020 has group write bit
+	if !groupCtx.CanWrite(5000, 2000, syscall.S_IWGRP) {
+		t.Errorf("group match with mode 0020 must return true")
+	}
+	// Secondary group in GIDs map
+	if !groupCtx.CanWrite(5000, 3000, syscall.S_IWGRP) {
+		t.Errorf("secondary group match in GIDs map must return true")
+	}
+
+	// 4. Other (neither UID nor GID matches): checks other write bit (S_IWOTH)
+	otherCtx := &UserContext{
+		UID:  1000,
+		GID:  1000,
+		GIDs: map[int]bool{1000: true},
+	}
+	if !otherCtx.CanWrite(5000, 5000, syscall.S_IWOTH) {
+		t.Errorf("other match with mode 0002 must return true")
+	}
+	if otherCtx.CanWrite(5000, 5000, syscall.S_IWUSR|syscall.S_IWGRP) {
+		t.Errorf("other match with mode 0220 must return false")
+	}
+}
+
+// testWriteableResultLevelGolden compares normalized results to JSON golden (T0.5.10).
+func testWriteableResultLevelGolden(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("skipping golden test when running as root")
+	}
+
+	InitUserContext()
+	origCtx := cachedUserCtx
+	cachedUserCtx = &UserContext{
+		UID:  os.Getuid() + 5000,
+		GID:  os.Getgid() + 5000,
+		GIDs: map[int]bool{os.Getgid(): true},
+	}
+	t.Cleanup(func() {
+		cachedUserCtx = origCtx
+	})
+
+	tmpDir := t.TempDir()
+
+	deploySh := filepath.Join(tmpDir, "deploy.sh")
+	if err := os.WriteFile(deploySh, []byte("#!/bin/sh\necho deploy\n"), 0775); err != nil {
+		t.Fatalf("failed to create deploy.sh: %v", err)
+	}
+	_ = os.Chmod(deploySh, 0775)
+
+	plainTxt := filepath.Join(tmpDir, "plain.txt")
+	if err := os.WriteFile(plainTxt, []byte("plain text content\n"), 0666); err != nil {
+		t.Fatalf("failed to create plain.txt: %v", err)
+	}
+	_ = os.Chmod(plainTxt, 0666)
+
+	pyCfg := filepath.Join(tmpDir, "python_runner.cfg")
+	if err := os.WriteFile(pyCfg, []byte("config=true\n"), 0666); err != nil {
+		t.Fatalf("failed to create python_runner.cfg: %v", err)
+	}
+	_ = os.Chmod(pyCfg, 0666)
+
+	scriptLog := filepath.Join(tmpDir, "script.log")
+	if err := os.WriteFile(scriptLog, []byte("#!/bin/sh\necho log\n"), 0777); err != nil {
+		t.Fatalf("failed to create script.log: %v", err)
+	}
+	_ = os.Chmod(scriptLog, 0777)
+
+	results, err := ScanWriteable(tmpDir)
+	if err != nil {
+		t.Fatalf("ScanWriteable returned error: %v", err)
+	}
+
+	sort.Slice(results, func(i, j int) bool {
+		return results[i].Path < results[j].Path
+	})
+
+	for i := range results {
+		results[i].Path = strings.ReplaceAll(results[i].Path, tmpDir, "<TEMP>")
+		results[i].Remediation = strings.ReplaceAll(results[i].Remediation, tmpDir, "<TEMP>")
+		results[i].OwnerUID = 1000
+	}
+
+	buf := &bytes.Buffer{}
+	enc := json.NewEncoder(buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(results); err != nil {
+		t.Fatalf("failed to encode results: %v", err)
+	}
+
+	goldenPath := filepath.Join("testdata", "char_writeable.json")
+	wantBytes, err := os.ReadFile(goldenPath)
+	if err != nil {
+		t.Fatalf("failed to read golden file %s: %v", goldenPath, err)
+	}
+
+	gotStr := strings.TrimSpace(buf.String())
+	wantStr := strings.TrimSpace(string(wantBytes))
+	if gotStr != wantStr {
+		t.Fatalf("result golden mismatch for %s:\n--- GOT ---\n%s\n--- WANT ---\n%s", goldenPath, gotStr, wantStr)
+	}
+}
+
+// testWriteableAuxiliaryScanners verifies that auxiliary scanners in writeable.go run without crashing.
+func testWriteableAuxiliaryScanners(t *testing.T) {
+	if _, err := ScanSystemdGenerators(); err != nil {
+		t.Errorf("ScanSystemdGenerators returned unexpected error: %v", err)
+	}
+	if _, err := ScanWritableServices(); err != nil {
+		t.Errorf("ScanWritableServices returned unexpected error: %v", err)
+	}
+	if _, err := ScanMotdProfiledHijack(); err != nil {
+		t.Errorf("ScanMotdProfiledHijack returned unexpected error: %v", err)
+	}
+}
