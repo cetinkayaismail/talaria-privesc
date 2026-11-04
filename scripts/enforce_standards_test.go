@@ -453,6 +453,124 @@ func TestT3_2_8_BaselinedFunctionGrowthFails(t *testing.T) {
 	}
 }
 
+func TestT3_2_9_ModelsImportingForbiddenPackagesFails(t *testing.T) {
+	fset := token.NewFileSet()
+
+	// 1. Fixture testdata/pkg_models_bad.go audited as package "models"
+	badFixture := filepath.Join("testdata", "pkg_models_bad.go")
+	fails := auditGoFile(fset, "models", badFixture)
+	if len(fails) != 3 {
+		t.Fatalf("expected 3 failures for models importing scanners, core, cmd, got %d: %v", len(fails), fails)
+	}
+
+	expectedPackages := []string{"talaria/scanners", "talaria/core", "talaria/cmd"}
+	for _, expectedPkg := range expectedPackages {
+		found := false
+		for _, f := range fails {
+			if strings.Contains(f, "[PKG-BOUNDARY]") &&
+				strings.Contains(f, "(package models)") &&
+				strings.Contains(f, "imports forbidden package "+expectedPkg) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("expected failure for importing %s, got failures: %v", expectedPkg, fails)
+		}
+	}
+
+	// 2. Subpackages under forbidden trees should also fail
+	srcSub := `package models
+import (
+	_ "talaria/scanners/network"
+	_ "talaria/core/engine"
+	_ "talaria/cmd/cli"
+)
+`
+	nodeSub, err := parser.ParseFile(fset, "models/sub.go", srcSub, 0)
+	if err != nil {
+		t.Fatalf("failed to parse subpkg test: %v", err)
+	}
+	subFails := auditFileImports(nodeSub, "models", "models/sub.go")
+	if len(subFails) != 3 {
+		t.Fatalf("expected 3 failures for models importing subpackages, got %d: %v", len(subFails), subFails)
+	}
+	for _, f := range subFails {
+		if !strings.Contains(f, "[PKG-BOUNDARY]") {
+			t.Errorf("expected [PKG-BOUNDARY] failure, got: %s", f)
+		}
+	}
+
+	// 3. _test.go file in models is ignored by package boundary check
+	testFixture := filepath.Join("testdata", "pkg_models_test.go")
+	testFails := auditGoFile(fset, "models", testFixture)
+	if len(testFails) != 0 {
+		t.Fatalf("expected 0 failures for _test.go file in models (ignored by boundary check), got %d: %v", len(testFails), testFails)
+	}
+}
+
+func TestT3_2_10_ScannersAndCoreForbiddenImportsFail(t *testing.T) {
+	fset := token.NewFileSet()
+
+	// 1. scanners importing core or cmd fails
+	scannersFixture := filepath.Join("testdata", "pkg_scanners_bad.go")
+	scannersFails := auditGoFile(fset, "scanners", scannersFixture)
+	if len(scannersFails) != 2 {
+		t.Fatalf("expected 2 failures for scanners importing core and cmd, got %d: %v", len(scannersFails), scannersFails)
+	}
+	for _, forbidden := range []string{"talaria/core", "talaria/cmd"} {
+		found := false
+		for _, f := range scannersFails {
+			if strings.Contains(f, "[PKG-BOUNDARY]") &&
+				strings.Contains(f, "(package scanners)") &&
+				strings.Contains(f, "imports forbidden package "+forbidden) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("expected scanners failure for %s, got: %v", forbidden, scannersFails)
+		}
+	}
+
+	// 2. core importing cmd fails
+	coreFixture := filepath.Join("testdata", "pkg_core_bad.go")
+	coreFails := auditGoFile(fset, "core", coreFixture)
+	if len(coreFails) != 1 {
+		t.Fatalf("expected 1 failure for core importing cmd, got %d: %v", len(coreFails), coreFails)
+	}
+	if !strings.Contains(coreFails[0], "[PKG-BOUNDARY]") ||
+		!strings.Contains(coreFails[0], "(package core)") ||
+		!strings.Contains(coreFails[0], "imports forbidden package talaria/cmd") {
+		t.Fatalf("unexpected core failure message: %s", coreFails[0])
+	}
+}
+
+func TestT3_2_11_AllowedPackageImportDirectionsPass(t *testing.T) {
+	fset := token.NewFileSet()
+
+	// 1. cmd -> talaria/core, talaria/scanners, talaria/models
+	cmdFixture := filepath.Join("testdata", "pkg_allowed_cmd.go")
+	cmdFails := auditGoFile(fset, "cmd", cmdFixture)
+	if len(cmdFails) != 0 {
+		t.Errorf("expected 0 failures for cmd allowed imports, got: %v", cmdFails)
+	}
+
+	// 2. scanners -> talaria/models, talaria/internal/walkpool
+	scannersFixture := filepath.Join("testdata", "pkg_allowed_scanners.go")
+	scannersFails := auditGoFile(fset, "scanners", scannersFixture)
+	if len(scannersFails) != 0 {
+		t.Errorf("expected 0 failures for scanners allowed imports, got: %v", scannersFails)
+	}
+
+	// 3. core -> talaria/scanners, talaria/models
+	coreFixture := filepath.Join("testdata", "pkg_allowed_core.go")
+	coreFails := auditGoFile(fset, "core", coreFixture)
+	if len(coreFails) != 0 {
+		t.Errorf("expected 0 failures for core allowed imports, got: %v", coreFails)
+	}
+}
+
 func TestT3_2_13_SyntaxErrorGoFileFails(t *testing.T) {
 	fixture := filepath.Join("testdata", "syntax_error.go")
 	fset := token.NewFileSet()

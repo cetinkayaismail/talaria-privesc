@@ -111,8 +111,37 @@ func isAllowedImport(importPath string) bool {
 	return false
 }
 
+func isSubOrExact(target, prefix string) bool {
+	return target == prefix || strings.HasPrefix(target, prefix+"/")
+}
+
+func isForbiddenPackageImport(pkg, impPath string) bool {
+	topPkg := strings.TrimPrefix(pkg, "talaria/")
+	if idx := strings.Index(topPkg, "/"); idx != -1 {
+		topPkg = topPkg[:idx]
+	}
+	if idx := strings.Index(topPkg, string(filepath.Separator)); idx != -1 {
+		topPkg = topPkg[:idx]
+	}
+
+	switch topPkg {
+	case "models":
+		return isSubOrExact(impPath, "talaria/scanners") ||
+			isSubOrExact(impPath, "talaria/core") ||
+			isSubOrExact(impPath, "talaria/cmd")
+	case "scanners":
+		return isSubOrExact(impPath, "talaria/core") ||
+			isSubOrExact(impPath, "talaria/cmd")
+	case "core":
+		return isSubOrExact(impPath, "talaria/cmd")
+	default:
+		return false
+	}
+}
+
 func auditFileImports(node *ast.File, pkg, path string) []string {
 	var failures []string
+	isTest := strings.HasSuffix(path, "_test.go")
 	for _, imp := range node.Imports {
 		impPath := strings.Trim(imp.Path.Value, `"`)
 		if impPath == "C" {
@@ -123,6 +152,10 @@ func auditFileImports(node *ast.File, pkg, path string) []string {
 
 		if (pkg == "models" || pkg == "internal") && impPath == "os/exec" {
 			failures = append(failures, fmt.Sprintf("[EXEC-LEAK] %s imports os/exec (exec is prohibited in %s)", path, pkg))
+		}
+
+		if !isTest && isForbiddenPackageImport(pkg, impPath) {
+			failures = append(failures, fmt.Sprintf("[PKG-BOUNDARY] %s (package %s) imports forbidden package %s (architectural boundary violated)", path, pkg, impPath))
 		}
 	}
 	return failures
@@ -238,6 +271,7 @@ func printGateReport(failures []string) int {
 		fmt.Println("🎉 ALL SECURITY & CODE STANDARDS CHECKS PASSED!")
 		fmt.Println("   • Zero third-party dependencies verified")
 		fmt.Println("   • Zero filesystem mutations verified in scanners & core")
+		fmt.Println("   • Architectural package boundaries (models ↛ scanners/core/cmd, scanners ↛ core/cmd, core ↛ cmd) verified")
 		fmt.Println("   • CGO strictly disabled & forbidden")
 		fmt.Println("   • Subprocess execution bounded and context-safe")
 		fmt.Println("   • Unit test coverage verified for core and scanner modules")

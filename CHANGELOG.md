@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #185 — M10.4 Architectural Package-Dependency Boundary Gate (`T3.2.9–T3.2.11`) (`scripts/enforce_standards.go`, `scripts/enforce_standards_test.go`, `scripts/testdata/*`)
+**Impact:** 🔧 Fourth (final) code sub-part of **Milestone M10** (`T3.2.9–T3.2.11`, `R17`) — enforces unidirectional architectural package boundaries (`models ↛ scanners/core/cmd`, `scanners ↛ core/cmd`, `core ↛ cmd`) in `scripts/enforce_standards.go` and completes `T3.2.1–T3.2.14`
+
+- **M10.4 — Unidirectional Package-Dependency Gate (`scripts/enforce_standards.go`):** Added `isSubOrExact` and `isForbiddenPackageImport` into `auditFileImports` for production `.go` files, rejecting forbidden imports from `models` (`talaria/scanners`, `talaria/core`, `talaria/cmd`), `scanners` (`talaria/core`, `talaria/cmd`), and `core` (`talaria/cmd`) with `[PKG-BOUNDARY]` diagnostics while excluding `_test.go` files.
+- **M10.4 — `T3.2.9–T3.2.11` Package Boundary Fixture Suite (`scripts/testdata/*`, `scripts/enforce_standards_test.go`):** Added 7 package-boundary fixture Go files under `scripts/testdata/` (`pkg_models_bad.go`, `pkg_models_test.go`, `pkg_scanners_bad.go`, `pkg_core_bad.go`, `pkg_allowed_cmd.go`, `pkg_allowed_scanners.go`, `pkg_allowed_core.go`) and unit tests `TestT3_2_9_ModelsImportingForbiddenPackagesFails`, `TestT3_2_10_ScannersAndCoreForbiddenImportsFail`, and `TestT3_2_11_AllowedPackageImportDirectionsPass`.
+
+**Files changed:** `scripts/enforce_standards.go`, `scripts/enforce_standards_test.go`, `scripts/testdata/*` *(new)*, `CHANGELOG.md`
+
+---
+
 ### #184 — M10.3 Wire AST Function-Length Gate + Baseline Enforcement & `T3.2.14` (`scripts/enforce_standards.go`, `scripts/enforce_standards_test.go`, `docs/refactor/STATE.json`)
 **Impact:** 🔧 Third sub-part of **Milestone M10** (`T3.2.14`, `R17`) — wires repository-wide AST function/closure length enforcement (`<= 80` lines) with shrink-only `scripts/length_baseline.txt` verification into `scripts/enforce_standards.go` and adds `T3.2.14` repository gate test
 
