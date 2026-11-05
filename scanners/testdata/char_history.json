@@ -1,0 +1,62 @@
+[
+  {
+    "user": "testuser",
+    "history_file": "<TEMP>/.bash_history",
+    "line_number": 1,
+    "command": "export AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE",
+    "risk_level": "CRITICAL",
+    "reason": "Discovered AWS Access Key ID in shell history",
+    "remediation": "history -d 1 (or clear history via 'history -c && rm <TEMP>/.bash_history')",
+    "compliance_tag": "CIS-Linux-5.4.3 / NIST-IA-5"
+  },
+  {
+    "user": "testuser",
+    "history_file": "<TEMP>/.bash_history",
+    "line_number": 2,
+    "command": "curl -H 'Authorization: Bearer secret_bearer_token_xyz123' https://api.internal",
+    "risk_level": "CRITICAL",
+    "reason": "Discovered HTTP Bearer Token in shell history",
+    "remediation": "history -d 2 (or clear history via 'history -c && rm <TEMP>/.bash_history')",
+    "compliance_tag": "CIS-Linux-5.4.3 / NIST-IA-5"
+  },
+  {
+    "user": "testuser",
+    "history_file": "<TEMP>/.bash_history",
+    "line_number": 3,
+    "command": "export DB_PASSWORD=\"SuperSecretDatabasePassword999!\"",
+    "risk_level": "CRITICAL",
+    "reason": "Discovered hardcoded password or credential assignment in shell history",
+    "remediation": "history -d 3 (or clear history via 'history -c && rm <TEMP>/.bash_history')",
+    "compliance_tag": "CIS-Linux-5.4.3 / NIST-IA-5"
+  },
+  {
+    "user": "testuser",
+    "history_file": "<TEMP>/.bash_history",
+    "line_number": 4,
+    "command": "mysql -u root -pUltraSecretMysqlPassword2026!",
+    "risk_level": "CRITICAL",
+    "reason": "Discovered credentials passed as CLI argument in shell history",
+    "remediation": "history -d 4 (or clear history via 'history -c && rm <TEMP>/.bash_history')",
+    "compliance_tag": "CIS-Linux-5.4.3 / NIST-IA-5"
+  },
+  {
+    "user": "testuser",
+    "history_file": "<TEMP>/.bash_history",
+    "line_number": 5,
+    "command": "psql postgresql://appuser:DatabasePasswordSecret999@localhost:5432/main",
+    "risk_level": "CRITICAL",
+    "reason": "Discovered database credentials in command execution history",
+    "remediation": "history -d 5 (or clear history via 'history -c && rm <TEMP>/.bash_history')",
+    "compliance_tag": "CIS-Linux-5.4.3 / NIST-IA-5"
+  },
+  {
+    "user": "testuser",
+    "history_file": "<TEMP>/.bash_history",
+    "line_number": 6,
+    "command": "mysql -u root password=mysql_plain_password",
+    "risk_level": "CRITICAL",
+    "reason": "Discovered hardcoded password or credential assignment in shell history",
+    "remediation": "history -d 6 (or clear history via 'history -c && rm <TEMP>/.bash_history')",
+    "compliance_tag": "CIS-Linux-5.4.3 / NIST-IA-5"
+  }
+]

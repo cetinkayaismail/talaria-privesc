@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #198 — M11 Wave 1 (12/19): `history` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/history_test.go`, `scanners/testdata/char_history.json`)
+**Impact:** 🔧 Twelfth Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/masking/JSON-snapshot characterization tests for `scanners/history.go` without modifying production code
+
+- **M11 Wave 1 (12/19) — `history` Characterization (`scanners/history_test.go`, `scanners/testdata/char_history.json`):** Added `TestHistory` covering AWS keys, Bearer tokens, credential assignments, CLI flags, and DB connection strings across `.bash_history`/`.zsh_history`/`.sh_history`/`.nano_history` (`T0.5.1`), comments, variable expansion, low-entropy, port number, and non-whitelisted CLI flag negative guards (`T0.5.2`), empty/missing files (`T0.5.3`), binary garbage and CRLF (`T0.5.4`), `> 64 KiB` long-line regression (`T0.5.5`), permission denied (`T0.5.6`), valid/dangling/circular symlinks (`T0.5.7`), `ScanHistoryFiles` host smoke run (`T0.5.8`), `maskCredentials` and `AuditCfg.MaskSecrets` toggling (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/history_test.go` *(new)*, `scanners/testdata/char_history.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #197 — M11 Wave 1 (11/19): `filepermissions` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/filepermissions_test.go`, `scanners/testdata/char_filepermissions.json`)
 **Impact:** 🔧 Eleventh Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/DAC/symlink/JSON-snapshot characterization tests for `scanners/filepermissions.go` without modifying production code
 

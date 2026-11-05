@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M11",
- "next_subpart": "M11 Wave 1 (12/19): characterization for `history` (`scanners/history.go`).",
+ "next_subpart": "M11 Wave 1 (13/19): characterization for `polkit` (`scanners/polkit.go`).",
  "status": {
   "M00": "done",
   "M01": "done",
@@ -56,6 +56,7 @@
   "container: hardcoded /.dockerenv, /proc/*, and /etc/dbus-1/system.d paths (M14)",
   "sessions: hardcoded /tmp/tmux-* and /var/run/screen paths in ScanSessionHijack (M13)",
   "fileperms_exploit: hardcoded searchDirs; systemSUIDs key-existence skips suid-env:false; findRelativeCommands matches comments (M14)",
-  "filepermissions: hardcoded system paths in ScanFilePermissions and direct os.Open(/etc/shadow) check (M14)"
+  "filepermissions: hardcoded system paths in ScanFilePermissions and direct os.Open(/etc/shadow) check (M14)",
+  "history: zsh extended history prefix breaks fields[0] CLI tool whitelist; hardcoded CachedSystemUsers in ScanHistoryFiles (M14)"
  ]
 }
