@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #197 — M11 Wave 1 (11/19): `filepermissions` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/filepermissions_test.go`, `scanners/testdata/char_filepermissions.json`)
+**Impact:** 🔧 Eleventh Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/DAC/symlink/JSON-snapshot characterization tests for `scanners/filepermissions.go` without modifying production code
+
+- **M11 Wave 1 (11/19) — `filepermissions` Characterization (`scanners/filepermissions_test.go`, `scanners/testdata/char_filepermissions.json`):** Added `TestFilePermissions` covering world-writable `/etc`, world-readable `shadow` and `sudoers`, user-writable and group-writable files (`T0.5.1`), matching permissions, sticky directories, and safe shadow/sudoers negative boundary guards (`T0.5.2`), missing/empty files (`T0.5.3`), special path characters and 0000 modes (`T0.5.4`), deep nested paths (`T0.5.5`), unreadable directories (`T0.5.6`), valid/dangling/circular symlinks (`T0.5.7`), `ScanFilePermissions` host smoke run (`T0.5.8`), POSIX DAC evaluation order in `checkSingleFile` (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/filepermissions_test.go` *(new)*, `scanners/testdata/char_filepermissions.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #196 — M11 Wave 1 (10/19): `fileperms_exploit` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/fileperms_exploit_test.go`, `scanners/testdata/char_fileperms_exploit.json`)
 **Impact:** 🔧 Tenth Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/symlink/JSON-snapshot characterization tests for `scanners/fileperms_exploit.go` without modifying production code
 
