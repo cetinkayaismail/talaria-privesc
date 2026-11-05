@@ -1,0 +1,47 @@
+[
+  {
+    "file_path": "<TEMP>/50-unconditional-exec.rules",
+    "action": "org.freedesktop.policykit.exec",
+    "authorized": "Any User",
+    "is_dangerous": true,
+    "reason": "CRITICAL: Unconditional root/action authorization granted to any user for: org.freedesktop.policykit.exec",
+    "remediation": "chmod 0644 <TEMP>/50-unconditional-exec.rules && replace polkit.Result.YES with polkit.Result.AUTH_ADMIN",
+    "compliance_tag": "CIS-Linux-5.3.5 / NIST-AC-6"
+  },
+  {
+    "file_path": "<TEMP>/60-apt-update.rules",
+    "action": "org.debian.apt.update-cache",
+    "authorized": "Any User",
+    "is_dangerous": true,
+    "reason": "CRITICAL: Unconditional root/action authorization granted to any user for: org.debian.apt.update-cache",
+    "remediation": "chmod 0644 <TEMP>/60-apt-update.rules && replace polkit.Result.YES with polkit.Result.AUTH_ADMIN",
+    "compliance_tag": "CIS-Linux-5.3.5 / NIST-AC-6"
+  },
+  {
+    "file_path": "<TEMP>/70-devops-group.rules",
+    "action": "org.freedesktop.systemd1.*",
+    "authorized": "Group: devops",
+    "is_dangerous": true,
+    "reason": "Allows passwordless authorization to action: org.freedesktop.systemd1.*",
+    "remediation": "chmod 0644 <TEMP>/70-devops-group.rules && replace polkit.Result.YES with polkit.Result.AUTH_ADMIN",
+    "compliance_tag": "CIS-Linux-5.3.5 / NIST-AC-6"
+  },
+  {
+    "file_path": "<TEMP>/80-user-override.rules",
+    "action": "org.libvirt.api.connect",
+    "authorized": "User: developer",
+    "is_dangerous": true,
+    "reason": "Allows passwordless authorization to action: org.libvirt.api.connect",
+    "remediation": "chmod 0644 <TEMP>/80-user-override.rules && replace polkit.Result.YES with polkit.Result.AUTH_ADMIN",
+    "compliance_tag": "CIS-Linux-5.3.5 / NIST-AC-6"
+  },
+  {
+    "file_path": "<TEMP>/90-multi-grant.rules",
+    "action": "org.freedesktop.accounts.change-own-user-data",
+    "authorized": "Group: docker, User: jenkins",
+    "is_dangerous": true,
+    "reason": "Allows passwordless authorization to action: org.freedesktop.accounts.change-own-user-data",
+    "remediation": "chmod 0644 <TEMP>/90-multi-grant.rules && replace polkit.Result.YES with polkit.Result.AUTH_ADMIN",
+    "compliance_tag": "CIS-Linux-5.3.5 / NIST-AC-6"
+  }
+]

@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #199 — M11 Wave 1 (13/19): `polkit` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/polkit_test.go`, `scanners/testdata/char_polkit.json`)
+**Impact:** 🔧 Thirteenth Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/JS-block/JSON-snapshot characterization tests for `scanners/polkit.go` without modifying production code
+
+- **M11 Wave 1 (13/19) — `polkit` Characterization (`scanners/polkit_test.go`, `scanners/testdata/char_polkit.json`):** Added `TestPolkit` covering unconditional `polkit.Result.YES` / `AUTH_SELF_KEEP` rules, `action.id` equality/regex variants, `subject.isInGroup` and `subject.user` checks, and multi-rule files (`T0.5.1`), administrative group/user whitelists, non-permissive returns, and JS comment stripping negative guards (`T0.5.2`), empty/missing files (`T0.5.3`), unbalanced braces, binary garbage, CRLF, and `extractJavaScriptBlock` unit tests (`T0.5.4`), `> 64 KiB` long-line regression (`T0.5.5`), permission denied (`T0.5.6`), valid/dangling/circular symlinks (`T0.5.7`), `ScanPolkitRules` host smoke run (`T0.5.8`), file modes and remediation formatting (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/polkit_test.go` *(new)*, `scanners/testdata/char_polkit.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #198 — M11 Wave 1 (12/19): `history` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/history_test.go`, `scanners/testdata/char_history.json`)
 **Impact:** 🔧 Twelfth Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/masking/JSON-snapshot characterization tests for `scanners/history.go` without modifying production code
 
