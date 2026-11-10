@@ -1,0 +1,45 @@
+[
+  {
+    "config_path": "<TEMP>/01-writable-basic.conf",
+    "is_writable": true,
+    "risk_level": "CRITICAL",
+    "reason": "Logrotate config '<TEMP>/01-writable-basic.conf' is writable. Injecting 'postrotate' commands causes them to execute as root during the next log rotation.",
+    "remediation": "chown root:root <TEMP>/01-writable-basic.conf && chmod 0644 <TEMP>/01-writable-basic.conf",
+    "compliance_tag": "CIS-Linux-4.2.1 / NIST-AU-9"
+  },
+  {
+    "config_path": "<TEMP>/02-writable-with-postrotate.conf",
+    "is_writable": true,
+    "postrotate_paths": [
+      "<TEMP>/scripts/restart.sh"
+    ],
+    "risk_level": "CRITICAL",
+    "reason": "Logrotate config '<TEMP>/02-writable-with-postrotate.conf' is writable. Injecting 'postrotate' commands causes them to execute as root during the next log rotation. Existing postrotate scripts: <TEMP>/scripts/restart.sh",
+    "remediation": "chown root:root <TEMP>/02-writable-with-postrotate.conf && chmod 0644 <TEMP>/02-writable-with-postrotate.conf",
+    "compliance_tag": "CIS-Linux-4.2.1 / NIST-AU-9"
+  },
+  {
+    "config_path": "<TEMP>/03-readonly-writable-postrotate.conf",
+    "is_writable": false,
+    "postrotate_paths": [
+      "<TEMP>/scripts/vuln_hook.sh"
+    ],
+    "risk_level": "HIGH",
+    "reason": "Logrotate config '<TEMP>/03-readonly-writable-postrotate.conf' references writable postrotate script(s): <TEMP>/scripts/vuln_hook.sh — modifying them causes code execution as root during log rotation.",
+    "remediation": "chown root:root <TEMP>/scripts/vuln_hook.sh && chmod 0755 <TEMP>/scripts/vuln_hook.sh",
+    "compliance_tag": "CIS-Linux-4.2.1 / NIST-SI-7"
+  },
+  {
+    "config_path": "<TEMP>/04-readonly-prerotate-multi.conf",
+    "is_writable": false,
+    "postrotate_paths": [
+      "<TEMP>/scripts/firstaction_vuln.sh",
+      "<TEMP>/scripts/vuln_hook.sh",
+      "<TEMP>/scripts/restart.sh"
+    ],
+    "risk_level": "HIGH",
+    "reason": "Logrotate config '<TEMP>/04-readonly-prerotate-multi.conf' references writable postrotate script(s): <TEMP>/scripts/firstaction_vuln.sh, <TEMP>/scripts/vuln_hook.sh — modifying them causes code execution as root during log rotation.",
+    "remediation": "chown root:root <TEMP>/scripts/firstaction_vuln.sh <TEMP>/scripts/vuln_hook.sh && chmod 0755 <TEMP>/scripts/firstaction_vuln.sh <TEMP>/scripts/vuln_hook.sh",
+    "compliance_tag": "CIS-Linux-4.2.1 / NIST-SI-7"
+  }
+]

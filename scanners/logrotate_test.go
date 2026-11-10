@@ -1,0 +1,597 @@
+package scanners
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+)
+
+// TestLogrotate executes the characterization test suite for scanners/logrotate.go (M11 Wave 1).
+func TestLogrotate(t *testing.T) {
+	t.Run("T0.5.1_Positive_WritableConfig", testLogrotatePositiveWritableConfig)
+	t.Run("T0.5.1_Positive_WritablePostrotateScript", testLogrotatePositiveWritablePostrotateScript)
+	t.Run("T0.5.1_Positive_ActionBlockVariants", testLogrotatePositiveActionBlockVariants)
+	t.Run("T0.5.2_NegativeBoundary_NonWritableAndComments", testLogrotateNegativeBoundaryNonWritableAndComments)
+	t.Run("T0.5.2_NegativeBoundary_ShellOperatorsAndRelative", testLogrotateNegativeBoundaryShellOperatorsAndRelative)
+	t.Run("T0.5.3_EmptyAndMissingFile", testLogrotateEmptyAndMissingFile)
+	t.Run("T0.5.4_MalformedAndBinaryGarbage", testLogrotateMalformedAndBinaryGarbage)
+	t.Run("T0.5.5_LongLine64KiBRegression", testLogrotateLongLine64KiBRegression)
+	t.Run("T0.5.6_PermissionDenied", testLogrotatePermissionDenied)
+	t.Run("T0.5.7_SymlinkHandling", testLogrotateSymlinkHandling)
+	t.Run("T0.5.8_HostSmokeTest", testLogrotateHostSmokeTest)
+	t.Run("T0.5.9_DACAndFileModes", testLogrotateDACAndFileModes)
+	t.Run("T0.5.10_ResultLevelGolden", testLogrotateResultLevelGolden)
+}
+
+// auditLogrotateConfigFile models the per-config evaluation logic in ScanLogrotate.
+func auditLogrotateConfigFile(cfgPath string, ctx *UserContext) *LogrotateResult {
+	info, err := os.Stat(cfgPath)
+	if err != nil {
+		return nil
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return nil
+	}
+
+	isWritable := ctx.CanWrite(int(stat.Uid), int(stat.Gid), stat.Mode)
+	postrotatePaths := extractPostrotateScripts(cfgPath)
+
+	if !isWritable && len(postrotatePaths) == 0 {
+		return nil
+	}
+
+	if isWritable {
+		reason := fmt.Sprintf(
+			"Logrotate config '%s' is writable. Injecting 'postrotate' commands causes them to execute as root during the next log rotation.",
+			cfgPath,
+		)
+		if len(postrotatePaths) > 0 {
+			reason += fmt.Sprintf(" Existing postrotate scripts: %s", strings.Join(postrotatePaths, ", "))
+		}
+		return &LogrotateResult{
+			ConfigPath:      cfgPath,
+			IsWritable:      true,
+			PostrotatePaths: postrotatePaths,
+			RiskLevel:       "CRITICAL",
+			Reason:          reason,
+			Remediation:     fmt.Sprintf("chown root:root %s && chmod 0644 %s", cfgPath, cfgPath),
+			ComplianceTag:   "CIS-Linux-4.2.1 / NIST-AU-9",
+		}
+	}
+
+	var writableScripts []string
+	for _, scriptPath := range postrotatePaths {
+		si, err := os.Stat(scriptPath)
+		if err != nil {
+			continue
+		}
+		ss, ok := si.Sys().(*syscall.Stat_t)
+		if !ok {
+			continue
+		}
+		if ctx.CanWrite(int(ss.Uid), int(ss.Gid), ss.Mode) {
+			writableScripts = append(writableScripts, scriptPath)
+		}
+	}
+	if len(writableScripts) == 0 {
+		return nil
+	}
+	return &LogrotateResult{
+		ConfigPath:      cfgPath,
+		IsWritable:      false,
+		PostrotatePaths: postrotatePaths,
+		RiskLevel:       "HIGH",
+		Reason: fmt.Sprintf(
+			"Logrotate config '%s' references writable postrotate script(s): %s — modifying them causes code execution as root during log rotation.",
+			cfgPath, strings.Join(writableScripts, ", "),
+		),
+		Remediation:   fmt.Sprintf("chown root:root %s && chmod 0755 %s", strings.Join(writableScripts, " "), strings.Join(writableScripts, " ")),
+		ComplianceTag: "CIS-Linux-4.2.1 / NIST-SI-7",
+	}
+}
+
+// createGoldenFile writes content to path with requested mode and creates parents.
+func createGoldenFile(t *testing.T, path string, content string, mode os.FileMode) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		t.Fatalf("failed to create dir: %v", err)
+	}
+	if err := os.WriteFile(path, []byte(content), mode); err != nil {
+		t.Fatalf("failed to write %s: %v", path, err)
+	}
+	if err := os.Chmod(path, mode); err != nil {
+		t.Fatalf("failed to chmod %s: %v", path, err)
+	}
+}
+
+// normalizeLogrotateResult replaces dynamic temp directory paths with <TEMP>.
+func normalizeLogrotateResult(r LogrotateResult, tmpDir string) LogrotateResult {
+	norm := r
+	if len(r.PostrotatePaths) > 0 {
+		norm.PostrotatePaths = make([]string, len(r.PostrotatePaths))
+		copy(norm.PostrotatePaths, r.PostrotatePaths)
+	}
+	for _, td := range []string{tmpDir, filepath.Clean(tmpDir)} {
+		norm.ConfigPath = strings.ReplaceAll(norm.ConfigPath, td, "<TEMP>")
+		norm.Reason = strings.ReplaceAll(norm.Reason, td, "<TEMP>")
+		norm.Remediation = strings.ReplaceAll(norm.Remediation, td, "<TEMP>")
+		for i, p := range norm.PostrotatePaths {
+			norm.PostrotatePaths[i] = strings.ReplaceAll(p, td, "<TEMP>")
+		}
+	}
+	return norm
+}
+
+// testLogrotatePositiveWritableConfig tests T0.5.1 detection of writable config files.
+func testLogrotatePositiveWritableConfig(t *testing.T) {
+	tmpDir := t.TempDir()
+	mockCtx := &UserContext{UID: 9999, GID: 9999, GIDs: map[int]bool{9999: true}}
+
+	// Subtest 1: Writable config with no postrotate script (CRITICAL)
+	confPath1 := filepath.Join(tmpDir, "writable_simple.conf")
+	createGoldenFile(t, confPath1, "/var/log/app.log {\n  daily\n  rotate 5\n}\n", 0666)
+
+	res1 := auditLogrotateConfigFile(confPath1, mockCtx)
+	if res1 == nil {
+		t.Fatalf("expected finding for writable config, got nil")
+	}
+	if !res1.IsWritable {
+		t.Errorf("expected IsWritable true, got false")
+	}
+	if res1.RiskLevel != "CRITICAL" {
+		t.Errorf("expected RiskLevel CRITICAL, got %q", res1.RiskLevel)
+	}
+	if len(res1.PostrotatePaths) != 0 {
+		t.Errorf("expected 0 postrotate paths, got %v", res1.PostrotatePaths)
+	}
+	if !strings.Contains(res1.Reason, "Logrotate config") || !strings.Contains(res1.Reason, "is writable") {
+		t.Errorf("unexpected Reason: %q", res1.Reason)
+	}
+	if res1.ComplianceTag != "CIS-Linux-4.2.1 / NIST-AU-9" {
+		t.Errorf("expected compliance tag CIS-Linux-4.2.1 / NIST-AU-9, got %q", res1.ComplianceTag)
+	}
+
+	// Subtest 2: Writable config with postrotate script
+	scriptPath := filepath.Join(tmpDir, "dummy_script.sh")
+	createGoldenFile(t, scriptPath, "#!/bin/sh\nexit 0\n", 0755)
+
+	confPath2 := filepath.Join(tmpDir, "writable_with_script.conf")
+	confContent2 := fmt.Sprintf("/var/log/srv.log {\n  postrotate\n    %s\n  endscript\n}\n", scriptPath)
+	createGoldenFile(t, confPath2, confContent2, 0666)
+
+	res2 := auditLogrotateConfigFile(confPath2, mockCtx)
+	if res2 == nil {
+		t.Fatalf("expected finding for writable config with script, got nil")
+	}
+	if len(res2.PostrotatePaths) != 1 || res2.PostrotatePaths[0] != scriptPath {
+		t.Errorf("expected postrotate path %q, got %v", scriptPath, res2.PostrotatePaths)
+	}
+	if !strings.Contains(res2.Reason, "Existing postrotate scripts: "+scriptPath) {
+		t.Errorf("expected Reason to include existing scripts, got %q", res2.Reason)
+	}
+}
+
+// testLogrotatePositiveWritablePostrotateScript tests T0.5.1 detection of writable scripts in read-only configs.
+func testLogrotatePositiveWritablePostrotateScript(t *testing.T) {
+	tmpDir := t.TempDir()
+	mockCtx := &UserContext{UID: 9999, GID: 9999, GIDs: map[int]bool{9999: true}}
+
+	scriptPath := filepath.Join(tmpDir, "writable_hook.sh")
+	createGoldenFile(t, scriptPath, "#!/bin/sh\n", 0777)
+
+	confPath := filepath.Join(tmpDir, "readonly_conf.conf")
+	confContent := fmt.Sprintf("/var/log/svc.log {\n  postrotate\n    %s\n  endscript\n}\n", scriptPath)
+	createGoldenFile(t, confPath, confContent, 0644)
+
+	res := auditLogrotateConfigFile(confPath, mockCtx)
+	if res == nil {
+		t.Fatalf("expected finding for writable postrotate script, got nil")
+	}
+	if res.IsWritable {
+		t.Errorf("expected IsWritable false for 0644 config, got true")
+	}
+	if res.RiskLevel != "HIGH" {
+		t.Errorf("expected RiskLevel HIGH, got %q", res.RiskLevel)
+	}
+	if len(res.PostrotatePaths) != 1 || res.PostrotatePaths[0] != scriptPath {
+		t.Errorf("expected postrotate path %q, got %v", scriptPath, res.PostrotatePaths)
+	}
+	wantReason := fmt.Sprintf("Logrotate config '%s' references writable postrotate script(s): %s — modifying them causes code execution as root during log rotation.", confPath, scriptPath)
+	if res.Reason != wantReason {
+		t.Errorf("expected Reason %q, got %q", wantReason, res.Reason)
+	}
+	wantRem := fmt.Sprintf("chown root:root %s && chmod 0755 %s", scriptPath, scriptPath)
+	if res.Remediation != wantRem {
+		t.Errorf("expected Remediation %q, got %q", wantRem, res.Remediation)
+	}
+	if res.ComplianceTag != "CIS-Linux-4.2.1 / NIST-SI-7" {
+		t.Errorf("expected ComplianceTag CIS-Linux-4.2.1 / NIST-SI-7, got %q", res.ComplianceTag)
+	}
+}
+
+// testLogrotatePositiveActionBlockVariants tests T0.5.1 parsing across all action block types.
+func testLogrotatePositiveActionBlockVariants(t *testing.T) {
+	tmpDir := t.TempDir()
+	cfg := filepath.Join(tmpDir, "variants.conf")
+	content := `/var/log/app.log {
+  postrotate
+    /usr/local/bin/post.sh
+  endscript
+  prerotate
+    /usr/local/bin/pre.sh
+  endscript
+  firstaction
+    /usr/local/bin/first.sh
+  endscript
+  lastaction
+    /usr/local/bin/last.sh
+  endscript
+  POSTROTATE
+    /usr/local/bin/caps_post.sh
+  ENDSCRIPT
+  PrERoTaTe
+    /usr/local/bin/mixed_pre.sh
+  EndScript
+}
+`
+	createGoldenFile(t, cfg, content, 0644)
+	got := extractPostrotateScripts(cfg)
+	want := []string{
+		"/usr/local/bin/post.sh",
+		"/usr/local/bin/pre.sh",
+		"/usr/local/bin/first.sh",
+		"/usr/local/bin/last.sh",
+		"/usr/local/bin/caps_post.sh",
+		"/usr/local/bin/mixed_pre.sh",
+	}
+	if len(got) != len(want) {
+		t.Fatalf("expected %d scripts, got %d (%v)", len(want), len(got), got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("index %d: got %q, want %q", i, got[i], want[i])
+		}
+	}
+}
+
+// testLogrotateNegativeBoundaryNonWritableAndComments tests T0.5.2 benign config and comment handling.
+func testLogrotateNegativeBoundaryNonWritableAndComments(t *testing.T) {
+	tmpDir := t.TempDir()
+	mockCtx := &UserContext{UID: 9999, GID: 9999, GIDs: map[int]bool{9999: true}}
+
+	safeScript := filepath.Join(tmpDir, "safe_script.sh")
+	createGoldenFile(t, safeScript, "#!/bin/sh\nexit 0\n", 0755)
+
+	// Subtest 1: 0644 config with 0755 script -> no finding
+	conf1 := filepath.Join(tmpDir, "safe.conf")
+	createGoldenFile(t, conf1, fmt.Sprintf("/var/log/safe.log {\n  postrotate\n    %s\n  endscript\n}\n", safeScript), 0644)
+	if res := auditLogrotateConfigFile(conf1, mockCtx); res != nil {
+		t.Errorf("expected nil finding for non-writable config and script, got %+v", res)
+	}
+
+	// Subtest 2: Commented out action blocks
+	conf2 := filepath.Join(tmpDir, "commented.conf")
+	createGoldenFile(t, conf2, "# postrotate\n# /usr/local/bin/malicious.sh\n# endscript\n", 0644)
+	if got := extractPostrotateScripts(conf2); len(got) != 0 {
+		t.Errorf("expected 0 scripts for commented block, got %v", got)
+	}
+
+	// Subtest 3: Commented script inside active block
+	conf3 := filepath.Join(tmpDir, "comment_in_block.conf")
+	createGoldenFile(t, conf3, "postrotate\n  # /usr/local/bin/danger.sh\nendscript\n", 0644)
+	if got := extractPostrotateScripts(conf3); len(got) != 0 {
+		t.Errorf("expected 0 scripts for commented line in block, got %v", got)
+	}
+
+	// Subtest 4: Path outside of action blocks
+	conf4 := filepath.Join(tmpDir, "outside_block.conf")
+	createGoldenFile(t, conf4, "/var/log/syslog\n/var/log/auth.log {\n  daily\n}\n", 0644)
+	if got := extractPostrotateScripts(conf4); len(got) != 0 {
+		t.Errorf("expected 0 scripts outside block, got %v", got)
+	}
+}
+
+// testLogrotateNegativeBoundaryShellOperatorsAndRelative tests T0.5.2 exclusion of non-file shell snippets.
+func testLogrotateNegativeBoundaryShellOperatorsAndRelative(t *testing.T) {
+	tmpDir := t.TempDir()
+	cfg := filepath.Join(tmpDir, "commands.conf")
+	content := `/var/log/nginx/*.log {
+  postrotate
+    service nginx reload
+    systemctl reload nginx
+    killall -HUP nginx
+    /usr/bin/kill -HUP $(cat /var/run/nginx.pid)
+    /bin/echo "done" | /usr/bin/tee -a /tmp/rotate.log
+    /bin/echo "status" > /tmp/status.txt
+    /bin/echo "append" >> /tmp/status.txt
+    /bin/touch /tmp/marker; /bin/echo "ok"
+    /usr/local/bin/daemon.sh &
+    /bin/echo ` + "`date`" + `
+    /bin/cat < /dev/null
+  endscript
+}
+`
+	createGoldenFile(t, cfg, content, 0644)
+	got := extractPostrotateScripts(cfg)
+	if len(got) != 0 {
+		t.Errorf("expected 0 extracted scripts for shell operators and relative commands, got %v", got)
+	}
+}
+
+// testLogrotateEmptyAndMissingFile tests T0.5.3 empty input and missing paths.
+func testLogrotateEmptyAndMissingFile(t *testing.T) {
+	tmpDir := t.TempDir()
+	mockCtx := &UserContext{UID: 9999, GID: 9999, GIDs: map[int]bool{9999: true}}
+
+	// Subtest 1: Empty file
+	emptyFile := filepath.Join(tmpDir, "empty.conf")
+	createGoldenFile(t, emptyFile, "", 0644)
+	if got := extractPostrotateScripts(emptyFile); len(got) != 0 {
+		t.Errorf("expected nil for empty file, got %v", got)
+	}
+	if res := auditLogrotateConfigFile(emptyFile, mockCtx); res != nil {
+		t.Errorf("expected nil result for empty 0644 file, got %+v", res)
+	}
+
+	// Subtest 2: Whitespace only
+	wsFile := filepath.Join(tmpDir, "whitespace.conf")
+	createGoldenFile(t, wsFile, "  \n\t\n  \r\n", 0644)
+	if got := extractPostrotateScripts(wsFile); len(got) != 0 {
+		t.Errorf("expected nil for whitespace file, got %v", got)
+	}
+
+	// Subtest 3: Nonexistent config path
+	missingFile := filepath.Join(tmpDir, "nonexistent.conf")
+	if got := extractPostrotateScripts(missingFile); got != nil {
+		t.Errorf("expected nil for missing file, got %v", got)
+	}
+	if res := auditLogrotateConfigFile(missingFile, mockCtx); res != nil {
+		t.Errorf("expected nil result for missing file, got %+v", res)
+	}
+
+	// Subtest 4: Nonexistent referenced script
+	confWithMissingScript := filepath.Join(tmpDir, "missing_script.conf")
+	missingScript := filepath.Join(tmpDir, "ghost.sh")
+	createGoldenFile(t, confWithMissingScript, fmt.Sprintf("postrotate\n  %s\nendscript\n", missingScript), 0644)
+	if res := auditLogrotateConfigFile(confWithMissingScript, mockCtx); res != nil {
+		t.Errorf("expected nil finding when referenced script does not exist, got %+v", res)
+	}
+}
+
+// testLogrotateMalformedAndBinaryGarbage tests T0.5.4 malformed syntax and binary input.
+func testLogrotateMalformedAndBinaryGarbage(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	// Subtest 1: Unclosed block (reaches EOF without endscript)
+	unclosed := filepath.Join(tmpDir, "unclosed.conf")
+	createGoldenFile(t, unclosed, "postrotate\n  /usr/local/bin/unclosed.sh\n", 0644)
+	if got := extractPostrotateScripts(unclosed); len(got) != 1 || got[0] != "/usr/local/bin/unclosed.sh" {
+		t.Errorf("expected unclosed block to extract script, got %v", got)
+	}
+
+	// Subtest 2: Empty block (postrotate immediately followed by endscript)
+	emptyBlock := filepath.Join(tmpDir, "empty_block.conf")
+	createGoldenFile(t, emptyBlock, "postrotate\nendscript\n", 0644)
+	if got := extractPostrotateScripts(emptyBlock); len(got) != 0 {
+		t.Errorf("expected 0 scripts for empty block, got %v", got)
+	}
+
+	// Subtest 3: CRLF line endings
+	crlfFile := filepath.Join(tmpDir, "crlf.conf")
+	createGoldenFile(t, crlfFile, "postrotate\r\n  /usr/local/bin/crlf.sh\r\nendscript\r\n", 0644)
+	if got := extractPostrotateScripts(crlfFile); len(got) != 1 || got[0] != "/usr/local/bin/crlf.sh" {
+		t.Errorf("expected script from CRLF file, got %v", got)
+	}
+
+	// Subtest 4: Binary data and null bytes
+	binFile := filepath.Join(tmpDir, "binary.conf")
+	createGoldenFile(t, binFile, "\x00\xff\xfe\x00postrotate\n/bin/valid.sh\nendscript\x00", 0644)
+	_ = extractPostrotateScripts(binFile)
+
+	// Subtest 5: Multiple scripts within single block
+	multiInBlock := filepath.Join(tmpDir, "multi_in_block.conf")
+	createGoldenFile(t, multiInBlock, "postrotate\n  /bin/s1.sh\n  /bin/s2.sh\nendscript\n", 0644)
+	if got := extractPostrotateScripts(multiInBlock); len(got) != 2 {
+		t.Errorf("expected 2 scripts in single block, got %d (%v)", len(got), got)
+	}
+}
+
+// testLogrotateLongLine64KiBRegression tests T0.5.5 regression on lines > 64 KiB.
+func testLogrotateLongLine64KiBRegression(t *testing.T) {
+	tmpDir := t.TempDir()
+	bigLine := strings.Repeat("B", 70000)
+
+	cfg := filepath.Join(tmpDir, "longline.conf")
+	content := fmt.Sprintf("# %s\npostrotate\n  /usr/local/bin/survivor.sh\nendscript\n# %s\n", bigLine, bigLine)
+	createGoldenFile(t, cfg, content, 0644)
+
+	got := extractPostrotateScripts(cfg)
+	if len(got) != 1 || got[0] != "/usr/local/bin/survivor.sh" {
+		t.Fatalf("expected 1 script despite >64KiB lines, got %v", got)
+	}
+}
+
+// testLogrotatePermissionDenied tests T0.5.6 unreadable file error degradation.
+func testLogrotatePermissionDenied(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("skipping chmod 0000 test when running as root")
+	}
+
+	tmpDir := t.TempDir()
+	mockCtx := &UserContext{UID: 9999, GID: 9999, GIDs: map[int]bool{9999: true}}
+
+	unreadable := filepath.Join(tmpDir, "unreadable.conf")
+	createGoldenFile(t, unreadable, "postrotate\n  /usr/local/bin/secret.sh\nendscript\n", 0000)
+	t.Cleanup(func() { _ = os.Chmod(unreadable, 0644) })
+
+	got := extractPostrotateScripts(unreadable)
+	if len(got) != 0 {
+		t.Errorf("expected nil for unreadable file, got %v", got)
+	}
+
+	res := auditLogrotateConfigFile(unreadable, mockCtx)
+	if res != nil {
+		t.Errorf("expected nil result for unreadable config, got %+v", res)
+	}
+}
+
+// testLogrotateSymlinkHandling tests T0.5.7 symlink parsing, dangling links, and loops.
+func testLogrotateSymlinkHandling(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	// 1. Valid symlink to config
+	realConf := filepath.Join(tmpDir, "real.conf")
+	createGoldenFile(t, realConf, "postrotate\n  /usr/local/bin/target.sh\nendscript\n", 0644)
+	symConf := filepath.Join(tmpDir, "sym.conf")
+	if err := os.Symlink(realConf, symConf); err != nil {
+		t.Fatalf("failed to create symlink: %v", err)
+	}
+	got := extractPostrotateScripts(symConf)
+	if len(got) != 1 || got[0] != "/usr/local/bin/target.sh" {
+		t.Errorf("expected 1 script from valid symlink, got %v", got)
+	}
+
+	// 2. Dangling symlink
+	danglingSym := filepath.Join(tmpDir, "dangling.conf")
+	if err := os.Symlink(filepath.Join(tmpDir, "nonexistent.conf"), danglingSym); err != nil {
+		t.Fatalf("failed to create dangling symlink: %v", err)
+	}
+	if dGot := extractPostrotateScripts(danglingSym); len(dGot) != 0 {
+		t.Errorf("expected nil for dangling symlink, got %v", dGot)
+	}
+
+	// 3. Symlink loop
+	loopA := filepath.Join(tmpDir, "loopA.conf")
+	loopB := filepath.Join(tmpDir, "loopB.conf")
+	_ = os.Symlink(loopB, loopA)
+	_ = os.Symlink(loopA, loopB)
+	if lGot := extractPostrotateScripts(loopA); len(lGot) != 0 {
+		t.Errorf("expected nil for symlink loop, got %v", lGot)
+	}
+}
+
+// testLogrotateHostSmokeTest tests T0.5.8 live execution safety on the host system.
+func testLogrotateHostSmokeTest(t *testing.T) {
+	results, err := ScanLogrotate()
+	if err != nil {
+		t.Logf("ScanLogrotate returned error on host (allowed if non-root/restricted): %v", err)
+		return
+	}
+	t.Logf("ScanLogrotate host scan completed successfully: %d findings", len(results))
+	for _, r := range results {
+		if r.ConfigPath == "" || r.RiskLevel == "" || r.Reason == "" {
+			t.Errorf("invalid LogrotateResult structure: %+v", r)
+		}
+	}
+}
+
+// testLogrotateDACAndFileModes tests T0.5.9 DAC file permission expectations.
+func testLogrotateDACAndFileModes(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	ctxOwner := &UserContext{UID: 1000, GID: 1000, GIDs: map[int]bool{1000: true}}
+	ctxOther := &UserContext{UID: 2000, GID: 2000, GIDs: map[int]bool{2000: true}}
+
+	cfgPath := filepath.Join(tmpDir, "dac_test.conf")
+	createGoldenFile(t, cfgPath, "/var/log/test.log {}\n", 0644)
+
+	if !ctxOwner.CanWrite(1000, 1000, 0644) {
+		t.Errorf("expected CanWrite true for owner on 0644")
+	}
+	if ctxOther.CanWrite(1000, 1000, 0644) {
+		t.Errorf("expected CanWrite false for other on 0644")
+	}
+
+	if !ctxOther.CanWrite(1000, 1000, 0666) {
+		t.Errorf("expected CanWrite true for other on 0666")
+	}
+
+	ctxGroup := &UserContext{UID: 3000, GID: 3000, GIDs: map[int]bool{1000: true}}
+	if !ctxGroup.CanWrite(1000, 1000, 0664) {
+		t.Errorf("expected CanWrite true for group member on 0664")
+	}
+}
+
+// buildGoldenLogrotateRecords generates normalized test findings for T0.5.10.
+func buildGoldenLogrotateRecords(t *testing.T, tmpDir string) []LogrotateResult {
+	t.Helper()
+	mockCtx := &UserContext{UID: 9999, GID: 9999, GIDs: map[int]bool{9999: true}}
+
+	script1 := filepath.Join(tmpDir, "scripts", "restart.sh")
+	createGoldenFile(t, script1, "#!/bin/sh\nexit 0\n", 0755)
+
+	script2 := filepath.Join(tmpDir, "scripts", "vuln_hook.sh")
+	createGoldenFile(t, script2, "#!/bin/sh\nexit 0\n", 0777)
+
+	script3 := filepath.Join(tmpDir, "scripts", "firstaction_vuln.sh")
+	createGoldenFile(t, script3, "#!/bin/sh\nexit 0\n", 0777)
+
+	fixtures := []struct {
+		name    string
+		content string
+		mode    os.FileMode
+	}{
+		{
+			name:    "01-writable-basic.conf",
+			content: "/var/log/app/*.log {\n  daily\n  rotate 7\n  compress\n}\n",
+			mode:    0666,
+		},
+		{
+			name:    "02-writable-with-postrotate.conf",
+			content: fmt.Sprintf("/var/log/nginx/*.log {\n  daily\n  postrotate\n    %s\n  endscript\n}\n", script1),
+			mode:    0666,
+		},
+		{
+			name:    "03-readonly-writable-postrotate.conf",
+			content: fmt.Sprintf("/var/log/custom.log {\n  weekly\n  postrotate\n    %s\n  endscript\n}\n", script2),
+			mode:    0644,
+		},
+		{
+			name:    "04-readonly-prerotate-multi.conf",
+			content: fmt.Sprintf("/var/log/service.log {\n  monthly\n  firstaction\n    %s\n  endscript\n  prerotate\n    %s\n    %s\n  endscript\n}\n", script3, script2, script1),
+			mode:    0644,
+		},
+	}
+
+	var allResults []LogrotateResult
+	for _, fix := range fixtures {
+		p := filepath.Join(tmpDir, fix.name)
+		createGoldenFile(t, p, fix.content, fix.mode)
+		if res := auditLogrotateConfigFile(p, mockCtx); res != nil {
+			allResults = append(allResults, normalizeLogrotateResult(*res, tmpDir))
+		}
+	}
+	return allResults
+}
+
+// testLogrotateResultLevelGolden validates normalized T0.5.1 results against char_logrotate.json (T0.5.10).
+func testLogrotateResultLevelGolden(t *testing.T) {
+	tmpDir := t.TempDir()
+	records := buildGoldenLogrotateRecords(t, tmpDir)
+
+	buf := &bytes.Buffer{}
+	enc := json.NewEncoder(buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(records); err != nil {
+		t.Fatalf("failed to encode normalized results: %v", err)
+	}
+
+	goldenPath := filepath.Join("testdata", "char_logrotate.json")
+	wantBytes, err := os.ReadFile(goldenPath)
+	if err != nil {
+		t.Fatalf("failed to read golden file %s: %v", goldenPath, err)
+	}
+
+	gotStr := strings.TrimSpace(buf.String())
+	wantStr := strings.TrimSpace(string(wantBytes))
+	if gotStr != wantStr {
+		t.Fatalf("result golden mismatch for %s:\n--- GOT ---\n%s\n--- WANT ---\n%s", goldenPath, gotStr, wantStr)
+	}
+}

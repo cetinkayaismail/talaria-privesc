@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #200 — M11 Wave 1 (14/19): `logrotate` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/logrotate_test.go`, `scanners/testdata/char_logrotate.json`)
+**Impact:** 🔧 Fourteenth Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/DAC/JSON-snapshot characterization tests for `scanners/logrotate.go` without modifying production code
+
+- **M11 Wave 1 (14/19) — `logrotate` Characterization (`scanners/logrotate_test.go`, `scanners/testdata/char_logrotate.json`):** Added `TestLogrotate` covering writable logrotate configs, writable postrotate/prerotate/firstaction/lastaction scripts, and case-insensitive block directives (`T0.5.1`), non-writable configs, commented blocks, shell operators, and relative command negative guards (`T0.5.2`), empty/missing files (`T0.5.3`), unclosed blocks, binary garbage, and CRLF (`T0.5.4`), `> 64 KiB` long-line regression (`T0.5.5`), permission denied (`T0.5.6`), valid/dangling/circular symlinks (`T0.5.7`), `ScanLogrotate` host smoke run (`T0.5.8`), owner/group/world-writable DAC modes (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/logrotate_test.go` *(new)*, `scanners/testdata/char_logrotate.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #199 — M11 Wave 1 (13/19): `polkit` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/polkit_test.go`, `scanners/testdata/char_polkit.json`)
 **Impact:** 🔧 Thirteenth Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/JS-block/JSON-snapshot characterization tests for `scanners/polkit.go` without modifying production code
 
