@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M11",
- "next_subpart": "M11 Wave 1 (15/19): characterization for `systemd_overrides` (`scanners/systemd_overrides.go`).",
+ "next_subpart": "M11 Wave 1 (16/19): characterization for `modprobe` (`scanners/modprobe.go`).",
  "status": {
   "M00": "done",
   "M01": "done",
@@ -59,6 +59,7 @@
   "filepermissions: hardcoded system paths in ScanFilePermissions and direct os.Open(/etc/shadow) check (M14)",
   "history: zsh extended history prefix breaks fields[0] CLI tool whitelist; hardcoded CachedSystemUsers in ScanHistoryFiles (M14)",
   "polkit: hardcoded rulesDir := /etc/polkit-1/rules.d in ScanPolkitRules; missing /usr/share/polkit-1/rules.d and .pkla audit (M14)",
-  "logrotate: hardcoded /etc/logrotate.conf and /etc/logrotate.d in ScanLogrotate; script extraction skips commands with args (M14)"
+  "logrotate: hardcoded /etc/logrotate.conf and /etc/logrotate.d in ScanLogrotate; script extraction skips commands with args (M14)",
+  "systemd_overrides: hardcoded systemdSearchPaths; parseConfDirectives space-split breaks quoted paths; missing EnvironmentFile, ExecStop/Reload (M14)"
  ]
 }

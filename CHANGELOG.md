@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #201 — M11 Wave 1 (15/19): `systemd_overrides` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/systemd_overrides_test.go`, `scanners/testdata/char_systemd_overrides.json`)
+**Impact:** 🔧 Fifteenth Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/DAC/JSON-snapshot characterization tests for `scanners/systemd_overrides.go` without modifying production code
+
+- **M11 Wave 1 (15/19) — `systemd_overrides` Characterization (`scanners/systemd_overrides_test.go`, `scanners/testdata/char_systemd_overrides.json`):** Added `TestSystemdOverrides` covering writable `.service.d`, `.target.d`, and `.socket.d` override directories (`systemd_override_dir_writable`), writable `.conf` drop-in files (`systemd_override_conf_writable`), and writable executables referenced by `ExecStart=`, `ExecStartPre=-...` (testing systemd `-` error-ignore prefix), and `ExecStartPost=` (`systemd_override_exec_writable`) (`T0.5.1`), read-only configs, commented lines (`#` and `;`), non-matching directory suffixes (`.slice.d`, `.timer.d`, `.service`), non-conf files (`.txt`, `.bak`), relative binary paths, and non-existent binaries (`T0.5.2`), empty/missing search directories, empty override dirs, and empty conf files (`T0.5.3`), binary garbage, CRLF line endings, unterminated lines, empty directives, and extra `=` parameters (`T0.5.4`), `> 64 KiB` long line regression check for `newLineScanner` (`T0.5.5`), permission denied on dirs and files (`T0.5.6`), valid/dangling/circular symlinks (`T0.5.7`), `ScanSystemdOverrides` host smoke run (`T0.5.8`), full POSIX DAC truth table and `getSyscallOwnership` stat fallback (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/systemd_overrides_test.go` *(new)*, `scanners/testdata/char_systemd_overrides.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #200 — M11 Wave 1 (14/19): `logrotate` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/logrotate_test.go`, `scanners/testdata/char_logrotate.json`)
 **Impact:** 🔧 Fourteenth Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/DAC/JSON-snapshot characterization tests for `scanners/logrotate.go` without modifying production code
 

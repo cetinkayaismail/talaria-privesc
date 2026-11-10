@@ -1,0 +1,79 @@
+[
+  {
+    "path": "<TEMP>/01-vuln-service.service.d",
+    "service_name": "01-vuln-service",
+    "type": "systemd_override_dir_writable",
+    "risk_level": "CRITICAL",
+    "reason": "Systemd override directory '<TEMP>/01-vuln-service.service.d' for service '01-vuln-service' is writable by current user",
+    "exploit_hint": "echo -e '[Service]\\nExecStart=/tmp/rootbash\\n' > <TEMP>/01-vuln-service.service.d/evil.conf && systemctl daemon-reload",
+    "remediation": "chown root:root <TEMP>/01-vuln-service.service.d && chmod 0755 <TEMP>/01-vuln-service.service.d && systemctl daemon-reload",
+    "compliance_tag": "CIS-Linux-5.1.9 / NIST-CM-6",
+    "is_dangerous": true
+  },
+  {
+    "path": "<TEMP>/02-vuln-target.target.d",
+    "service_name": "02-vuln-target",
+    "type": "systemd_override_dir_writable",
+    "risk_level": "CRITICAL",
+    "reason": "Systemd override directory '<TEMP>/02-vuln-target.target.d' for service '02-vuln-target' is writable by current user",
+    "exploit_hint": "echo -e '[Service]\\nExecStart=/tmp/rootbash\\n' > <TEMP>/02-vuln-target.target.d/evil.conf && systemctl daemon-reload",
+    "remediation": "chown root:root <TEMP>/02-vuln-target.target.d && chmod 0755 <TEMP>/02-vuln-target.target.d && systemctl daemon-reload",
+    "compliance_tag": "CIS-Linux-5.1.9 / NIST-CM-6",
+    "is_dangerous": true
+  },
+  {
+    "path": "<TEMP>/03-vuln-socket.socket.d",
+    "service_name": "03-vuln-socket",
+    "type": "systemd_override_dir_writable",
+    "risk_level": "CRITICAL",
+    "reason": "Systemd override directory '<TEMP>/03-vuln-socket.socket.d' for service '03-vuln-socket' is writable by current user",
+    "exploit_hint": "echo -e '[Service]\\nExecStart=/tmp/rootbash\\n' > <TEMP>/03-vuln-socket.socket.d/evil.conf && systemctl daemon-reload",
+    "remediation": "chown root:root <TEMP>/03-vuln-socket.socket.d && chmod 0755 <TEMP>/03-vuln-socket.socket.d && systemctl daemon-reload",
+    "compliance_tag": "CIS-Linux-5.1.9 / NIST-CM-6",
+    "is_dangerous": true
+  },
+  {
+    "path": "<TEMP>/04-conf-writable.service.d/override.conf",
+    "service_name": "04-conf-writable",
+    "type": "systemd_override_conf_writable",
+    "risk_level": "CRITICAL",
+    "reason": "Systemd drop-in override file '<TEMP>/04-conf-writable.service.d/override.conf' (service '04-conf-writable') is writable by current user",
+    "exploit_hint": "echo -e '[Service]\\nExecStart=/tmp/rootshell\\n' >> <TEMP>/04-conf-writable.service.d/override.conf && systemctl daemon-reload",
+    "remediation": "chown root:root <TEMP>/04-conf-writable.service.d/override.conf && chmod 0644 <TEMP>/04-conf-writable.service.d/override.conf && systemctl daemon-reload",
+    "compliance_tag": "CIS-Linux-5.1.9 / NIST-CM-6",
+    "is_dangerous": true
+  },
+  {
+    "path": "<TEMP>/bin/start_svc.sh",
+    "service_name": "05-exec-writable",
+    "type": "systemd_override_exec_writable",
+    "risk_level": "CRITICAL",
+    "reason": "Executable '<TEMP>/bin/start_svc.sh' referenced in systemd override '<TEMP>/05-exec-writable.service.d/execs.conf' is writable by current user",
+    "exploit_hint": "Overwrite '<TEMP>/bin/start_svc.sh' with payload -> root execution on service '05-exec-writable' start",
+    "remediation": "chown root:root <TEMP>/bin/start_svc.sh && chmod 0755 <TEMP>/bin/start_svc.sh",
+    "compliance_tag": "CIS-Linux-5.1.9 / NIST-SI-7",
+    "is_dangerous": true
+  },
+  {
+    "path": "<TEMP>/bin/pre_start.sh",
+    "service_name": "05-exec-writable",
+    "type": "systemd_override_exec_writable",
+    "risk_level": "CRITICAL",
+    "reason": "Executable '<TEMP>/bin/pre_start.sh' referenced in systemd override '<TEMP>/05-exec-writable.service.d/execs.conf' is writable by current user",
+    "exploit_hint": "Overwrite '<TEMP>/bin/pre_start.sh' with payload -> root execution on service '05-exec-writable' start",
+    "remediation": "chown root:root <TEMP>/bin/pre_start.sh && chmod 0755 <TEMP>/bin/pre_start.sh",
+    "compliance_tag": "CIS-Linux-5.1.9 / NIST-SI-7",
+    "is_dangerous": true
+  },
+  {
+    "path": "<TEMP>/bin/post_start.sh",
+    "service_name": "05-exec-writable",
+    "type": "systemd_override_exec_writable",
+    "risk_level": "CRITICAL",
+    "reason": "Executable '<TEMP>/bin/post_start.sh' referenced in systemd override '<TEMP>/05-exec-writable.service.d/execs.conf' is writable by current user",
+    "exploit_hint": "Overwrite '<TEMP>/bin/post_start.sh' with payload -> root execution on service '05-exec-writable' start",
+    "remediation": "chown root:root <TEMP>/bin/post_start.sh && chmod 0755 <TEMP>/bin/post_start.sh",
+    "compliance_tag": "CIS-Linux-5.1.9 / NIST-SI-7",
+    "is_dangerous": true
+  }
+]
