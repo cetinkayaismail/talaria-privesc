@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #208 — M11 Wave 2 (3/17): `common` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/common_test.go`, `scanners/testdata/char_common.json`)
+**Impact:** 🔧 Third Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-path/walkpool/JSON-snapshot characterization tests for `scanners/common.go` without modifying production code
+
+- **M11 Wave 2 (3/17) — `common` Characterization (`scanners/common_test.go`, `scanners/testdata/char_common.json`):** Added `TestCommon` covering exact, direct child, nested descendant, and trailing-slash matches for all 32 `GlobalIgnoreDirs` entries (`T0.5.1`), non-slash prefix lookalikes (`/proc_fake`, `/usr/lib/python3`) and standard system paths (`T0.5.2`), empty, root, relative, and whitespace paths (`T0.5.3`), NUL bytes, CRLF, double slashes, uncleaned `..` segments, and uppercase paths (`T0.5.4`), `> 64 KiB` long paths (`T0.5.5`), `walkpool.Walk` integration with `ShouldIgnore` (`T0.5.6`), symlink lexical behavior and `GlobalIgnoreDirs` invariants (`T0.5.7`), `poolWorkers` `[2, 16]` clamping and concurrent `-race` safety (`T0.5.8`), custom `GlobalIgnoreDirs` overrides (`T0.5.9`), and JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/common_test.go` *(new)*, `scanners/testdata/char_common.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #207 — M11 Wave 2 (2/17): `cloud_meta` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/cloud_meta_test.go`, `scanners/testdata/char_cloud_meta.json`)
 **Impact:** 🔧 Second Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-response/timeout/JSON-snapshot characterization tests for `scanners/cloud_meta.go` without modifying production code
 

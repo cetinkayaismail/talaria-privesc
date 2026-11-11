@@ -1,0 +1,350 @@
+{
+  "global_ignore_dirs": [
+    "/proc",
+    "/sys",
+    "/dev",
+    "/run",
+    "/snap",
+    "/var/cache",
+    "/etc/fonts",
+    "/etc/X11",
+    "/etc/ssl",
+    "/etc/terminfo",
+    "/etc/bash_completion.d",
+    "/usr/share/doc",
+    "/usr/share/man",
+    "/usr/share/locale",
+    "/usr/share/icons",
+    "/usr/share/fonts",
+    "/usr/share/zoneinfo",
+    "/usr/share/X11",
+    "/var/lib/dpkg",
+    "/var/lib/apt",
+    "/var/lib/rpm",
+    "/var/lib/mysql",
+    "/var/lib/docker",
+    "/var/lib/systemd",
+    "/lib/modules",
+    "/usr/lib/python",
+    "/usr/lib/node_modules",
+    "/usr/include",
+    "/sys/fs/cgroup",
+    "/sys/kernel/debug",
+    "/sys/devices",
+    "/var/lib/flatpak"
+  ],
+  "evaluations": [
+    {
+      "path": "/proc",
+      "ignored": true
+    },
+    {
+      "path": "/sys",
+      "ignored": true
+    },
+    {
+      "path": "/dev",
+      "ignored": true
+    },
+    {
+      "path": "/run",
+      "ignored": true
+    },
+    {
+      "path": "/snap",
+      "ignored": true
+    },
+    {
+      "path": "/var/cache",
+      "ignored": true
+    },
+    {
+      "path": "/etc/fonts",
+      "ignored": true
+    },
+    {
+      "path": "/etc/X11",
+      "ignored": true
+    },
+    {
+      "path": "/etc/ssl",
+      "ignored": true
+    },
+    {
+      "path": "/etc/terminfo",
+      "ignored": true
+    },
+    {
+      "path": "/etc/bash_completion.d",
+      "ignored": true
+    },
+    {
+      "path": "/usr/share/doc",
+      "ignored": true
+    },
+    {
+      "path": "/usr/share/man",
+      "ignored": true
+    },
+    {
+      "path": "/usr/share/locale",
+      "ignored": true
+    },
+    {
+      "path": "/usr/share/icons",
+      "ignored": true
+    },
+    {
+      "path": "/usr/share/fonts",
+      "ignored": true
+    },
+    {
+      "path": "/usr/share/zoneinfo",
+      "ignored": true
+    },
+    {
+      "path": "/usr/share/X11",
+      "ignored": true
+    },
+    {
+      "path": "/var/lib/dpkg",
+      "ignored": true
+    },
+    {
+      "path": "/var/lib/apt",
+      "ignored": true
+    },
+    {
+      "path": "/var/lib/rpm",
+      "ignored": true
+    },
+    {
+      "path": "/var/lib/mysql",
+      "ignored": true
+    },
+    {
+      "path": "/var/lib/docker",
+      "ignored": true
+    },
+    {
+      "path": "/var/lib/systemd",
+      "ignored": true
+    },
+    {
+      "path": "/lib/modules",
+      "ignored": true
+    },
+    {
+      "path": "/usr/lib/python",
+      "ignored": true
+    },
+    {
+      "path": "/usr/lib/node_modules",
+      "ignored": true
+    },
+    {
+      "path": "/usr/include",
+      "ignored": true
+    },
+    {
+      "path": "/sys/fs/cgroup",
+      "ignored": true
+    },
+    {
+      "path": "/sys/kernel/debug",
+      "ignored": true
+    },
+    {
+      "path": "/sys/devices",
+      "ignored": true
+    },
+    {
+      "path": "/var/lib/flatpak",
+      "ignored": true
+    },
+    {
+      "path": "/proc/1/cmdline",
+      "ignored": true
+    },
+    {
+      "path": "/sys/class/net",
+      "ignored": true
+    },
+    {
+      "path": "/dev/null",
+      "ignored": true
+    },
+    {
+      "path": "/run/systemd/private",
+      "ignored": true
+    },
+    {
+      "path": "/snap/bin/sh",
+      "ignored": true
+    },
+    {
+      "path": "/var/cache/apt/archives",
+      "ignored": true
+    },
+    {
+      "path": "/etc/fonts/conf.d",
+      "ignored": true
+    },
+    {
+      "path": "/usr/share/doc/package",
+      "ignored": true
+    },
+    {
+      "path": "/var/lib/docker/overlay2",
+      "ignored": true
+    },
+    {
+      "path": "/usr/lib/python/site-packages",
+      "ignored": true
+    },
+    {
+      "path": "/sys/fs/cgroup/system.slice",
+      "ignored": true
+    },
+    {
+      "path": "/proc/",
+      "ignored": true
+    },
+    {
+      "path": "/sys/",
+      "ignored": true
+    },
+    {
+      "path": "/dev/",
+      "ignored": true
+    },
+    {
+      "path": "/run/",
+      "ignored": true
+    },
+    {
+      "path": "/snap/",
+      "ignored": true
+    },
+    {
+      "path": "/var/cache/",
+      "ignored": true
+    },
+    {
+      "path": "/proc_fake",
+      "ignored": false
+    },
+    {
+      "path": "/process",
+      "ignored": false
+    },
+    {
+      "path": "/sysconfig",
+      "ignored": false
+    },
+    {
+      "path": "/dev_tools",
+      "ignored": false
+    },
+    {
+      "path": "/runner",
+      "ignored": false
+    },
+    {
+      "path": "/snapd",
+      "ignored": false
+    },
+    {
+      "path": "/var/cache_old",
+      "ignored": false
+    },
+    {
+      "path": "/usr/lib/python3",
+      "ignored": false
+    },
+    {
+      "path": "/usr/lib/python3.11/site-packages",
+      "ignored": false
+    },
+    {
+      "path": "/etc/passwd",
+      "ignored": false
+    },
+    {
+      "path": "/etc/shadow",
+      "ignored": false
+    },
+    {
+      "path": "/root",
+      "ignored": false
+    },
+    {
+      "path": "/home/user",
+      "ignored": false
+    },
+    {
+      "path": "/tmp",
+      "ignored": false
+    },
+    {
+      "path": "/var/tmp",
+      "ignored": false
+    },
+    {
+      "path": "/opt",
+      "ignored": false
+    },
+    {
+      "path": "",
+      "ignored": false
+    },
+    {
+      "path": "/",
+      "ignored": false
+    },
+    {
+      "path": ".",
+      "ignored": false
+    },
+    {
+      "path": "relative/proc/1",
+      "ignored": false
+    },
+    {
+      "path": "proc/1",
+      "ignored": false
+    },
+    {
+      "path": "etc/passwd",
+      "ignored": false
+    },
+    {
+      "path": "/PROC",
+      "ignored": false
+    },
+    {
+      "path": "/Proc/1",
+      "ignored": false
+    },
+    {
+      "path": "/SYS",
+      "ignored": false
+    },
+    {
+      "path": "/proc//1",
+      "ignored": true
+    },
+    {
+      "path": "//proc/1",
+      "ignored": false
+    },
+    {
+      "path": "/etc/../proc/1",
+      "ignored": false
+    },
+    {
+      "path": "/proc/../etc/passwd",
+      "ignored": true
+    }
+  ]
+}
