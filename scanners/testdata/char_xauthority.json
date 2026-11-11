@@ -1,0 +1,26 @@
+[
+  {
+    "path": "/home/alice/.Xauthority",
+    "target_user": "alice",
+    "is_dangerous": true,
+    "reason": "X11 authority file readable for user 'alice'. Enables session hijacking (keylogging, screenshot capture via xwd/xdpyinfo).",
+    "remediation": "chmod 0600 /home/alice/.Xauthority",
+    "compliance_tag": "NIST-AC-3 / NIST-SC-28"
+  },
+  {
+    "path": "/home/bob/.Xauthority",
+    "target_user": "bob",
+    "is_dangerous": true,
+    "reason": "X11 authority file readable for user 'bob'. Enables session hijacking (keylogging, screenshot capture via xwd/xdpyinfo).",
+    "remediation": "chmod 0600 /home/bob/.Xauthority",
+    "compliance_tag": "NIST-AC-3 / NIST-SC-28"
+  },
+  {
+    "path": "/root/.Xauthority",
+    "target_user": "root",
+    "is_dangerous": true,
+    "reason": "X11 authority file readable for user 'root'. Enables session hijacking (keylogging, screenshot capture via xwd/xdpyinfo).",
+    "remediation": "chmod 0600 /root/.Xauthority",
+    "compliance_tag": "NIST-AC-3 / NIST-SC-28"
+  }
+]

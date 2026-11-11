@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #222 — M11 Wave 2 (17/17): `xauthority` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/xauthority_test.go`, `scanners/testdata/char_xauthority.json`)
+**Impact:** 🔧 Final Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — completes all 36 scanner characterization suites (19 Wave 1 + 17 Wave 2) across `scanners/` without modifying production code
+
+- **M11 Wave 2 (17/17) — `xauthority` Characterization (`scanners/xauthority_test.go`, `scanners/testdata/char_xauthority.json`):** Added `TestXAuthority` covering readable `.Xauthority` files across `/home/<user>` and `/root` (`IsDangerous: true`, `ComplianceTag: "NIST-AC-3 / NIST-SC-28"`) (`T0.5.1`), current-user (`username == ctx.Username`) filtering, non-standard home directory filtering (`!strings.HasPrefix(homeDir, "/home/") && homeDir != "/root"`), non-readable `0600` files, and `#` comments (`T0.5.2`), missing `/tmp/.X11-unix`, missing/empty `/etc/passwd`, and missing `.Xauthority` files (`T0.5.3`), `< 7` and `> 7` colon-separated fields, leading-whitespace `#` comment quirk characterization, duplicate entries, and CRLF line endings (`T0.5.4`), `> 64 KiB` `/etc/passwd` lines (`T0.5.5`), unreadable (`0000`) home directories and write-only (`0222`) `.Xauthority` files (`T0.5.6`), valid, dangling, and circular `.Xauthority` and `/tmp/.X11-unix` symlinks (`T0.5.7`), `ScanXAuthority` live host execution and exact `reflect.DeepEqual` parity across mutated `cachedUserCtx` states (`T0.5.8`), POSIX DAC `CanRead` ownership/mode evaluation order (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/xauthority_test.go` *(new)*, `scanners/testdata/char_xauthority.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #221 — M11 Wave 2 (16/17): `udev` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/udev_test.go`, `scanners/testdata/char_udev.json`)
 **Impact:** 🔧 Sixteenth Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/DAC-mode/JSON-snapshot characterization tests for `scanners/udev.go` without modifying production code
 
