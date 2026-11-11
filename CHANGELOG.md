@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #216 — M11 Wave 2 (11/17): `packages` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/packages_test.go`, `scanners/testdata/char_packages.json`)
+**Impact:** 🔧 Eleventh Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/DAC-mode/compiler-audit/JSON-snapshot characterization tests for `scanners/packages.go` without modifying production code
+
+- **M11 Wave 2 (11/17) — `packages` Characterization (`scanners/packages_test.go`, `scanners/testdata/char_packages.json`):** Added `TestPackages` covering writable hook directories (`IsHookDir: true`, `CRITICAL`), writable non-hook config files (`HIGH`), non-writable directories containing writable child drop-in files via `os.ReadDir`, and `ScanCompilers(false)` with mock compiler/network binaries in `PATH` (`T0.5.1`), non-writable directories/files, subdirectory skipping inside drop-in directories, non-executable `PATH` files, and `ScanCompilers(true)` / `AuditCfg.MaskSecrets` mode (`T0.5.2`), missing paths, empty directories, and empty `PATH` (`T0.5.3`), `cachedUserCtx = nil` and non-`*syscall.Stat_t` `os.FileInfo.Sys()` handling in `isStatWritable` (`T0.5.4`), 200+ char drop-in filenames (`T0.5.5`), unreadable (`0000`) drop-in directories (`T0.5.6`), top-level and child symlinks (`T0.5.7`), `ScanPackages` and `ScanCompilers` host smoke runs (`T0.5.8`), POSIX DAC ownership/mode evaluation via `isStatWritable` and `CanWrite` (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/packages_test.go` *(new)*, `scanners/testdata/char_packages.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #215 — M11 Wave 2 (10/17): `nfs` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/nfs_test.go`, `scanners/testdata/char_nfs.json`)
 **Impact:** 🔧 Tenth Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/showmount-fallback/JSON-snapshot characterization tests for `scanners/nfs.go` without modifying production code
 
