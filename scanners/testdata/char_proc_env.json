@@ -1,0 +1,50 @@
+[
+  {
+    "pid": 1001,
+    "process_name": "app-service",
+    "key": "AWS_SECRET_ACCESS_KEY",
+    "value_sample": "wJalrXUtnFEMI/K7...",
+    "risk_level": "CRITICAL",
+    "reason": "Process 'app-service' (PID 1001) exposes sensitive environment variable 'AWS_SECRET_ACCESS_KEY' in /proc/1001/environ",
+    "exploit_hint": "cat /proc/1001/environ | tr '\\0' '\\n' | grep AWS_SECRET_ACCESS_KEY",
+    "remediation": "mount -o remount,hidepid=2 /proc (and avoid passing credentials in env variables)",
+    "compliance_tag": "NIST-SC-28 / DISA-STIG-V-230420",
+    "is_dangerous": true
+  },
+  {
+    "pid": 1002,
+    "process_name": "/usr/bin/vault-agent --config=/etc/vault.hcl",
+    "key": "VAULT_TOKEN",
+    "value_sample": "s.mYt0k3n12345",
+    "risk_level": "CRITICAL",
+    "reason": "Process '/usr/bin/vault-agent --config=/etc/vault.hcl' (PID 1002) exposes sensitive environment variable 'VAULT_TOKEN' in /proc/1002/environ",
+    "exploit_hint": "cat /proc/1002/environ | tr '\\0' '\\n' | grep VAULT_TOKEN",
+    "remediation": "mount -o remount,hidepid=2 /proc (and avoid passing credentials in env variables)",
+    "compliance_tag": "NIST-SC-28 / DISA-STIG-V-230420",
+    "is_dangerous": true
+  },
+  {
+    "pid": 1003,
+    "process_name": "db-sync",
+    "key": "MY_CUSTOM_PASSWORD",
+    "value_sample": "supersecretpass",
+    "risk_level": "CRITICAL",
+    "reason": "Process 'db-sync' (PID 1003) exposes sensitive environment variable 'MY_CUSTOM_PASSWORD' in /proc/1003/environ",
+    "exploit_hint": "cat /proc/1003/environ | tr '\\0' '\\n' | grep MY_CUSTOM_PASSWORD",
+    "remediation": "mount -o remount,hidepid=2 /proc (and avoid passing credentials in env variables)",
+    "compliance_tag": "NIST-SC-28 / DISA-STIG-V-230420",
+    "is_dangerous": true
+  },
+  {
+    "pid": 1004,
+    "process_name": "PID 1004",
+    "key": "DATABASE_URL",
+    "value_sample": "postgres://user:...",
+    "risk_level": "CRITICAL",
+    "reason": "Process 'PID 1004' (PID 1004) exposes sensitive environment variable 'DATABASE_URL' in /proc/1004/environ",
+    "exploit_hint": "cat /proc/1004/environ | tr '\\0' '\\n' | grep DATABASE_URL",
+    "remediation": "mount -o remount,hidepid=2 /proc (and avoid passing credentials in env variables)",
+    "compliance_tag": "NIST-SC-28 / DISA-STIG-V-230420",
+    "is_dangerous": true
+  }
+]

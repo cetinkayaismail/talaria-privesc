@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #204 — M11 Wave 1 (18/19): `proc_env` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/proc_env_test.go`, `scanners/testdata/char_proc_env.json`)
+**Impact:** 🔧 Eighteenth Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/masking/JSON-snapshot characterization tests for `scanners/proc_env.go` and `scanners/proc_snapshot.go` without modifying production code
+
+- **M11 Wave 1 (18/19) — `proc_env` Characterization (`scanners/proc_env_test.go`, `scanners/testdata/char_proc_env.json`):** Added `TestProcEnvAuditor` covering all 16 exact `sensitiveEnvKeys`, `PASSWORD`/`SECRET`/`AUTH_TOKEN` substring triggers, and 4-tier process name priority (`procResults` map, `Cmdline`, `Comm`, `PID <pid>`) (`T0.5.1`), benign environment variables and all `isFalsePositiveEnvValue` noise values (`T0.5.2`), empty/missing process snapshots (`T0.5.3`), consecutive NULs, missing/multiple `=`, binary bytes, and CRLF values (`T0.5.4`), `> 64 KiB` environ values (`T0.5.5`), `extractProcessUID`/`extractProcessCmdline`/`extractProcessComm` against missing, malformed, and permission-denied `/proc/<pid>` files (`T0.5.6`), `GetSocketProcessInfo` inode resolution (`T0.5.7`), `ScanProcEnvAuditor` host smoke run (`T0.5.8`), `AuditCfg.MaskSecrets` toggling (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/proc_env_test.go` *(new)*, `scanners/testdata/char_proc_env.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #203 — M11 Wave 1 (17/19): `venv_wrap` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/venv_wrap_test.go`, `scanners/testdata/char_venv_wrap.json`)
 **Impact:** 🔧 Seventeenth Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-path/DAC/JSON-snapshot characterization tests for `scanners/venv_wrap.go` without modifying production code
 
