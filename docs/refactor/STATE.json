@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M11",
- "next_subpart": "M11 Wave 2 (5/17): characterization for `elf_rpath` (`scanners/elf_rpath.go`).",
+ "next_subpart": "M11 Wave 2 (6/17): characterization for `env_file` (`scanners/env_file.go`).",
  "status": {
   "M00": "done",
   "M01": "done",

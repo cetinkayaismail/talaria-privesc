@@ -1,0 +1,46 @@
+[
+  {
+    "path": "<TMPDIR>/elf_relative",
+    "tag_type": "RPATH",
+    "value": ".",
+    "risk_level": "CRITICAL",
+    "reason": "SUID binary '<TMPDIR>/elf_relative' contains relative RPATH directory '.' — allows shared library hijacking by creating malicious .so in current working directory",
+    "exploit_hint": "gcc -shared -fPIC -o ./evil.so evil.c && cd <dir> && <TMPDIR>/elf_relative",
+    "remediation": "chrpath -d <TMPDIR>/elf_relative (or recompile binary without relative RPATH)",
+    "compliance_tag": "CIS-Linux-5.4.2 / NIST-SI-7",
+    "is_dangerous": true
+  },
+  {
+    "path": "<TMPDIR>/elf_origin_traversal",
+    "tag_type": "RPATH",
+    "value": "$ORIGIN/..",
+    "risk_level": "CRITICAL",
+    "reason": "SUID binary '<TMPDIR>/elf_origin_traversal' uses $ORIGIN traversal in RPATH '$ORIGIN/..' — allows shared library hijacking outside the binary directory",
+    "exploit_hint": "gcc -shared -fPIC -o $ORIGIN/../evil.so evil.c && cd <dir> && <TMPDIR>/elf_origin_traversal",
+    "remediation": "chrpath -d <TMPDIR>/elf_origin_traversal (or recompile binary without relative RPATH)",
+    "compliance_tag": "CIS-Linux-5.4.2 / NIST-SI-7",
+    "is_dangerous": true
+  },
+  {
+    "path": "<TMPDIR>/elf_origin_safe",
+    "tag_type": "RUNPATH",
+    "value": "$ORIGIN/lib",
+    "risk_level": "HIGH",
+    "reason": "SUID binary '<TMPDIR>/elf_origin_safe' uses $ORIGIN in RUNPATH '$ORIGIN/lib' — verify binary location directory is not writable",
+    "exploit_hint": "If directory containing SUID binary is writable, place malicious .so in same directory",
+    "remediation": "chown root:root <TMPDIR>/elf_origin_safe && chmod 0755 $(dirname <TMPDIR>/elf_origin_safe)",
+    "compliance_tag": "CIS-Linux-5.4.2 / NIST-SI-7",
+    "is_dangerous": true
+  },
+  {
+    "path": "<TMPDIR>/elf_writable_runpath",
+    "tag_type": "RUNPATH",
+    "value": "<TMPDIR>/writable_dir",
+    "risk_level": "CRITICAL",
+    "reason": "SUID binary '<TMPDIR>/elf_writable_runpath' has RUNPATH pointing to writable directory '<TMPDIR>/writable_dir' — place malicious .so in '<TMPDIR>/writable_dir' for immediate root escalation",
+    "exploit_hint": "gcc -shared -fPIC -o <TMPDIR>/writable_dir/evil.so evil.c && <TMPDIR>/elf_writable_runpath",
+    "remediation": "chown root:root <TMPDIR>/writable_dir && chmod 0755 <TMPDIR>/writable_dir",
+    "compliance_tag": "CIS-Linux-5.4.2 / NIST-SI-7",
+    "is_dangerous": true
+  }
+]

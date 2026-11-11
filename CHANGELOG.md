@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #210 — M11 Wave 2 (5/17): `elf_rpath` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/elf_rpath_test.go`, `scanners/testdata/char_elf_rpath.json`)
+**Impact:** 🔧 Fifth Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-RPATH/DAC/JSON-snapshot characterization tests for `scanners/elf_rpath.go` using pure-Go synthetic ELF64 binaries without modifying production code
+
+- **M11 Wave 2 (5/17) — `elf_rpath` Characterization (`scanners/elf_rpath_test.go`, `scanners/testdata/char_elf_rpath.json`):** Added `TestELFRPathAuditor` covering relative `DT_RPATH`/`DT_RUNPATH` entries (`.`, `./`, `lib`, `../lib`), `$ORIGIN` traversal (`$ORIGIN/..`), `$ORIGIN` directories (`$ORIGIN/lib`), writable absolute directories, and colon-separated multi-entry paths (`T0.5.1`), read-only/non-existent directories, tagless ELF binaries, and empty colon segments (`T0.5.2`), nil/empty inputs and 0-byte files (`T0.5.3`), non-ELF scripts, truncated headers, and braced `${ORIGIN}` characterization (`T0.5.4`), `> 64 KiB` RPATH entries (`T0.5.5`), permission denied (`0000`) binaries and directories (`T0.5.6`), valid/dangling/circular symlinks (`T0.5.7`), `ScanELFRPathAuditor` host smoke run (`T0.5.8`), POSIX DAC evaluation order and `userCtx == nil` resilience (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/elf_rpath_test.go` *(new)*, `scanners/testdata/char_elf_rpath.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #209 — M11 Wave 2 (4/17): `cron_dirs` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/cron_dirs_test.go`, `scanners/testdata/char_cron_dirs.json`)
 **Impact:** 🔧 Fourth Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-path/DAC/JSON-snapshot characterization tests for `scanners/cron_dirs.go` without modifying production code
 
