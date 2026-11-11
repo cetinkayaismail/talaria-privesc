@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M11",
- "next_subpart": "M11 Wave 2 (2/17): characterization for `cloud_meta` (`scanners/cloud_meta.go`).",
+ "next_subpart": "M11 Wave 2 (3/17): characterization for `common` (`scanners/common.go`).",
  "status": {
   "M00": "done",
   "M01": "done",

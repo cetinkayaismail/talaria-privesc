@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #207 — M11 Wave 2 (2/17): `cloud_meta` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/cloud_meta_test.go`, `scanners/testdata/char_cloud_meta.json`)
+**Impact:** 🔧 Second Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-response/timeout/JSON-snapshot characterization tests for `scanners/cloud_meta.go` without modifying production code
+
+- **M11 Wave 2 (2/17) — `cloud_meta` Characterization (`scanners/cloud_meta_test.go`, `scanners/testdata/char_cloud_meta.json`):** Added `TestCloudAndContainerMetadata` covering AWS IMDSv1 role exposure, GCP Compute Engine metadata token exposure, and combined AWS+GCP detection (`T0.5.1`), `401`/`403`/`404`/`500` responses and empty/whitespace AWS role bodies (`T0.5.2`), network errors and connection refusals (`T0.5.3`), binary/control chars, multi-line role lists, and mid-stream read errors (`T0.5.4`), `> 64 KiB` response body capped at 1024 bytes by `io.LimitReader` (`T0.5.5`), 200ms context timeout enforcement (`T0.5.6`), HTTP method/URL/`Metadata-Flavor: Google` header invariants (`T0.5.7`), `ScanCloudAndContainerMetadata` smoke run (`T0.5.8`), Kubernetes token snippet truncation contract (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/cloud_meta_test.go` *(new)*, `scanners/testdata/char_cloud_meta.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #206 — M11 Wave 2 (1/17): `auditd` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/auditd_test.go`, `scanners/testdata/char_auditd.json`)
 **Impact:** 🔧 First Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/symlink/JSON-snapshot characterization tests for `scanners/auditd.go` without modifying production code
 
