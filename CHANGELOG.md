@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #213 — M11 Wave 2 (8/17): `ld_nss` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/ld_nss_test.go`, `scanners/testdata/char_ld_nss.json`)
+**Impact:** 🔧 Eighth Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/DAC/JSON-snapshot characterization tests for `scanners/ld_nss.go` without modifying production code
+
+- **M11 Wave 2 (8/17) — `ld_nss` Characterization (`scanners/ld_nss_test.go`, `scanners/testdata/char_ld_nss.json`):** Added `TestLDNSS` covering `collectLdDirs` direct absolute paths, relative `include` globs, and absolute `include` globs plus all 4 `LDNSSResult` finding shapes (`/etc/ld.so.conf.d`, `/etc/ld.so.conf`, dynamic linker library directories, and `/etc/nsswitch.conf`) (`T0.5.1`), comments, blank lines, relative library directories, `include\t` tab separator quirk, and read-only root-owned files/dirs (`T0.5.2`), missing/empty `.conf` files, zero-match globs, and `cachedUserCtx == nil` early return (`T0.5.3`), binary garbage, CRLF line endings, invalid `[unclosed` globs, and non-existent referenced directories (`T0.5.4`), `> 64 KiB` long-line regression check (`T0.5.5`), unreadable (`0000`) configuration files (`T0.5.6`), mutual/self recursive `include` cycle termination via `visited[path]` and dangling symlinks (`T0.5.7`), `ScanLDNSSConfiguration` host smoke run (`T0.5.8`), POSIX DAC evaluation order (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/ld_nss_test.go` *(new)*, `scanners/testdata/char_ld_nss.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #212 — M11 Wave 2 (7/17): `groups` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/groups_test.go`, `scanners/testdata/char_groups.json`)
 **Impact:** 🔧 Seventh Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/cache/JSON-snapshot characterization tests for `scanners/groups.go` and `scanners/context.go` without modifying production code
 

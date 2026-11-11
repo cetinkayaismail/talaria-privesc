@@ -1,0 +1,38 @@
+[
+  {
+    "path": "/etc/ld.so.conf.d",
+    "risk_level": "CRITICAL",
+    "reason": "/etc/ld.so.conf.d directory is writable by current user — dropping a custom .conf file hijacks shared library loading for all system binaries",
+    "exploit_hint": "echo '/tmp/evil_libs' > /etc/ld.so.conf.d/00_evil.conf && ldconfig",
+    "remediation": "chown root:root /etc/ld.so.conf.d && chmod 0755 /etc/ld.so.conf.d",
+    "compliance_tag": "CIS-Linux-5.4.2 / NIST-SI-7",
+    "is_dangerous": true
+  },
+  {
+    "path": "/etc/ld.so.conf",
+    "risk_level": "CRITICAL",
+    "reason": "/etc/ld.so.conf is writable by current user — appending a writable library directory allows global shared library injection",
+    "exploit_hint": "echo '/tmp/evil_libs' >> /etc/ld.so.conf && ldconfig",
+    "remediation": "chown root:root /etc/ld.so.conf && chmod 0644 /etc/ld.so.conf",
+    "compliance_tag": "CIS-Linux-5.4.2 / NIST-SI-7",
+    "is_dangerous": true
+  },
+  {
+    "path": "<TMPDIR>/lib/custom_lib",
+    "risk_level": "CRITICAL",
+    "reason": "Dynamic linker search directory '<TMPDIR>/lib/custom_lib' is writable by current user — planting a malicious shared library (.so) hijacks privileged binaries",
+    "exploit_hint": "Place a malicious compiled shared object (e.g. libc.so.6 or libssl.so) in <TMPDIR>/lib/custom_lib",
+    "remediation": "chown root:root <TMPDIR>/lib/custom_lib && chmod 0755 <TMPDIR>/lib/custom_lib && ldconfig",
+    "compliance_tag": "CIS-Linux-5.4.2 / NIST-SI-7",
+    "is_dangerous": true
+  },
+  {
+    "path": "/etc/nsswitch.conf",
+    "risk_level": "CRITICAL",
+    "reason": "/etc/nsswitch.conf is writable by current user — modifying NSS service mappings allows redirecting password/group lookups to custom libraries",
+    "exploit_hint": "Add 'passwd: files evil_nss' in /etc/nsswitch.conf to load custom libnss_evil_nss.so.2",
+    "remediation": "chown root:root /etc/nsswitch.conf && chmod 0644 /etc/nsswitch.conf",
+    "compliance_tag": "CIS-Linux-5.4.2 / NIST-SI-7",
+    "is_dangerous": true
+  }
+]
