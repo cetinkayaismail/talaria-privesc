@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #218 — M11 Wave 2 (13/17): `processes` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/processes_test.go`, `scanners/testdata/char_processes.json`)
+**Impact:** 🔧 Thirteenth Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-stream/masking/UID-filter/JSON-snapshot characterization tests for `scanners/processes.go` without modifying production code
+
+- **M11 Wave 2 (13/17) — `processes` Characterization (`scanners/processes_test.go`, `scanners/testdata/char_processes.json`):** Added `TestProcesses` covering `ScanProcesses` and `checkProcessDanger` across `CriticalProcesses` (`gdb`, `strace`, `ltrace`, `lldb`, `nc`, `ncat`, `netcat`, including `CriticalProcesses` shadowing of netcat listener flags), exploit/tunneling tools (`socat`, `chisel`, `ligolo-ng`, `mimikatz`), reverse shell/PTY patterns (`/dev/tcp/`, `/dev/udp/`, `pty.spawn`, `pty.open`), remote script download pipes (`curl`/`wget` piped to `bash`/`sh`), cmdline credential parameters (`pass=`, `pwd=`, `secret=`, `token=`, `api_key=`), non-login system accounts (`nologin`/`false`) running interactive shells (`bash`, `sh`, `dash`, `zsh`), and combined cmdline + `EnvironRaw` secret attribution (`T0.5.1`), own-UID and empty-cmdline filtering, display manager session launcher exclusions (`lightdm-greeter-session`, `gdm-session-worker`, `sddm-helper`), and `parseEnviron` false-positive guards (`T0.5.2`), empty/error `ProcSnapshot` states (`T0.5.3`), malformed environ entries, `maskSecretValue` boundaries, and `lookupUsername` fallback (`T0.5.4`), `> 64 KiB` cmdline and `EnvironRaw` streams (`T0.5.5`), `AuditCfg.MaskSecrets` cleartext vs masked output (`T0.5.6`), `getSystemUserShells` and `ScanPtraceScope` host invariants (`T0.5.7`), `ScanProcesses` live host smoke run (`T0.5.8`), multi-UID `cachedUserCtx` filtering matrix (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/processes_test.go` *(new)*, `scanners/testdata/char_processes.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #217 — M11 Wave 2 (12/17): `path_hijack` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/path_hijack_test.go`, `scanners/testdata/char_path_hijack.json`)
 **Impact:** 🔧 Twelfth Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-PATH/DAC-mode/JSON-snapshot characterization tests for `scanners/path_hijack.go` without modifying production code
 
