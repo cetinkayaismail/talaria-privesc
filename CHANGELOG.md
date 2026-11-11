@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #209 — M11 Wave 2 (4/17): `cron_dirs` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/cron_dirs_test.go`, `scanners/testdata/char_cron_dirs.json`)
+**Impact:** 🔧 Fourth Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-path/DAC/JSON-snapshot characterization tests for `scanners/cron_dirs.go` without modifying production code
+
+- **M11 Wave 2 (4/17) — `cron_dirs` Characterization (`scanners/cron_dirs_test.go`, `scanners/testdata/char_cron_dirs.json`):** Added `TestCronDirsAuditor` covering all 9 writable cron/systemd drop-in targets (`T0.5.1`), read-only owner and foreign user permission boundaries (`T0.5.2`), non-existent paths, empty `targetCronDirs`, and nil `cachedUserCtx` (`T0.5.3`), special path characters and file/dir swaps (`T0.5.4`), `> 200` char nested paths (`T0.5.5`), permission denied (`EACCES`) parent directories (`T0.5.6`), valid/read-only/dangling/circular symlinks (`T0.5.7`), `ScanCronDirsAuditor` host smoke run (`T0.5.8`), POSIX DAC evaluation order and `/etc/crontab` (`0600`) vs `/etc/systemd/system` (`0755`) vs default (`0700`) remediation branches (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/cron_dirs_test.go` *(new)*, `scanners/testdata/char_cron_dirs.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #208 — M11 Wave 2 (3/17): `common` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/common_test.go`, `scanners/testdata/char_common.json`)
 **Impact:** 🔧 Third Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-path/walkpool/JSON-snapshot characterization tests for `scanners/common.go` without modifying production code
 

@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M11",
- "next_subpart": "M11 Wave 2 (4/17): characterization for `cron_dirs` (`scanners/cron_dirs.go`).",
+ "next_subpart": "M11 Wave 2 (5/17): characterization for `elf_rpath` (`scanners/elf_rpath.go`).",
  "status": {
   "M00": "done",
   "M01": "done",

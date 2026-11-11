@@ -1,0 +1,47 @@
+[
+  {
+    "path": "<TMPDIR>/etc/cron.d",
+    "risk_level": "CRITICAL",
+    "reason": "Directory '<TMPDIR>/etc/cron.d' is writable by current user — unprivileged user can drop new crontab or systemd unit files to execute arbitrary commands as root",
+    "exploit_hint": "echo '* * * * * root /tmp/rootshell' > <TMPDIR>/etc/cron.d/evil_cron",
+    "remediation": "chown root:root <TMPDIR>/etc/cron.d && chmod 0700 <TMPDIR>/etc/cron.d",
+    "compliance_tag": "CIS-Linux-5.1.7 / DISA-STIG-V-230380",
+    "is_dangerous": true
+  },
+  {
+    "path": "<TMPDIR>/etc/cron.daily",
+    "risk_level": "CRITICAL",
+    "reason": "Directory '<TMPDIR>/etc/cron.daily' is writable by current user — unprivileged user can drop new crontab or systemd unit files to execute arbitrary commands as root",
+    "exploit_hint": "echo '* * * * * root /tmp/rootshell' > <TMPDIR>/etc/cron.daily/evil_cron",
+    "remediation": "chown root:root <TMPDIR>/etc/cron.daily && chmod 0700 <TMPDIR>/etc/cron.daily",
+    "compliance_tag": "CIS-Linux-5.1.7 / DISA-STIG-V-230380",
+    "is_dangerous": true
+  },
+  {
+    "path": "<TMPDIR>/etc/crontab",
+    "risk_level": "CRITICAL",
+    "reason": "Directory '<TMPDIR>/etc/crontab' is writable by current user — unprivileged user can drop new crontab or systemd unit files to execute arbitrary commands as root",
+    "exploit_hint": "echo '* * * * * root /tmp/rootshell' > <TMPDIR>/etc/crontab/evil_cron",
+    "remediation": "chown root:root <TMPDIR>/etc/crontab && chmod 0700 <TMPDIR>/etc/crontab",
+    "compliance_tag": "CIS-Linux-5.1.7 / DISA-STIG-V-230380",
+    "is_dangerous": true
+  },
+  {
+    "path": "<TMPDIR>/var/spool/cron/crontabs",
+    "risk_level": "CRITICAL",
+    "reason": "Directory '<TMPDIR>/var/spool/cron/crontabs' is writable by current user — unprivileged user can drop new crontab or systemd unit files to execute arbitrary commands as root",
+    "exploit_hint": "echo '* * * * * root /tmp/rootshell' > <TMPDIR>/var/spool/cron/crontabs/evil_cron",
+    "remediation": "chown root:root <TMPDIR>/var/spool/cron/crontabs && chmod 0700 <TMPDIR>/var/spool/cron/crontabs",
+    "compliance_tag": "CIS-Linux-5.1.7 / DISA-STIG-V-230380",
+    "is_dangerous": true
+  },
+  {
+    "path": "<TMPDIR>/etc/systemd/system",
+    "risk_level": "CRITICAL",
+    "reason": "Directory '<TMPDIR>/etc/systemd/system' is writable by current user — unprivileged user can drop new crontab or systemd unit files to execute arbitrary commands as root",
+    "exploit_hint": "echo '* * * * * root /tmp/rootshell' > <TMPDIR>/etc/systemd/system/evil_cron",
+    "remediation": "chown root:root <TMPDIR>/etc/systemd/system && chmod 0700 <TMPDIR>/etc/systemd/system",
+    "compliance_tag": "CIS-Linux-5.1.7 / DISA-STIG-V-230380",
+    "is_dangerous": true
+  }
+]
