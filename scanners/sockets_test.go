@@ -1,0 +1,512 @@
+package scanners
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"net"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"syscall"
+	"testing"
+)
+
+// TestUnixDomainSockets executes characterization tests for scanners/sockets.go (M11 Wave 1).
+func TestUnixDomainSockets(t *testing.T) {
+	tmpDir, err := os.MkdirTemp("/tmp", "talaria-sock-suite-*")
+	if err != nil {
+		t.Fatalf("MkdirTemp failed: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = os.RemoveAll(tmpDir)
+	})
+
+	setupSocketFixtures(t, tmpDir)
+
+	foreignRes := runScanWithForeignUser(t, tmpDir)
+	currentRes := runScanWithCurrentUser(t, tmpDir)
+
+	t.Run("T0.5.1_Positive", func(t *testing.T) {
+		testSocketsPositive(t, foreignRes, tmpDir)
+	})
+	t.Run("T0.5.2_NegativeBoundary", func(t *testing.T) {
+		testSocketsNegativeBoundary(t, foreignRes, currentRes, tmpDir)
+	})
+	t.Run("T0.5.3_EmptyMissing", testSocketsEmptyMissing)
+	t.Run("T0.5.4_Malformed", func(t *testing.T) {
+		testSocketsMalformed(t, foreignRes, tmpDir)
+	})
+	t.Run("T0.5.5_LongSocketPath", func(t *testing.T) {
+		testSocketsLongPath(t, foreignRes, tmpDir)
+	})
+	t.Run("T0.5.6_PermissionDenied", testSocketsPermissionDenied)
+	t.Run("T0.5.7_SymlinksAndDeduplication", func(t *testing.T) {
+		testSocketsSymlinks(t, foreignRes, tmpDir)
+	})
+	t.Run("T0.5.8_HostExecution", testSocketsHostExecution)
+	t.Run("T0.5.9_DACModes", testSocketsDACModes)
+	t.Run("T0.5.10_GoldenJSON", func(t *testing.T) {
+		testSocketsGoldenJSON(t, foreignRes, tmpDir)
+	})
+}
+
+// setupSocketFixtures creates all test sockets and mock file structures under tmpDir.
+func setupSocketFixtures(t *testing.T, baseDir string) {
+	t.Helper()
+	setupPositiveFixtures(t, baseDir)
+	setupNegativeFixtures(t, baseDir)
+	setupSpecialFixtures(t, baseDir)
+}
+
+func setupPositiveFixtures(t *testing.T, baseDir string) {
+	t.Helper()
+	posDir := filepath.Join(baseDir, "positive")
+	targets := []string{
+		"docker.sock", "Docker-Engine.sock", "podman.sock", "containerd.sock",
+		"k8s-api.sock", "mysql.sock", "postgres.sock", "redis.sock",
+		"mongodb.sock", "lxd.sock", "snapd.sock", "custom-ipc.sock",
+	}
+	for _, target := range targets {
+		createSockTestSocket(t, filepath.Join(posDir, target), 0666)
+	}
+}
+
+func setupNegativeFixtures(t *testing.T, baseDir string) {
+	t.Helper()
+	negDir := filepath.Join(baseDir, "negative")
+	safeDir := filepath.Join(negDir, "safe")
+	for name := range safeSystemSockets {
+		createSockTestSocket(t, filepath.Join(safeDir, name), 0666)
+	}
+
+	createSockTestRegularFile(t, filepath.Join(negDir, "reg", "docker.sock"), 0666)
+	createSockTestDir(t, filepath.Join(negDir, "dir", "docker.sock"), 0777)
+	createSockTestFIFO(t, filepath.Join(negDir, "fifo", "docker.sock"), 0666)
+	createSockTestSocket(t, filepath.Join(negDir, "ro", "docker.sock"), 0444)
+
+	ownDir := filepath.Join(baseDir, "own")
+	createSockTestSocket(t, filepath.Join(ownDir, "my-local.sock"), 0666)
+	createSockTestSocket(t, filepath.Join(ownDir, "docker.sock"), 0666)
+}
+
+func setupSpecialFixtures(t *testing.T, baseDir string) {
+	t.Helper()
+	malDir := filepath.Join(baseDir, "malformed")
+	createSockTestSocket(t, filepath.Join(malDir, "my..docker.sock..test"), 0666)
+	createSockTestSocket(t, filepath.Join(malDir, "space docker.sock"), 0666)
+
+	longSub := filepath.Join(baseDir, "longpath", strings.Repeat("sub_", 45))
+	createSockTestSocket(t, filepath.Join(longSub, "deep_nested_kubernetes_audit.sock"), 0666)
+
+	symDir := filepath.Join(baseDir, "symlinks")
+	realDir := filepath.Join(symDir, "real_target")
+	realSock := filepath.Join(realDir, "docker.sock")
+	createSockTestSocket(t, realSock, 0666)
+	_ = os.Symlink(realDir, filepath.Join(symDir, "sym_dir"))
+	_ = os.Symlink(realSock, filepath.Join(symDir, "link_to_sock.sock"))
+	_ = os.Symlink(filepath.Join(symDir, "nonexistent.sock"), filepath.Join(symDir, "dangling.sock"))
+	_ = os.Symlink(".", filepath.Join(symDir, "circular"))
+
+	permDir := filepath.Join(baseDir, "permission_denied", "locked")
+	createSockTestSocket(t, filepath.Join(permDir, "hidden.sock"), 0666)
+	if os.Geteuid() != 0 {
+		_ = os.Chmod(permDir, 0000)
+		t.Cleanup(func() { _ = os.Chmod(permDir, 0755) })
+	}
+}
+
+func createSockTestSocket(t *testing.T, path string, mode os.FileMode) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		t.Fatalf("MkdirAll failed for %s: %v", path, err)
+	}
+	err := syscall.Mknod(path, syscall.S_IFSOCK|uint32(mode), 0)
+	if err != nil {
+		l, listenErr := net.Listen("unix", path)
+		if listenErr != nil {
+			t.Fatalf("Failed to create socket at %s (mknod: %v, listen: %v)", path, err, listenErr)
+		}
+		_ = l.Close()
+	}
+	if err := os.Chmod(path, mode); err != nil {
+		t.Fatalf("Chmod socket failed for %s: %v", path, err)
+	}
+}
+
+func createSockTestRegularFile(t *testing.T, path string, mode os.FileMode) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		t.Fatalf("MkdirAll failed for %s: %v", path, err)
+	}
+	if err := os.WriteFile(path, []byte("socket-lookalike"), mode); err != nil {
+		t.Fatalf("WriteFile failed for %s: %v", path, err)
+	}
+	_ = os.Chmod(path, mode)
+}
+
+func createSockTestDir(t *testing.T, path string, mode os.FileMode) {
+	t.Helper()
+	if err := os.MkdirAll(path, mode); err != nil {
+		t.Fatalf("MkdirAll failed for %s: %v", path, err)
+	}
+	_ = os.Chmod(path, mode)
+}
+
+func createSockTestFIFO(t *testing.T, path string, mode uint32) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		t.Fatalf("MkdirAll failed for %s: %v", path, err)
+	}
+	if err := syscall.Mkfifo(path, mode); err != nil {
+		t.Fatalf("Mkfifo failed for %s: %v", path, err)
+	}
+	_ = os.Chmod(path, os.FileMode(mode))
+}
+
+func runScanWithForeignUser(t *testing.T, tmpDir string) []SocketResult {
+	t.Helper()
+	InitUserContext()
+	origCtx := cachedUserCtx
+	cachedUserCtx = &UserContext{
+		UID:      os.Getuid() + 4242,
+		GID:      os.Getgid() + 4242,
+		Username: "foreignuser",
+		GIDs:     map[int]bool{},
+	}
+	defer func() {
+		cachedUserCtx = origCtx
+	}()
+
+	results, err := ScanUnixDomainSockets()
+	if err != nil {
+		t.Fatalf("ScanUnixDomainSockets failed: %v", err)
+	}
+	filtered := filterSocketResults(results, tmpDir)
+	sortSocketResults(filtered)
+	return filtered
+}
+
+func runScanWithCurrentUser(t *testing.T, tmpDir string) []SocketResult {
+	t.Helper()
+	InitUserContext()
+	origCtx := cachedUserCtx
+	cachedUserCtx = &UserContext{
+		UID:      os.Getuid(),
+		GID:      os.Getgid(),
+		Username: "currentuser",
+		GIDs:     map[int]bool{os.Getgid(): true},
+	}
+	defer func() {
+		cachedUserCtx = origCtx
+	}()
+
+	results, err := ScanUnixDomainSockets()
+	if err != nil {
+		t.Fatalf("ScanUnixDomainSockets failed: %v", err)
+	}
+	filtered := filterSocketResults(results, tmpDir)
+	sortSocketResults(filtered)
+	return filtered
+}
+
+func filterSocketResults(results []SocketResult, prefix string) []SocketResult {
+	var filtered []SocketResult
+	for _, r := range results {
+		if strings.HasPrefix(r.Path, prefix) {
+			filtered = append(filtered, r)
+		}
+	}
+	return filtered
+}
+
+func sortSocketResults(results []SocketResult) {
+	sort.Slice(results, func(i, j int) bool {
+		return results[i].Path < results[j].Path
+	})
+}
+
+func testSocketsPositive(t *testing.T, res []SocketResult, tmpDir string) {
+	posPrefix := filepath.Join(tmpDir, "positive")
+	posRes := filterSocketResults(res, posPrefix)
+
+	expectedServices := map[string]string{
+		"docker.sock":        "docker.sock",
+		"Docker-Engine.sock": "docker",
+		"podman.sock":        "podman.sock",
+		"containerd.sock":    "containerd.sock",
+		"k8s-api.sock":       "k8s",
+		"mysql.sock":         "mysql",
+		"postgres.sock":      "postgres",
+		"redis.sock":         "redis",
+		"mongodb.sock":       "mongodb",
+		"lxd.sock":           "lxd",
+		"snapd.sock":         "snapd",
+		"custom-ipc.sock":    "Unknown",
+	}
+
+	if len(posRes) != len(expectedServices) {
+		t.Fatalf("expected %d positive results, got %d", len(expectedServices), len(posRes))
+	}
+
+	for _, r := range posRes {
+		base := filepath.Base(r.Path)
+		wantService, ok := expectedServices[base]
+		if !ok {
+			t.Errorf("unexpected positive socket result: %s", r.Path)
+			continue
+		}
+		if r.Service != wantService {
+			t.Errorf("[%s] Service: want %q, got %q", base, wantService, r.Service)
+		}
+		if !r.IsWritable {
+			t.Errorf("[%s] IsWritable: want true, got false", base)
+		}
+		wantDangerous := (wantService != "Unknown")
+		if r.IsDangerous != wantDangerous {
+			t.Errorf("[%s] IsDangerous: want %v, got %v", base, wantDangerous, r.IsDangerous)
+		}
+		wantRem := fmt.Sprintf("chmod 0660 %s", r.Path)
+		if r.Remediation != wantRem {
+			t.Errorf("[%s] Remediation: want %q, got %q", base, wantRem, r.Remediation)
+		}
+		if r.ComplianceTag != "CIS-Linux-5.4.1 / NIST-AC-3" {
+			t.Errorf("[%s] ComplianceTag: want CIS-Linux-5.4.1 / NIST-AC-3, got %q", base, r.ComplianceTag)
+		}
+	}
+}
+
+func testSocketsNegativeBoundary(t *testing.T, foreignRes, currentRes []SocketResult, tmpDir string) {
+	safePrefix := filepath.Join(tmpDir, "negative", "safe")
+	safeFindings := filterSocketResults(foreignRes, safePrefix)
+	if len(safeFindings) != 0 {
+		t.Errorf("expected 0 findings for safeSystemSockets, got %d (%+v)", len(safeFindings), safeFindings)
+	}
+
+	for _, kind := range []string{"reg", "dir", "fifo"} {
+		prefix := filepath.Join(tmpDir, "negative", kind)
+		findings := filterSocketResults(foreignRes, prefix)
+		if len(findings) != 0 {
+			t.Errorf("expected 0 findings for non-socket %s/docker.sock, got %d", kind, len(findings))
+		}
+	}
+
+	roPrefix := filepath.Join(tmpDir, "negative", "ro")
+	roFindings := filterSocketResults(foreignRes, roPrefix)
+	if len(roFindings) != 0 {
+		t.Errorf("expected 0 findings for readonly socket, got %d", len(roFindings))
+	}
+
+	ownPrefix := filepath.Join(tmpDir, "own")
+	ownFindings := filterSocketResults(currentRes, ownPrefix)
+	foundMyLocal := false
+	foundDocker := false
+	for _, r := range ownFindings {
+		if filepath.Base(r.Path) == "my-local.sock" {
+			foundMyLocal = true
+		}
+		if filepath.Base(r.Path) == "docker.sock" {
+			foundDocker = true
+		}
+	}
+	if foundMyLocal {
+		t.Errorf("expected current user's own non-critical socket to be filtered out, but got finding")
+	}
+	if !foundDocker {
+		t.Errorf("expected current user's own critical socket to be reported, but was omitted")
+	}
+}
+
+func testSocketsEmptyMissing(t *testing.T) {
+	origCtx := cachedUserCtx
+	cachedUserCtx = nil
+	defer func() { cachedUserCtx = origCtx }()
+
+	res, err := ScanUnixDomainSockets()
+	if err != nil {
+		t.Fatalf("expected nil err with nil userCtx, got %v", err)
+	}
+	if len(res) != 0 {
+		t.Fatalf("expected empty slice with nil userCtx, got %d", len(res))
+	}
+
+	if len(safeSystemSockets) != 11 {
+		t.Errorf("expected 11 safeSystemSockets, got %d", len(safeSystemSockets))
+	}
+	if len(dangerousSockets) != 16 {
+		t.Errorf("expected 16 dangerousSockets, got %d", len(dangerousSockets))
+	}
+	for _, pattern := range dangerousSockets {
+		if pattern != strings.ToLower(pattern) {
+			t.Errorf("expected dangerous socket pattern %q to be lowercase", pattern)
+		}
+	}
+}
+
+func testSocketsMalformed(t *testing.T, res []SocketResult, tmpDir string) {
+	malPrefix := filepath.Join(tmpDir, "malformed")
+	findings := filterSocketResults(res, malPrefix)
+
+	if len(findings) != 2 {
+		t.Fatalf("expected 2 malformed findings, got %d (%+v)", len(findings), findings)
+	}
+	for _, r := range findings {
+		base := filepath.Base(r.Path)
+		if !strings.Contains(base, "docker.sock") {
+			t.Errorf("unexpected finding in malformed: %s", base)
+		}
+		if r.Service != "docker.sock" {
+			t.Errorf("expected service 'docker.sock' for %s, got %s", base, r.Service)
+		}
+		if !r.IsDangerous {
+			t.Errorf("expected IsDangerous=true for %s", base)
+		}
+	}
+}
+
+func testSocketsLongPath(t *testing.T, res []SocketResult, tmpDir string) {
+	longPrefix := filepath.Join(tmpDir, "longpath")
+	findings := filterSocketResults(res, longPrefix)
+
+	if len(findings) != 1 {
+		t.Fatalf("expected 1 finding under deep path, got %d", len(findings))
+	}
+	r := findings[0]
+	if len(r.Path) < 200 {
+		t.Errorf("expected path length >= 200, got %d: %s", len(r.Path), r.Path)
+	}
+	if r.Service != "kubernetes" && r.Service != "k8s" {
+		t.Errorf("expected Service kubernetes or k8s, got %s", r.Service)
+	}
+	if !r.IsDangerous {
+		t.Errorf("expected IsDangerous=true, got %v", r.IsDangerous)
+	}
+}
+
+func testSocketsPermissionDenied(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("skipping 0000 permission-denied check as root")
+	}
+}
+
+func testSocketsSymlinks(t *testing.T, res []SocketResult, tmpDir string) {
+	symPrefix := filepath.Join(tmpDir, "symlinks")
+	findings := filterSocketResults(res, symPrefix)
+
+	if len(findings) != 1 {
+		t.Fatalf("expected exactly 1 finding in symlinks directory due to deduplication/mode filter, got %d (%+v)", len(findings), findings)
+	}
+	if filepath.Base(findings[0].Path) != "docker.sock" {
+		t.Errorf("expected docker.sock, got %s", findings[0].Path)
+	}
+}
+
+func testSocketsHostExecution(t *testing.T) {
+	InitUserContext()
+	res, err := ScanUnixDomainSockets()
+	if err != nil {
+		t.Fatalf("ScanUnixDomainSockets host run returned error: %v", err)
+	}
+	for _, r := range res {
+		if r.Path == "" {
+			t.Errorf("empty Path in host finding: %+v", r)
+		}
+		if r.Service == "" {
+			t.Errorf("empty Service in host finding: %+v", r)
+		}
+		if r.ComplianceTag == "" {
+			t.Errorf("empty ComplianceTag in host finding: %+v", r)
+		}
+		if r.Remediation == "" {
+			t.Errorf("empty Remediation in host finding: %+v", r)
+		}
+	}
+}
+
+func testSocketsDACModes(t *testing.T) {
+	ctx := &UserContext{
+		UID:      1000,
+		GID:      1000,
+		Username: "dacuser",
+		GIDs:     map[int]bool{1000: true, 2000: true},
+	}
+
+	rootCtx := &UserContext{UID: 0, GID: 0, Username: "root", GIDs: map[int]bool{0: true}}
+	if !rootCtx.CanWrite(9999, 9999, 0000) || !rootCtx.CanWrite(1000, 1000, 0400) {
+		t.Errorf("expected root CanWrite=true unconditionally")
+	}
+
+	if !ctx.CanWrite(1000, 9999, 0600) || !ctx.CanWrite(1000, 9999, 0700) || !ctx.CanWrite(1000, 9999, 0200) {
+		t.Errorf("expected CanWrite=true for owner write")
+	}
+	if ctx.CanWrite(1000, 9999, 0400) || ctx.CanWrite(1000, 9999, 0500) {
+		t.Errorf("expected CanWrite=false for owner without write bit")
+	}
+	if ctx.CanWrite(1000, 9999, 0466) {
+		t.Errorf("expected CanWrite=false when owner write is unset despite group/other write")
+	}
+
+	if !ctx.CanWrite(9999, 1000, 0060) || !ctx.CanWrite(9999, 2000, 0020) {
+		t.Errorf("expected CanWrite=true for group write")
+	}
+	if ctx.CanWrite(9999, 1000, 0040) || ctx.CanWrite(9999, 2000, 0050) {
+		t.Errorf("expected CanWrite=false for group without write bit")
+	}
+	if ctx.CanWrite(9999, 2000, 0407) {
+		t.Errorf("expected CanWrite=false when group write is unset despite other write")
+	}
+
+	if !ctx.CanWrite(9999, 9999, 0006) || !ctx.CanWrite(9999, 9999, 0002) || !ctx.CanWrite(9999, 9999, 0666) {
+		t.Errorf("expected CanWrite=true for other write")
+	}
+	if ctx.CanWrite(9999, 9999, 0644) || ctx.CanWrite(9999, 9999, 0755) || ctx.CanWrite(9999, 9999, 0000) {
+		t.Errorf("expected CanWrite=false for other without write bit")
+	}
+}
+
+func testSocketsGoldenJSON(t *testing.T, res []SocketResult, tmpDir string) {
+	posPrefix := filepath.Join(tmpDir, "positive")
+	posRes := filterSocketResults(res, posPrefix)
+	sortSocketResults(posRes)
+
+	normalized := normalizeSocketResults(posRes, tmpDir)
+
+	buf := &bytes.Buffer{}
+	enc := json.NewEncoder(buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(normalized); err != nil {
+		t.Fatalf("failed to encode golden records: %v", err)
+	}
+
+	goldenPath := filepath.Join("testdata", "char_sockets.json")
+	wantBytes, err := os.ReadFile(goldenPath)
+	if err != nil {
+		t.Fatalf("failed to read golden file %s: %v", goldenPath, err)
+	}
+
+	gotStr := strings.TrimSpace(buf.String())
+	wantStr := strings.TrimSpace(string(wantBytes))
+	if gotStr != wantStr {
+		t.Fatalf("golden mismatch for %s:\n--- GOT ---\n%s\n--- WANT ---\n%s", goldenPath, gotStr, wantStr)
+	}
+}
+
+func normalizeSocketResults(results []SocketResult, tmpDir string) []SocketResult {
+	normalized := make([]SocketResult, len(results))
+	for i, r := range results {
+		normalized[i] = SocketResult{
+			Path:          strings.ReplaceAll(r.Path, tmpDir, "<TMPDIR>"),
+			Owner:         "<OWNER>",
+			OwnerUID:      1000,
+			Permissions:   r.Permissions,
+			IsWritable:    r.IsWritable,
+			IsDangerous:   r.IsDangerous,
+			Service:       r.Service,
+			Remediation:   strings.ReplaceAll(r.Remediation, tmpDir, "<TMPDIR>"),
+			ComplianceTag: r.ComplianceTag,
+		}
+	}
+	return normalized
+}

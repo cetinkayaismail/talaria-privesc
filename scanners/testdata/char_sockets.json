@@ -1,0 +1,134 @@
+[
+  {
+    "path": "<TMPDIR>/positive/Docker-Engine.sock",
+    "owner": "<OWNER>",
+    "owner_uid": 1000,
+    "permissions": "-rw-rw-rw-",
+    "is_writable": true,
+    "is_dangerous": true,
+    "service": "docker",
+    "remediation": "chmod 0660 <TMPDIR>/positive/Docker-Engine.sock",
+    "compliance_tag": "CIS-Linux-5.4.1 / NIST-AC-3"
+  },
+  {
+    "path": "<TMPDIR>/positive/containerd.sock",
+    "owner": "<OWNER>",
+    "owner_uid": 1000,
+    "permissions": "-rw-rw-rw-",
+    "is_writable": true,
+    "is_dangerous": true,
+    "service": "containerd.sock",
+    "remediation": "chmod 0660 <TMPDIR>/positive/containerd.sock",
+    "compliance_tag": "CIS-Linux-5.4.1 / NIST-AC-3"
+  },
+  {
+    "path": "<TMPDIR>/positive/custom-ipc.sock",
+    "owner": "<OWNER>",
+    "owner_uid": 1000,
+    "permissions": "-rw-rw-rw-",
+    "is_writable": true,
+    "is_dangerous": false,
+    "service": "Unknown",
+    "remediation": "chmod 0660 <TMPDIR>/positive/custom-ipc.sock",
+    "compliance_tag": "CIS-Linux-5.4.1 / NIST-AC-3"
+  },
+  {
+    "path": "<TMPDIR>/positive/docker.sock",
+    "owner": "<OWNER>",
+    "owner_uid": 1000,
+    "permissions": "-rw-rw-rw-",
+    "is_writable": true,
+    "is_dangerous": true,
+    "service": "docker.sock",
+    "remediation": "chmod 0660 <TMPDIR>/positive/docker.sock",
+    "compliance_tag": "CIS-Linux-5.4.1 / NIST-AC-3"
+  },
+  {
+    "path": "<TMPDIR>/positive/k8s-api.sock",
+    "owner": "<OWNER>",
+    "owner_uid": 1000,
+    "permissions": "-rw-rw-rw-",
+    "is_writable": true,
+    "is_dangerous": true,
+    "service": "k8s",
+    "remediation": "chmod 0660 <TMPDIR>/positive/k8s-api.sock",
+    "compliance_tag": "CIS-Linux-5.4.1 / NIST-AC-3"
+  },
+  {
+    "path": "<TMPDIR>/positive/lxd.sock",
+    "owner": "<OWNER>",
+    "owner_uid": 1000,
+    "permissions": "-rw-rw-rw-",
+    "is_writable": true,
+    "is_dangerous": true,
+    "service": "lxd",
+    "remediation": "chmod 0660 <TMPDIR>/positive/lxd.sock",
+    "compliance_tag": "CIS-Linux-5.4.1 / NIST-AC-3"
+  },
+  {
+    "path": "<TMPDIR>/positive/mongodb.sock",
+    "owner": "<OWNER>",
+    "owner_uid": 1000,
+    "permissions": "-rw-rw-rw-",
+    "is_writable": true,
+    "is_dangerous": true,
+    "service": "mongodb",
+    "remediation": "chmod 0660 <TMPDIR>/positive/mongodb.sock",
+    "compliance_tag": "CIS-Linux-5.4.1 / NIST-AC-3"
+  },
+  {
+    "path": "<TMPDIR>/positive/mysql.sock",
+    "owner": "<OWNER>",
+    "owner_uid": 1000,
+    "permissions": "-rw-rw-rw-",
+    "is_writable": true,
+    "is_dangerous": true,
+    "service": "mysql",
+    "remediation": "chmod 0660 <TMPDIR>/positive/mysql.sock",
+    "compliance_tag": "CIS-Linux-5.4.1 / NIST-AC-3"
+  },
+  {
+    "path": "<TMPDIR>/positive/podman.sock",
+    "owner": "<OWNER>",
+    "owner_uid": 1000,
+    "permissions": "-rw-rw-rw-",
+    "is_writable": true,
+    "is_dangerous": true,
+    "service": "podman.sock",
+    "remediation": "chmod 0660 <TMPDIR>/positive/podman.sock",
+    "compliance_tag": "CIS-Linux-5.4.1 / NIST-AC-3"
+  },
+  {
+    "path": "<TMPDIR>/positive/postgres.sock",
+    "owner": "<OWNER>",
+    "owner_uid": 1000,
+    "permissions": "-rw-rw-rw-",
+    "is_writable": true,
+    "is_dangerous": true,
+    "service": "postgres",
+    "remediation": "chmod 0660 <TMPDIR>/positive/postgres.sock",
+    "compliance_tag": "CIS-Linux-5.4.1 / NIST-AC-3"
+  },
+  {
+    "path": "<TMPDIR>/positive/redis.sock",
+    "owner": "<OWNER>",
+    "owner_uid": 1000,
+    "permissions": "-rw-rw-rw-",
+    "is_writable": true,
+    "is_dangerous": true,
+    "service": "redis",
+    "remediation": "chmod 0660 <TMPDIR>/positive/redis.sock",
+    "compliance_tag": "CIS-Linux-5.4.1 / NIST-AC-3"
+  },
+  {
+    "path": "<TMPDIR>/positive/snapd.sock",
+    "owner": "<OWNER>",
+    "owner_uid": 1000,
+    "permissions": "-rw-rw-rw-",
+    "is_writable": true,
+    "is_dangerous": true,
+    "service": "snapd",
+    "remediation": "chmod 0660 <TMPDIR>/positive/snapd.sock",
+    "compliance_tag": "CIS-Linux-5.4.1 / NIST-AC-3"
+  }
+]

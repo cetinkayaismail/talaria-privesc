@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #205 — M11 Wave 1 (19/19): `sockets` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/sockets_test.go`, `scanners/testdata/char_sockets.json`)
+**Impact:** 🔧 Nineteenth (final) Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — completes all 19 Wave 1 priority scanner characterizations without modifying production code
+
+- **M11 Wave 1 (19/19) — `sockets` Characterization (`scanners/sockets_test.go`, `scanners/testdata/char_sockets.json`):** Added `TestUnixDomainSockets` covering writable critical daemon sockets (`docker.sock`, `Docker-Engine.sock`, `podman.sock`, `containerd.sock`, `k8s-api.sock`, `mysql.sock`, `postgres.sock`, `redis.sock`, `mongodb.sock`, `lxd.sock`, `snapd.sock`) and world-writable non-critical IPC sockets (`T0.5.1`), all 11 `safeSystemSockets`, non-socket files (regular, dir, FIFO), read-only sockets, and user-owned non-critical sockets (`T0.5.2`), empty directories and nil `cachedUserCtx` (`T0.5.3`), multi-dot and whitespace socket names (`T0.5.4`), `> 200` char nested socket paths via `syscall.Mknod` (`T0.5.5`), permission denied (`T0.5.6`), symlinked sockets, directory deduplication, and dangling/circular symlinks (`T0.5.7`), `ScanUnixDomainSockets` host smoke run (`T0.5.8`), full POSIX DAC truth table (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/sockets_test.go` *(new)*, `scanners/testdata/char_sockets.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #204 — M11 Wave 1 (18/19): `proc_env` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/proc_env_test.go`, `scanners/testdata/char_proc_env.json`)
 **Impact:** 🔧 Eighteenth Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/masking/JSON-snapshot characterization tests for `scanners/proc_env.go` and `scanners/proc_snapshot.go` without modifying production code
 

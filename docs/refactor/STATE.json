@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M11",
- "next_subpart": "M11 Wave 1 (19/19): characterization for `sockets` (`scanners/sockets.go`).",
+ "next_subpart": "M11 Wave 2 (1/17): characterization for `auditd` (`scanners/auditd.go`).",
  "status": {
   "M00": "done",
   "M01": "done",
@@ -63,6 +63,7 @@
   "systemd_overrides: hardcoded paths; space-split breaks quotes (M14)",
   "modprobe: hardcoded dirs; misses install\\t, remove, wrapper args (M14)",
   "venv_wrap: local wrapperDirs; skips symlinked dirs, lib64, standalone site-packages (M12)",
-  "proc_env: captureProcSnapshot hardcodes /proc; ignores p.UID; SECRET substring broad (M12)"
+  "proc_env: captureProcSnapshot hardcodes /proc; ignores p.UID; SECRET substring broad (M12)",
+  "sockets: local searchPaths; walkpool nil skipDir walks full /var/lib & /home (M12)"
  ]
 }
