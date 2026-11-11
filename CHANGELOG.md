@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #203 — M11 Wave 1 (17/19): `venv_wrap` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/venv_wrap_test.go`, `scanners/testdata/char_venv_wrap.json`)
+**Impact:** 🔧 Seventeenth Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-path/DAC/JSON-snapshot characterization tests for `scanners/venv_wrap.go` without modifying production code
+
+- **M11 Wave 1 (17/19) — `venv_wrap` Characterization (`scanners/venv_wrap_test.go`, `scanners/testdata/char_venv_wrap.json`):** Added `TestVirtualEnvsAndWrappers` covering writable `bin/activate` (`VirtualEnv`), writable `lib/python*/site-packages` (`SitePackages`), and multi-version Python virtual environments (`T0.5.1`), read-only venvs, standalone `site-packages` without `bin/activate`, non-Python `lib/` subdirectories, regular files in base dirs, and `lib64/` negative guards (`T0.5.2`), empty/missing dirs and nil user context (`T0.5.3`), directory `activate`, file `lib`, and special path characters (`T0.5.4`), 200+ char paths and `> 64 KiB` activate scripts (`T0.5.5`), permission denied (`T0.5.6`), valid/dangling/circular symlinks and symlinked app dirs (`T0.5.7`), `ScanVirtualEnvsAndWrappers` host smoke run (`T0.5.8`), full POSIX DAC truth table (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`). Also recorded Option B (same-file function grouping per commit) in `docs/refactor/M12–M14`.
+
+**Files changed:** `scanners/venv_wrap_test.go` *(new)*, `scanners/testdata/char_venv_wrap.json` *(new)*, `docs/refactor/STATE.json`, `docs/refactor/M12-scanners-batch-c.md`, `docs/refactor/M13-scanners-batch-b.md`, `docs/refactor/M14-scanners-batch-a.md`, `CHANGELOG.md`
+
+---
+
 ### #202 — M11 Wave 1 (16/19): `modprobe` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/modprobe_test.go`, `scanners/testdata/char_modprobe.json`)
 **Impact:** 🔧 Sixteenth Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/DAC/JSON-snapshot characterization tests for `scanners/modprobe.go` without modifying production code
 

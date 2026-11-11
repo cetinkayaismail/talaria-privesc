@@ -1,0 +1,42 @@
+[
+  {
+    "path": "<TMPDIR>/app1/bin/activate",
+    "target_type": "VirtualEnv",
+    "risk_level": "CRITICAL",
+    "reason": "Virtualenv activation script '<TMPDIR>/app1/bin/activate' is writable by current user",
+    "exploit_hint": "echo '/tmp/payload.sh' >> <TMPDIR>/app1/bin/activate",
+    "remediation": "chown root:root <TMPDIR>/app1/bin/activate && chmod 0644 <TMPDIR>/app1/bin/activate",
+    "compliance_tag": "CIS-Linux-5.4.4 / NIST-SI-7",
+    "is_dangerous": true
+  },
+  {
+    "path": "<TMPDIR>/app2/lib/python3.11/site-packages",
+    "target_type": "SitePackages",
+    "risk_level": "CRITICAL",
+    "reason": "Python site-packages directory '<TMPDIR>/app2/lib/python3.11/site-packages' is writable — poisoning packages executed by root services yields root execution",
+    "exploit_hint": "Inject malicious payload into any module under <TMPDIR>/app2/lib/python3.11/site-packages",
+    "remediation": "chown -R root:root <TMPDIR>/app2/lib/python3.11/site-packages && chmod -R 0755 <TMPDIR>/app2/lib/python3.11/site-packages",
+    "compliance_tag": "CIS-Linux-5.4.4 / NIST-SI-7",
+    "is_dangerous": true
+  },
+  {
+    "path": "<TMPDIR>/app3/bin/activate",
+    "target_type": "VirtualEnv",
+    "risk_level": "CRITICAL",
+    "reason": "Virtualenv activation script '<TMPDIR>/app3/bin/activate' is writable by current user",
+    "exploit_hint": "echo '/tmp/payload.sh' >> <TMPDIR>/app3/bin/activate",
+    "remediation": "chown root:root <TMPDIR>/app3/bin/activate && chmod 0644 <TMPDIR>/app3/bin/activate",
+    "compliance_tag": "CIS-Linux-5.4.4 / NIST-SI-7",
+    "is_dangerous": true
+  },
+  {
+    "path": "<TMPDIR>/app3/lib/python3.12/site-packages",
+    "target_type": "SitePackages",
+    "risk_level": "CRITICAL",
+    "reason": "Python site-packages directory '<TMPDIR>/app3/lib/python3.12/site-packages' is writable — poisoning packages executed by root services yields root execution",
+    "exploit_hint": "Inject malicious payload into any module under <TMPDIR>/app3/lib/python3.12/site-packages",
+    "remediation": "chown -R root:root <TMPDIR>/app3/lib/python3.12/site-packages && chmod -R 0755 <TMPDIR>/app3/lib/python3.12/site-packages",
+    "compliance_tag": "CIS-Linux-5.4.4 / NIST-SI-7",
+    "is_dangerous": true
+  }
+]

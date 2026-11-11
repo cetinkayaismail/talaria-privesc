@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M11",
- "next_subpart": "M11 Wave 1 (17/19): characterization for `venv_wrap` (`scanners/venv_wrap.go`).",
+ "next_subpart": "M11 Wave 1 (18/19): characterization for `proc_env` (`scanners/proc_env.go`).",
  "status": {
   "M00": "done",
   "M01": "done",
@@ -47,20 +47,21 @@
   "M10": "7bd80e8"
  },
  "gaps": [
-  "ssh_keys: isWritableBy S_IWOTH fallthrough on owner match; /root,/home,/etc/ssh hardcoded (M12)",
-  "network: /etc/hosts and /etc/resolv.conf hardcoded in ScanNetworkEnvironment (M12)",
-  "writeable: hardcoded /etc,/lib,/run paths in ScanSystemdGenerators/ScanWritableServices/ScanMotdProfiledHijack (M12/M14)",
-  "pam: pamDir := /etc/pam.d hardcoded in ScanPAM (M12)",
-  "cronjobs: hardcoded cronPaths, /etc/anacrontab, and systemdPaths (M12)",
-  "sudo: checkSudoDanger substring ALL matches /usr/bin/killall, wall (M13)",
-  "container: hardcoded /.dockerenv, /proc/*, and /etc/dbus-1/system.d paths (M14)",
-  "sessions: hardcoded /tmp/tmux-* and /var/run/screen paths in ScanSessionHijack (M13)",
-  "fileperms_exploit: hardcoded searchDirs; systemSUIDs key-existence skips suid-env:false; findRelativeCommands matches comments (M14)",
-  "filepermissions: hardcoded system paths in ScanFilePermissions and direct os.Open(/etc/shadow) check (M14)",
-  "history: zsh extended history prefix breaks fields[0] CLI tool whitelist; hardcoded CachedSystemUsers in ScanHistoryFiles (M14)",
-  "polkit: hardcoded rulesDir := /etc/polkit-1/rules.d in ScanPolkitRules; missing /usr/share/polkit-1/rules.d and .pkla audit (M14)",
-  "logrotate: hardcoded /etc/logrotate.conf and /etc/logrotate.d in ScanLogrotate; script extraction skips commands with args (M14)",
-  "systemd_overrides: hardcoded systemdSearchPaths; parseConfDirectives space-split breaks quoted paths; missing EnvironmentFile, ExecStop/Reload (M14)",
-  "modprobe: hardcoded modprobeDirs; HasPrefix('install ') misses tab-delimited and 'remove' hooks; fields[2] skips shell wrapper script args (M14)"
+  "ssh_keys: isWritableBy S_IWOTH fallthrough; hardcoded /root,/home,/etc/ssh (M12)",
+  "network: hardcoded /etc/hosts,/etc/resolv.conf in ScanNetworkEnvironment (M12)",
+  "writeable: hardcoded /etc,/lib,/run paths (M12/M14)",
+  "pam: hardcoded /etc/pam.d (M12)",
+  "cronjobs: hardcoded cron/anacron/systemd paths (M12)",
+  "sudo: checkSudoDanger substring ALL matches killall/wall (M13)",
+  "container: hardcoded /.dockerenv,/proc,/etc/dbus-1 paths (M14)",
+  "sessions: hardcoded /tmp/tmux-*,/var/run/screen paths (M13)",
+  "fileperms_exploit: hardcoded searchDirs; systemSUIDs skips suid-env:false (M14)",
+  "filepermissions: hardcoded system paths & /etc/shadow open (M14)",
+  "history: zsh prefix breaks fields[0]; hardcoded CachedSystemUsers (M14)",
+  "polkit: hardcoded /etc/polkit-1/rules.d; misses /usr/share & .pkla (M14)",
+  "logrotate: hardcoded paths; script extraction skips args (M14)",
+  "systemd_overrides: hardcoded paths; space-split breaks quotes (M14)",
+  "modprobe: hardcoded dirs; misses install\\t, remove, wrapper args (M14)",
+  "venv_wrap: local wrapperDirs; skips symlinked dirs, lib64, standalone site-packages (M12)"
  ]
 }

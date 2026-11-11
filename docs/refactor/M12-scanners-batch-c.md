@@ -21,7 +21,7 @@
 3. **Extract classifiers** (risk decision as a pure function) → table tests.
 4. **Wire** the original function to call the helpers → characterization tests must stay green with **no golden edits**.
 5. Each helper has **one nameable responsibility** (no `partA`/`partB`, R15).
-6. **One function = one commit.** Delete the function's baseline allowlist entry (M10) in the same commit.
+6. **One scanner file = one commit (Option B: group same-file functions).** Delete the touched function(s)' baseline allowlist entries (M10) in the same commit.
 
 ### Generic scenarios (per extracted helper; apply to M12–M14)
 | ID | Scenario | Expected |

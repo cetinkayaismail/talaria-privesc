@@ -56,4 +56,4 @@
 - Revert the single-function commit.
 
 ## Commit plan
-- One function per commit; suggested order: `ScanSystemVersions`, `scanSnapAuditInternal`, `auditRuleBlock`, `auditHistoryLine`, `scanSudoersDropinInternal`, `ScanSessionHijack`, `ScanFilePermissionsExploit`, `ScanMailSpools`/`ScanRootSecrets`/`ScanSecrets`/`genericContentScan`, `parseDBusAllowRules`/`ScanDBusPolicy`/`ScanContainer`.
+- One scanner file per commit (Option B — functions in the same file grouped in one commit): `ScanSystemVersions`, `scanSnapAuditInternal`, `auditRuleBlock`, `auditHistoryLine`, `scanSudoersDropinInternal`, `ScanSessionHijack`, `ScanFilePermissionsExploit`, `scanners/secrets.go` (`ScanMailSpools`/`ScanRootSecrets`/`ScanSecrets`/`genericContentScan`), `scanners/container.go` (`parseDBusAllowRules`/`ScanDBusPolicy`/`ScanContainer`).
