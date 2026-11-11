@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M11",
- "next_subpart": "M11 Wave 2 (14/17): characterization for `subuid` (`scanners/subuid.go`).",
+ "next_subpart": "M11 Wave 2 (15/17): characterization for `sysctl` (`scanners/sysctl.go`).",
  "status": {
   "M00": "done",
   "M01": "done",

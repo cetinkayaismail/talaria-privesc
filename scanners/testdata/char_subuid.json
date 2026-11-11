@@ -1,0 +1,56 @@
+[
+  {
+    "type": "subuid_allocation",
+    "target_user": "alice",
+    "start_id": 100000,
+    "count": 65536,
+    "risk_level": "MEDIUM",
+    "reason": "Current user 'alice' possesses subuid range allocation (65536 IDs starting at 100000) — enables rootless container mapping",
+    "exploit_hint": "unshare -U -m -r  # Map UID 0 inside user namespace using subuid range in <TMPDIR>/subuid",
+    "remediation": "Remove user 'alice' from <TMPDIR>/subuid if unprivileged user namespace access is not required",
+    "compliance_tag": "CIS-Linux-1.5.3 / NIST-AC-6",
+    "is_dangerous": true
+  },
+  {
+    "type": "subuid_allocation",
+    "target_user": "bob",
+    "start_id": 165536,
+    "count": 65536,
+    "risk_level": "INFO",
+    "reason": "Allocated subuid range 165536-231071 (65536 IDs) in <TMPDIR>/subuid",
+    "compliance_tag": "CIS-Linux-1.5.3 / NIST-AC-6",
+    "is_dangerous": false
+  },
+  {
+    "type": "subuid_allocation",
+    "target_user": "carol",
+    "start_id": 231072,
+    "count": 65536,
+    "risk_level": "INFO",
+    "reason": "Allocated subuid range 231072-296607 (65536 IDs) in <TMPDIR>/subuid",
+    "compliance_tag": "CIS-Linux-1.5.3 / NIST-AC-6",
+    "is_dangerous": false
+  },
+  {
+    "type": "subgid_allocation",
+    "target_user": "alice",
+    "start_id": 100000,
+    "count": 65536,
+    "risk_level": "MEDIUM",
+    "reason": "Current user 'alice' possesses subgid range allocation (65536 IDs starting at 100000) — enables rootless container mapping",
+    "exploit_hint": "unshare -U -m -r  # Map UID 0 inside user namespace using subuid range in <TMPDIR>/subgid",
+    "remediation": "Remove user 'alice' from <TMPDIR>/subgid if unprivileged user namespace access is not required",
+    "compliance_tag": "CIS-Linux-1.5.3 / NIST-AC-6",
+    "is_dangerous": true
+  },
+  {
+    "type": "subgid_allocation",
+    "target_user": "staff",
+    "start_id": 200000,
+    "count": 1000,
+    "risk_level": "INFO",
+    "reason": "Allocated subgid range 200000-200999 (1000 IDs) in <TMPDIR>/subgid",
+    "compliance_tag": "CIS-Linux-1.5.3 / NIST-AC-6",
+    "is_dangerous": false
+  }
+]

@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #219 — M11 Wave 2 (14/17): `subuid` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/subuid_test.go`, `scanners/testdata/char_subuid.json`)
+**Impact:** 🔧 Fourteenth Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/context-sensitivity/JSON-snapshot characterization tests for `scanners/subuid.go` without modifying production code
+
+- **M11 Wave 2 (14/17) — `subuid` Characterization (`scanners/subuid_test.go`, `scanners/testdata/char_subuid.json`):** Added `TestSubUID` covering `parseSubIDFile` across current-user `subuid` and `subgid` allocations (`RiskLevel: "MEDIUM"`, `IsDangerous: true`, `unshare -U -m -r` exploit hint) and multi-range allocations (`T0.5.1`), other-user allocations (`RiskLevel: "INFO"`, `IsDangerous: false`), lookalike usernames (`alice2`, `ALICE`, `sub_alice`), `#` comments, and empty/nil `cachedUserCtx` guards (`T0.5.2`), missing/empty/whitespace/comment-only files (`T0.5.3`), `< 3` colon-separated fields, non-numeric IDs/counts, inline comments, extra colon fields, zero/negative numbers, CRLF endings, and binary garbage (`T0.5.4`), `> 64 KiB` long-line regression check (`T0.5.5`), unreadable (`0000`) files (`T0.5.6`), valid, dangling, and circular symlinks (`T0.5.7`), `ScanSubUIDAuditor` and `checkUserNamespaceSysctl` live host parity (`T0.5.8`), `cachedUserCtx.Username` sensitivity matrix (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/subuid_test.go` *(new)*, `scanners/testdata/char_subuid.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #218 — M11 Wave 2 (13/17): `processes` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/processes_test.go`, `scanners/testdata/char_processes.json`)
 **Impact:** 🔧 Thirteenth Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-stream/masking/UID-filter/JSON-snapshot characterization tests for `scanners/processes.go` without modifying production code
 
