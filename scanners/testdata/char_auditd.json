@@ -1,0 +1,57 @@
+[
+  {
+    "daemon_name": "auditbeat",
+    "status": "ACTIVE",
+    "rule_count": 0,
+    "risk_level": "INFO",
+    "reason": "Active audit daemon 'auditbeat' detected running on system",
+    "exploit_hint": "OPSEC Warning: Commands and process executions may be logged by system audit daemon",
+    "remediation": "Ensure auditd rules are enabled in /etc/audit/rules.d/ and auditd service is active",
+    "compliance_tag": "CIS-Linux-4.1.1 / NIST-AU-2, AU-12",
+    "is_dangerous": true
+  },
+  {
+    "daemon_name": "auditd",
+    "status": "ACTIVE",
+    "rule_count": 0,
+    "risk_level": "INFO",
+    "reason": "Active audit daemon 'auditd' detected running on system",
+    "exploit_hint": "OPSEC Warning: Commands and process executions may be logged by system audit daemon",
+    "remediation": "Ensure auditd rules are enabled in /etc/audit/rules.d/ and auditd service is active",
+    "compliance_tag": "CIS-Linux-4.1.1 / NIST-AU-2, AU-12",
+    "is_dangerous": true
+  },
+  {
+    "daemon_name": "rsyslogd",
+    "status": "ACTIVE",
+    "rule_count": 0,
+    "risk_level": "INFO",
+    "reason": "Active audit daemon 'rsyslogd' detected running on system",
+    "exploit_hint": "OPSEC Warning: Commands and process executions may be logged by system audit daemon",
+    "remediation": "Ensure auditd rules are enabled in /etc/audit/rules.d/ and auditd service is active",
+    "compliance_tag": "CIS-Linux-4.1.1 / NIST-AU-2, AU-12",
+    "is_dangerous": true
+  },
+  {
+    "daemon_name": "syslog-ng",
+    "status": "ACTIVE",
+    "rule_count": 0,
+    "risk_level": "INFO",
+    "reason": "Active audit daemon 'syslog-ng' detected running on system",
+    "exploit_hint": "OPSEC Warning: Commands and process executions may be logged by system audit daemon",
+    "remediation": "Ensure auditd rules are enabled in /etc/audit/rules.d/ and auditd service is active",
+    "compliance_tag": "CIS-Linux-4.1.1 / NIST-AU-2, AU-12",
+    "is_dangerous": true
+  },
+  {
+    "daemon_name": "systemd-journald",
+    "status": "ACTIVE",
+    "rule_count": 0,
+    "risk_level": "INFO",
+    "reason": "Active audit daemon 'systemd-journald' detected running on system",
+    "exploit_hint": "OPSEC Warning: Commands and process executions may be logged by system audit daemon",
+    "remediation": "Ensure auditd rules are enabled in /etc/audit/rules.d/ and auditd service is active",
+    "compliance_tag": "CIS-Linux-4.1.1 / NIST-AU-2, AU-12",
+    "is_dangerous": true
+  }
+]

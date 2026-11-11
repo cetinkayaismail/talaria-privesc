@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #206 — M11 Wave 2 (1/17): `auditd` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/auditd_test.go`, `scanners/testdata/char_auditd.json`)
+**Impact:** 🔧 First Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/symlink/JSON-snapshot characterization tests for `scanners/auditd.go` without modifying production code
+
+- **M11 Wave 2 (1/17) — `auditd` Characterization (`scanners/auditd_test.go`, `scanners/testdata/char_auditd.json`):** Added `TestAuditdAuditor` covering all 5 `auditDaemons` (`auditd`, `rsyslogd`, `syslog-ng`, `systemd-journald`, `auditbeat`) and `parseRuleFile` counting `-a`/`-w` rules (`T0.5.1`), non-matching processes, substring match characterization (`kauditd`), and ignored rule directives (`#`, `-D`, `-b`, `-f`, `-e`, `-A`/`-W`) (`T0.5.2`), empty/missing inputs (`T0.5.3`), binary garbage, CRLF, and bare tokens (`T0.5.4`), `> 64 KiB` long-line regression check (`T0.5.5`), permission denied (`T0.5.6`), valid/dangling/circular symlinks (`T0.5.7`), `countAuditRules` and `ScanAuditdAuditor` host smoke run (`T0.5.8`), `auditDaemons` slice override and process deduplication (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/auditd_test.go` *(new)*, `scanners/testdata/char_auditd.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #205 — M11 Wave 1 (19/19): `sockets` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/sockets_test.go`, `scanners/testdata/char_sockets.json`)
 **Impact:** 🔧 Nineteenth (final) Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — completes all 19 Wave 1 priority scanner characterizations without modifying production code
 
