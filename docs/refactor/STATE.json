@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M11",
- "next_subpart": "M11 Wave 2 (10/17): characterization for `nfs` (`scanners/nfs.go`).",
+ "next_subpart": "M11 Wave 2 (11/17): characterization for `packages` (`scanners/packages.go`).",
  "status": {
   "M00": "done",
   "M01": "done",

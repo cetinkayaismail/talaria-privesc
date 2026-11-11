@@ -1,0 +1,118 @@
+[
+  {
+    "path": "/srv/share",
+    "exported_to": "*(rw,no_root_squash,sync)",
+    "options": "*(rw,no_root_squash,sync)",
+    "has_no_root_squash": true,
+    "has_no_all_squash": false,
+    "is_writable": true,
+    "is_dangerous": true,
+    "risk_summary": "CRITICAL: RW + no_root_squash (Direct PrivEsc via SUID upload)",
+    "remediation": "Replace 'no_root_squash' with 'root_squash' in /etc/exports and run 'exportfs -ra'",
+    "compliance_tag": "CIS-Linux-2.2.7 / DISA-STIG-V-230300"
+  },
+  {
+    "path": "/srv/data",
+    "exported_to": "*(read-write,no_root_squash)",
+    "options": "*(read-write,no_root_squash)",
+    "has_no_root_squash": true,
+    "has_no_all_squash": false,
+    "is_writable": true,
+    "is_dangerous": true,
+    "risk_summary": "CRITICAL: RW + no_root_squash (Direct PrivEsc via SUID upload)",
+    "remediation": "Replace 'no_root_squash' with 'root_squash' in /etc/exports and run 'exportfs -ra'",
+    "compliance_tag": "CIS-Linux-2.2.7 / DISA-STIG-V-230300"
+  },
+  {
+    "path": "/srv/readonly",
+    "exported_to": "192.168.1.0/24(ro,no_root_squash)",
+    "options": "192.168.1.0/24(ro,no_root_squash)",
+    "has_no_root_squash": true,
+    "has_no_all_squash": false,
+    "is_writable": false,
+    "is_dangerous": true,
+    "risk_summary": "no_root_squash",
+    "remediation": "Replace 'no_root_squash' with 'root_squash' in /etc/exports and run 'exportfs -ra'",
+    "compliance_tag": "CIS-Linux-2.2.7 / DISA-STIG-V-230300"
+  },
+  {
+    "path": "/srv/insecure",
+    "exported_to": "*(ro,insecure)",
+    "options": "*(ro,insecure)",
+    "has_no_root_squash": false,
+    "has_no_all_squash": false,
+    "is_writable": false,
+    "is_dangerous": true,
+    "risk_summary": "insecure_port",
+    "compliance_tag": "CIS-Linux-2.2.7 / DISA-STIG-V-230300"
+  },
+  {
+    "path": "/srv/nas",
+    "exported_to": "10.0.0.0/8(ro,no_all_squash)",
+    "options": "10.0.0.0/8(ro,no_all_squash)",
+    "has_no_root_squash": false,
+    "has_no_all_squash": true,
+    "is_writable": false,
+    "is_dangerous": false,
+    "risk_summary": "no_all_squash",
+    "compliance_tag": "CIS-Linux-2.2.7 / DISA-STIG-V-230300"
+  },
+  {
+    "path": "/srv/combo",
+    "exported_to": "*(rw,no_root_squash,no_all_squash,insecure)",
+    "options": "*(rw,no_root_squash,no_all_squash,insecure)",
+    "has_no_root_squash": true,
+    "has_no_all_squash": true,
+    "is_writable": true,
+    "is_dangerous": true,
+    "risk_summary": "CRITICAL: RW + no_root_squash (Direct PrivEsc via SUID upload)",
+    "remediation": "Replace 'no_root_squash' with 'root_squash' in /etc/exports and run 'exportfs -ra'",
+    "compliance_tag": "CIS-Linux-2.2.7 / DISA-STIG-V-230300"
+  },
+  {
+    "path": "/srv/multi",
+    "exported_to": "10.0.0.1(ro,root_squash) 10.0.0.2(rw,no_root_squash)",
+    "options": "10.0.0.1(ro,root_squash) 10.0.0.2(rw,no_root_squash)",
+    "has_no_root_squash": true,
+    "has_no_all_squash": false,
+    "is_writable": true,
+    "is_dangerous": true,
+    "risk_summary": "CRITICAL: RW + no_root_squash (Direct PrivEsc via SUID upload)",
+    "remediation": "Replace 'no_root_squash' with 'root_squash' in /etc/exports and run 'exportfs -ra'",
+    "compliance_tag": "CIS-Linux-2.2.7 / DISA-STIG-V-230300"
+  },
+  {
+    "path": "/srv/safe",
+    "exported_to": "10.0.0.0/24(ro,root_squash,sync,secure)",
+    "options": "10.0.0.0/24(ro,root_squash,sync,secure)",
+    "has_no_root_squash": false,
+    "has_no_all_squash": false,
+    "is_writable": false,
+    "is_dangerous": false,
+    "risk_summary": "",
+    "compliance_tag": "CIS-Linux-2.2.7 / DISA-STIG-V-230300"
+  },
+  {
+    "path": "/srv/rwsafe",
+    "exported_to": "*(rw,root_squash)",
+    "options": "*(rw,root_squash)",
+    "has_no_root_squash": false,
+    "has_no_all_squash": false,
+    "is_writable": true,
+    "is_dangerous": false,
+    "risk_summary": "",
+    "compliance_tag": "CIS-Linux-2.2.7 / DISA-STIG-V-230300"
+  },
+  {
+    "path": "/opt/backup",
+    "exported_to": "*",
+    "options": "Active Export (options unverified)",
+    "has_no_root_squash": false,
+    "has_no_all_squash": false,
+    "is_writable": false,
+    "is_dangerous": false,
+    "risk_summary": "NFS share is active — verify if no_root_squash is enabled in /etc/exports",
+    "remediation": "Ensure 'root_squash' option is configured in /etc/exports",
+    "compliance_tag": "CIS-Linux-2.2.7 / DISA-STIG-V-230300"
+  }
+]

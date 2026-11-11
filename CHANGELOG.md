@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #215 — M11 Wave 2 (10/17): `nfs` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/nfs_test.go`, `scanners/testdata/char_nfs.json`)
+**Impact:** 🔧 Tenth Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/showmount-fallback/JSON-snapshot characterization tests for `scanners/nfs.go` without modifying production code
+
+- **M11 Wave 2 (10/17) — `nfs` Characterization (`scanners/nfs_test.go`, `scanners/testdata/char_nfs.json`):** Added `TestNFSExports` covering `parseNFSExportLine` across `rw`/`read-write` + `no_root_squash` (`CRITICAL` summary), `ro` + `no_root_squash`, `insecure` (`insecure_port`), `no_all_squash`, and multi-client lines (`T0.5.1`), safe `ro,root_squash,secure` exports (`IsDangerous: false`), `rw,root_squash`, lookalike option names, and `.exports` file suffix filtering in `/etc/exports.d` (`T0.5.2`), empty/whitespace/single-token lines returning `nil` and empty `PATH` execution (`T0.5.3`), space-before-parentheses tokens, parenthesis-free clients, empty `()`, CRLF, and `#` comments (`T0.5.4`), `> 64 KiB` long-line regression check (`T0.5.5`), unreadable (`0000`) export files and `1ns` timeout cancellation (`T0.5.6`), `showmount -e localhost` fallback via mock binary in `PATH` (`T0.5.7`), `ScanNFSExports` host smoke run (`T0.5.8`), `cachedUserCtx` independence (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/nfs_test.go` *(new)*, `scanners/testdata/char_nfs.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #214 — M11 Wave 2 (9/17): `mounts` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/mounts_test.go`, `scanners/testdata/char_mounts.json`)
 **Impact:** 🔧 Ninth Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/host-parity/JSON-snapshot characterization tests for `scanners/mounts.go` without modifying production code
 

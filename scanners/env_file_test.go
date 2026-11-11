@@ -394,7 +394,7 @@ func subtestEnvFileMalformedQuirks(t *testing.T, tmpDir string) {
 
 // testEnvFileLongLine tests T0.5.5 handling of lines exceeding default 64 KiB buffer.
 func testEnvFileLongLine(t *testing.T) {
-	_ = setupEnvFileTestEnvironment(t)
+	tmpDir := setupEnvFileTestEnvironment(t)
 
 	envPath := filepath.Join(tmpDir, "env", "oversized.env")
 	longComment := "# " + strings.Repeat("A", 70000) + "\n"
@@ -423,7 +423,7 @@ func testEnvFilePermissionDenied(t *testing.T) {
 		t.Skip("skipping DAC 0000/0200 permission-denied tests when executing as root")
 	}
 
-	_ = setupEnvFileTestEnvironment(t)
+	tmpDir := setupEnvFileTestEnvironment(t)
 
 	unreadableSvc := filepath.Join(systemdServiceDirs[0], "unreadable.service")
 	createEnvFileTestFile(t, unreadableSvc, "[Service]\nEnvironmentFile=/etc/foo\n", 0000)
@@ -452,7 +452,7 @@ func testEnvFilePermissionDenied(t *testing.T) {
 
 // testEnvFileSymlinks tests T0.5.7 valid, dangling, and circular symlink handling.
 func testEnvFileSymlinks(t *testing.T) {
-	_ = setupEnvFileTestEnvironment(t)
+	tmpDir := setupEnvFileTestEnvironment(t)
 	t.Run("ValidSymlinks", func(t *testing.T) {
 		subtestEnvFileSymlinksValid(t, tmpDir)
 	})
