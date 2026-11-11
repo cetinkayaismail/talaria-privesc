@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #202 — M11 Wave 1 (16/19): `modprobe` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/modprobe_test.go`, `scanners/testdata/char_modprobe.json`)
+**Impact:** 🔧 Sixteenth Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/DAC/JSON-snapshot characterization tests for `scanners/modprobe.go` without modifying production code
+
+- **M11 Wave 1 (16/19) — `modprobe` Characterization (`scanners/modprobe_test.go`, `scanners/testdata/char_modprobe.json`):** Added `TestModprobeRules` covering writable modprobe directories, writable `.conf` drop-in files, and writable command targets in `install <module> <cmd>` directives (`T0.5.1`), read-only configs, commented lines, `blacklist`/`options`/`remove` directives, tab-delimited `install\t` lines, relative/non-existent targets, non-`.conf` files, and `.conf` subdirectories (`T0.5.2`), empty/missing dirs and `GetUserContext() == nil` (`T0.5.3`), binary garbage, CRLF line endings, incomplete directives, and extra arguments (`T0.5.4`), `> 64 KiB` long-line regression check for `newLineScanner` (`T0.5.5`), permission denied on dirs and `.conf` files (`T0.5.6`), valid/dangling/circular symlinks (`T0.5.7`), `ScanModprobeRules` host smoke run (`T0.5.8`), full POSIX DAC truth table (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/modprobe_test.go` *(new)*, `scanners/testdata/char_modprobe.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #201 — M11 Wave 1 (15/19): `systemd_overrides` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/systemd_overrides_test.go`, `scanners/testdata/char_systemd_overrides.json`)
 **Impact:** 🔧 Fifteenth Wave 1 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/DAC/JSON-snapshot characterization tests for `scanners/systemd_overrides.go` without modifying production code
 

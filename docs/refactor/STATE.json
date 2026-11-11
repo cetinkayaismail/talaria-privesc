@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M11",
- "next_subpart": "M11 Wave 1 (16/19): characterization for `modprobe` (`scanners/modprobe.go`).",
+ "next_subpart": "M11 Wave 1 (17/19): characterization for `venv_wrap` (`scanners/venv_wrap.go`).",
  "status": {
   "M00": "done",
   "M01": "done",
@@ -60,6 +60,7 @@
   "history: zsh extended history prefix breaks fields[0] CLI tool whitelist; hardcoded CachedSystemUsers in ScanHistoryFiles (M14)",
   "polkit: hardcoded rulesDir := /etc/polkit-1/rules.d in ScanPolkitRules; missing /usr/share/polkit-1/rules.d and .pkla audit (M14)",
   "logrotate: hardcoded /etc/logrotate.conf and /etc/logrotate.d in ScanLogrotate; script extraction skips commands with args (M14)",
-  "systemd_overrides: hardcoded systemdSearchPaths; parseConfDirectives space-split breaks quoted paths; missing EnvironmentFile, ExecStop/Reload (M14)"
+  "systemd_overrides: hardcoded systemdSearchPaths; parseConfDirectives space-split breaks quoted paths; missing EnvironmentFile, ExecStop/Reload (M14)",
+  "modprobe: hardcoded modprobeDirs; HasPrefix('install ') misses tab-delimited and 'remove' hooks; fields[2] skips shell wrapper script args (M14)"
  ]
 }

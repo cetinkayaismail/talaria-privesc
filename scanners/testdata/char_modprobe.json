@@ -1,0 +1,30 @@
+[
+  {
+    "path": "<TMPDIR>/01-writable-dir.d",
+    "risk_level": "CRITICAL",
+    "reason": "Modprobe directory '<TMPDIR>/01-writable-dir.d' is writable by current user — dropping a custom config with 'install <module> <cmd>' grants root code execution upon socket/module trigger",
+    "exploit_hint": "echo 'install bluetooth /tmp/payload.sh' > <TMPDIR>/01-writable-dir.d/evil.conf",
+    "remediation": "chown root:root <TMPDIR>/01-writable-dir.d && chmod 0755 <TMPDIR>/01-writable-dir.d",
+    "compliance_tag": "CIS-Linux-1.1.1 / NIST-CM-7",
+    "is_dangerous": true
+  },
+  {
+    "path": "<TMPDIR>/02-conf-writable.d/custom.conf",
+    "risk_level": "CRITICAL",
+    "reason": "Modprobe configuration file '<TMPDIR>/02-conf-writable.d/custom.conf' is writable by current user",
+    "exploit_hint": "echo 'install dccp /tmp/payload.sh' >> <TMPDIR>/02-conf-writable.d/custom.conf",
+    "remediation": "chown root:root <TMPDIR>/02-conf-writable.d/custom.conf && chmod 0644 <TMPDIR>/02-conf-writable.d/custom.conf",
+    "compliance_tag": "CIS-Linux-1.1.1 / NIST-CM-7",
+    "is_dangerous": true
+  },
+  {
+    "path": "<TMPDIR>/bin/install_hook.sh",
+    "directive": "install dummy_module <TMPDIR>/bin/install_hook.sh --arg",
+    "risk_level": "CRITICAL",
+    "reason": "Modprobe install command target '<TMPDIR>/bin/install_hook.sh' (referenced in <TMPDIR>/03-exec-target.d/hook.conf) is writable by current user",
+    "exploit_hint": "Modify '<TMPDIR>/bin/install_hook.sh' to insert your root payload",
+    "remediation": "chown root:root <TMPDIR>/bin/install_hook.sh && chmod 0755 <TMPDIR>/bin/install_hook.sh",
+    "compliance_tag": "CIS-Linux-1.1.1 / NIST-SI-7",
+    "is_dangerous": true
+  }
+]
