@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #214 — M11 Wave 2 (9/17): `mounts` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/mounts_test.go`, `scanners/testdata/char_mounts.json`)
+**Impact:** 🔧 Ninth Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/host-parity/JSON-snapshot characterization tests for `scanners/mounts.go` without modifying production code
+
+- **M11 Wave 2 (9/17) — `mounts` Characterization (`scanners/mounts_test.go`, `scanners/testdata/char_mounts.json`):** Added `TestMounts` covering all 4 `tempMountTargets` (`/dev/shm`, `/tmp`, `/var/tmp`, `/run/shm`) missing `noexec` (`MEDIUM`), missing `nosuid` (`HIGH`), and missing both in deterministic emission order (`T0.5.1`), hardened mount options, non-target mount points, commented entries, and exact comma-token option matching against lookalike substrings (`noexec2`, `xnosuid`) (`T0.5.2`), missing/empty/whitespace-only mount files (`T0.5.3`), `< 4` column lines, binary garbage, CRLF line endings, extra columns, and duplicate target mount lines (`T0.5.4`), `> 64 KiB` long-line regression check (`T0.5.5`), unreadable (`0000`) mount files (`T0.5.6`), `tempMountTargets` map invariants and valid/dangling/circular symlinks (`T0.5.7`), `ScanMountAuditor` host execution and exact element-by-element parity against `mirrorScanMountAuditor("/proc/mounts")` (`T0.5.8`), `cachedUserCtx` independence (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/mounts_test.go` *(new)*, `scanners/testdata/char_mounts.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #213 — M11 Wave 2 (8/17): `ld_nss` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/ld_nss_test.go`, `scanners/testdata/char_ld_nss.json`)
 **Impact:** 🔧 Eighth Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/DAC/JSON-snapshot characterization tests for `scanners/ld_nss.go` without modifying production code
 

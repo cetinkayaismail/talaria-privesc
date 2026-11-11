@@ -1,0 +1,74 @@
+[
+  {
+    "mount_point": "/dev/shm",
+    "fs_type": "tmpfs",
+    "options": "rw,nosuid,nodev,relatime",
+    "missing_flag": "noexec",
+    "risk_level": "MEDIUM",
+    "reason": "Temporary storage partition '/dev/shm' is missing 'noexec' flag — allows execution of compiled binaries out of RAM/tmp disk",
+    "exploit_hint": "mount -o remount,noexec /dev/shm",
+    "remediation": "mount -o remount,nodev,nosuid,noexec /dev/shm",
+    "compliance_tag": "CIS-Linux-1.1.4 / DISA-STIG-V-230230",
+    "is_dangerous": true
+  },
+  {
+    "mount_point": "/tmp",
+    "fs_type": "tmpfs",
+    "options": "rw,relatime",
+    "missing_flag": "noexec",
+    "risk_level": "MEDIUM",
+    "reason": "Temporary storage partition '/tmp' is missing 'noexec' flag — allows execution of compiled binaries out of RAM/tmp disk",
+    "exploit_hint": "mount -o remount,noexec /tmp",
+    "remediation": "mount -o remount,nodev,nosuid,noexec /tmp",
+    "compliance_tag": "CIS-Linux-1.1.4 / DISA-STIG-V-230230",
+    "is_dangerous": true
+  },
+  {
+    "mount_point": "/tmp",
+    "fs_type": "tmpfs",
+    "options": "rw,relatime",
+    "missing_flag": "nosuid",
+    "risk_level": "HIGH",
+    "reason": "Temporary storage partition '/tmp' is missing 'nosuid' flag — SUID bit honored on binary payload execution",
+    "exploit_hint": "mount -o remount,nosuid /tmp",
+    "remediation": "mount -o remount,nodev,nosuid,noexec /tmp",
+    "compliance_tag": "CIS-Linux-1.1.3 / DISA-STIG-V-230230",
+    "is_dangerous": true
+  },
+  {
+    "mount_point": "/var/tmp",
+    "fs_type": "tmpfs",
+    "options": "rw,noexec,nodev,relatime",
+    "missing_flag": "nosuid",
+    "risk_level": "HIGH",
+    "reason": "Temporary storage partition '/var/tmp' is missing 'nosuid' flag — SUID bit honored on binary payload execution",
+    "exploit_hint": "mount -o remount,nosuid /var/tmp",
+    "remediation": "mount -o remount,nodev,nosuid,noexec /var/tmp",
+    "compliance_tag": "CIS-Linux-1.1.3 / DISA-STIG-V-230230",
+    "is_dangerous": true
+  },
+  {
+    "mount_point": "/run/shm",
+    "fs_type": "tmpfs",
+    "options": "rw,nodev,relatime",
+    "missing_flag": "noexec",
+    "risk_level": "MEDIUM",
+    "reason": "Temporary storage partition '/run/shm' is missing 'noexec' flag — allows execution of compiled binaries out of RAM/tmp disk",
+    "exploit_hint": "mount -o remount,noexec /run/shm",
+    "remediation": "mount -o remount,nodev,nosuid,noexec /run/shm",
+    "compliance_tag": "CIS-Linux-1.1.4 / DISA-STIG-V-230230",
+    "is_dangerous": true
+  },
+  {
+    "mount_point": "/run/shm",
+    "fs_type": "tmpfs",
+    "options": "rw,nodev,relatime",
+    "missing_flag": "nosuid",
+    "risk_level": "HIGH",
+    "reason": "Temporary storage partition '/run/shm' is missing 'nosuid' flag — SUID bit honored on binary payload execution",
+    "exploit_hint": "mount -o remount,nosuid /run/shm",
+    "remediation": "mount -o remount,nodev,nosuid,noexec /run/shm",
+    "compliance_tag": "CIS-Linux-1.1.3 / DISA-STIG-V-230230",
+    "is_dangerous": true
+  }
+]
