@@ -1,0 +1,46 @@
+[
+  {
+    "path": "<TMPDIR>/10-writable.rules",
+    "rule_file": "<TMPDIR>/10-writable.rules",
+    "directive": "file_permissions",
+    "risk_level": "CRITICAL",
+    "reason": "Udev rule file '<TMPDIR>/10-writable.rules' is writable by current user — allows adding arbitrary 'RUN+=\"/path/payload\"' for root code execution on kernel device events",
+    "exploit_hint": "echo 'ACTION==\"add\", SUBSYSTEM==\"net\", RUN+=\"/tmp/rootshell\"' >> <TMPDIR>/10-writable.rules",
+    "remediation": "chown root:root <TMPDIR>/10-writable.rules && chmod 0644 <TMPDIR>/10-writable.rules && udevadm control --reload",
+    "compliance_tag": "CIS-Linux-1.1.23 / NIST-CM-6",
+    "is_dangerous": true
+  },
+  {
+    "path": "<TMPDIR>/bin/udev_run.sh",
+    "rule_file": "<TMPDIR>/20-triggers.rules",
+    "directive": "RUN+=",
+    "risk_level": "CRITICAL",
+    "reason": "Executable '<TMPDIR>/bin/udev_run.sh' referenced in udev rule '<TMPDIR>/20-triggers.rules' (RUN+=) is writable by current user — executes as root on kernel device events",
+    "exploit_hint": "Overwrite '<TMPDIR>/bin/udev_run.sh' with payload -> root code execution on device add/remove",
+    "remediation": "chown root:root <TMPDIR>/bin/udev_run.sh && chmod 0755 <TMPDIR>/bin/udev_run.sh",
+    "compliance_tag": "CIS-Linux-1.1.23 / NIST-SI-7",
+    "is_dangerous": true
+  },
+  {
+    "path": "<TMPDIR>/bin/udev_prog.sh",
+    "rule_file": "<TMPDIR>/20-triggers.rules",
+    "directive": "PROGRAM=",
+    "risk_level": "CRITICAL",
+    "reason": "Executable '<TMPDIR>/bin/udev_prog.sh' referenced in udev rule '<TMPDIR>/20-triggers.rules' (PROGRAM=) is writable by current user — executes as root on kernel device events",
+    "exploit_hint": "Overwrite '<TMPDIR>/bin/udev_prog.sh' with payload -> root code execution on device add/remove",
+    "remediation": "chown root:root <TMPDIR>/bin/udev_prog.sh && chmod 0755 <TMPDIR>/bin/udev_prog.sh",
+    "compliance_tag": "CIS-Linux-1.1.23 / NIST-SI-7",
+    "is_dangerous": true
+  },
+  {
+    "path": "<TMPDIR>/bin/udev_import.sh",
+    "rule_file": "<TMPDIR>/20-triggers.rules",
+    "directive": "PROGRAM=",
+    "risk_level": "CRITICAL",
+    "reason": "Executable '<TMPDIR>/bin/udev_import.sh' referenced in udev rule '<TMPDIR>/20-triggers.rules' (PROGRAM=) is writable by current user — executes as root on kernel device events",
+    "exploit_hint": "Overwrite '<TMPDIR>/bin/udev_import.sh' with payload -> root code execution on device add/remove",
+    "remediation": "chown root:root <TMPDIR>/bin/udev_import.sh && chmod 0755 <TMPDIR>/bin/udev_import.sh",
+    "compliance_tag": "CIS-Linux-1.1.23 / NIST-SI-7",
+    "is_dangerous": true
+  }
+]

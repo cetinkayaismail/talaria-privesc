@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #221 — M11 Wave 2 (16/17): `udev` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/udev_test.go`, `scanners/testdata/char_udev.json`)
+**Impact:** 🔧 Sixteenth Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/DAC-mode/JSON-snapshot characterization tests for `scanners/udev.go` without modifying production code
+
+- **M11 Wave 2 (16/17) — `udev` Characterization (`scanners/udev_test.go`, `scanners/testdata/char_udev.json`):** Added `TestUdev` covering writable `.rules` files (`Directive: "file_permissions"`), `RUN+=`/`RUN=` directives (`Directive: "RUN+="`), `PROGRAM=`/`PROGRAM+=`/`IMPORT{program}=`/`IMPORT{program}+=` directives (`Directive: "PROGRAM="`), multi-directive lines, and combined file + binary findings (`T0.5.1`), non-writable rules/binaries, built-in `socket:` and `kmod` prefixes, `#` comments, non-`.rules` files/directories, and non-program `IMPORT` types (`T0.5.2`), missing/empty directories and `.rules` files (`T0.5.3`), empty/whitespace quotes, unclosed/single quotes, relative binary targets, CRLF, binary garbage, `seenFiles` deduplication, and `cachedUserCtx = nil` (`T0.5.4`), `> 64 KiB` long-line regression check (`T0.5.5`), unreadable (`0000`) `.rules` files (`T0.5.6`), `udevDirs` invariants and valid/dangling/circular symlinks (`T0.5.7`), `ScanUdevAuditor` live host smoke run (`T0.5.8`), POSIX DAC ownership/mode evaluation (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/udev_test.go` *(new)*, `scanners/testdata/char_udev.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #220 — M11 Wave 2 (15/17): `sysctl` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/sysctl_test.go`, `scanners/testdata/char_sysctl.json`)
 **Impact:** 🔧 Fifteenth Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/large-payload/DAC-mode/JSON-snapshot characterization tests for `scanners/sysctl.go` without modifying production code
 
