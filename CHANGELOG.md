@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #211 — M11 Wave 2 (6/17): `env_file` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/env_file_test.go`, `scanners/testdata/char_env_file.json`)
+**Impact:** 🔧 Sixth Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/DAC/JSON-snapshot characterization tests for `scanners/env_file.go` without modifying production code
+
+- **M11 Wave 2 (6/17) — `env_file` Characterization (`scanners/env_file_test.go`, `scanners/testdata/char_env_file.json`):** Added `TestSystemdEnvFiles` covering `LD_PRELOAD` precedence over `PATH`, `-` dash-prefixed `EnvironmentFile=-`, case-insensitive `environmentfile=` and `path=`, `GENERIC` env files, and `(servicePath, envPath)` deduplication (`T0.5.1`), read-only env files, `#`/`;` comments, `%` specifiers, relative paths, non-`.service` entries, and missing env files (`T0.5.2`), empty/missing dirs and empty directive values (`T0.5.3`), binary garbage, CRLF, `export LD_PRELOAD=`/`EnvironmentFile =` quirks (`T0.5.4`), `> 64 KiB` long-line regression check (`T0.5.5`), unreadable `.service` (`0000`) and write-only env file (`0200` -> `GENERIC`) (`T0.5.6`), valid/dangling/circular symlinks (`T0.5.7`), `ScanSystemdEnvFiles` host smoke run (`T0.5.8`), POSIX DAC evaluation order and `/etc/default/` `HIGH` risk + `fpNote` branch (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/env_file_test.go` *(new)*, `scanners/testdata/char_env_file.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #210 — M11 Wave 2 (5/17): `elf_rpath` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/elf_rpath_test.go`, `scanners/testdata/char_elf_rpath.json`)
 **Impact:** 🔧 Fifth Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-RPATH/DAC/JSON-snapshot characterization tests for `scanners/elf_rpath.go` using pure-Go synthetic ELF64 binaries without modifying production code
 

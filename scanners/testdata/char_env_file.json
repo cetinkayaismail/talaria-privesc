@@ -1,0 +1,35 @@
+[
+  {
+    "service_file": "<TMPDIR>/system/01-preload.service",
+    "service_name": "01-preload",
+    "env_file_path": "<TMPDIR>/env/preload.env",
+    "is_writable": true,
+    "injection_type": "LD_PRELOAD",
+    "risk_level": "CRITICAL",
+    "reason": "EnvironmentFile '<TMPDIR>/env/preload.env' referenced by systemd service '<TMPDIR>/system/01-preload.service' is writable by the current user. The file already contains LD_PRELOAD= — modify it to point to a malicious shared library that executes as root on service restart.",
+    "remediation": "chown root:root <TMPDIR>/env/preload.env && chmod 0640 <TMPDIR>/env/preload.env",
+    "compliance_tag": "CIS-Linux-5.1.9 / NIST-CM-6"
+  },
+  {
+    "service_file": "<TMPDIR>/system/02-path.service",
+    "service_name": "02-path",
+    "env_file_path": "<TMPDIR>/env/path.env",
+    "is_writable": true,
+    "injection_type": "PATH",
+    "risk_level": "CRITICAL",
+    "reason": "EnvironmentFile '<TMPDIR>/env/path.env' referenced by systemd service '<TMPDIR>/system/02-path.service' is writable by the current user. The file already contains PATH= — modify it to prepend a writable directory with a malicious binary that executes as root on service restart.",
+    "remediation": "chown root:root <TMPDIR>/env/path.env && chmod 0640 <TMPDIR>/env/path.env",
+    "compliance_tag": "CIS-Linux-5.1.9 / NIST-CM-6"
+  },
+  {
+    "service_file": "<TMPDIR>/system/03-generic.service",
+    "service_name": "03-generic",
+    "env_file_path": "<TMPDIR>/env/generic.env",
+    "is_writable": true,
+    "injection_type": "GENERIC",
+    "risk_level": "CRITICAL",
+    "reason": "EnvironmentFile '<TMPDIR>/env/generic.env' referenced by systemd service '<TMPDIR>/system/03-generic.service' is writable by the current user. Inject 'LD_PRELOAD=/tmp/evil.so' or 'PATH=/tmp:$PATH' into this file to execute arbitrary code as root the next time the service is restarted.",
+    "remediation": "chown root:root <TMPDIR>/env/generic.env && chmod 0640 <TMPDIR>/env/generic.env",
+    "compliance_tag": "CIS-Linux-5.1.9 / NIST-CM-6"
+  }
+]
