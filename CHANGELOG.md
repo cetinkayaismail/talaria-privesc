@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #217 — M11 Wave 2 (12/17): `path_hijack` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/path_hijack_test.go`, `scanners/testdata/char_path_hijack.json`)
+**Impact:** 🔧 Twelfth Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-PATH/DAC-mode/JSON-snapshot characterization tests for `scanners/path_hijack.go` without modifying production code
+
+- **M11 Wave 2 (12/17) — `path_hijack` Characterization (`scanners/path_hijack_test.go`, `scanners/testdata/char_path_hijack.json`):** Added `TestPathHijack` covering writable `$PATH` directories before (`IsDangerous: true`) and after (`IsDangerous: false`) secure system directories (`/bin`, `/usr/bin`, `/sbin`, `/usr/sbin`), explicit dot `.` entries (`IsDot: true`), and empty colon-separated entries (`IsEmpty: true`) (`T0.5.1`), non-writable directories and lookalike path entries (`/usr/local/bin`, `..`, `./bin`) (`T0.5.2`), empty `PATH` and non-existent directories (`T0.5.3`), standalone colons (`:`, `::`), duplicate writable entries across the secure boundary, and special characters (`T0.5.4`), `> 64 KiB` `$PATH` strings (`T0.5.5`), unreadable (`0000`) parent directories (`T0.5.6`), valid, dangling, and circular symlinks (`T0.5.7`), `ScanPATH` host smoke run (`T0.5.8`), POSIX DAC ownership/mode evaluation via `CanWrite` (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/path_hijack_test.go` *(new)*, `scanners/testdata/char_path_hijack.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #216 — M11 Wave 2 (11/17): `packages` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/packages_test.go`, `scanners/testdata/char_packages.json`)
 **Impact:** 🔧 Eleventh Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/DAC-mode/compiler-audit/JSON-snapshot characterization tests for `scanners/packages.go` without modifying production code
 

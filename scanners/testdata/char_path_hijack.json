@@ -1,0 +1,42 @@
+[
+  {
+    "directory": "<TMPDIR>/pre_writable",
+    "is_writeable": true,
+    "is_empty": false,
+    "is_dot": false,
+    "is_dangerous": true,
+    "reason": "Directory in $PATH is writeable and takes precedence over secure system directories (HIGH risk of binary hijacking)",
+    "remediation": "Sanitize PATH variable in /etc/environment, /etc/profile, or user shell dotfiles",
+    "compliance_tag": "CIS-Linux-5.4.4 / DISA-STIG-V-230520"
+  },
+  {
+    "directory": ".",
+    "is_writeable": false,
+    "is_empty": false,
+    "is_dot": true,
+    "is_dangerous": true,
+    "reason": "'.' is in $PATH (Current directory hijacking)",
+    "remediation": "Sanitize PATH variable in /etc/environment, /etc/profile, or user shell dotfiles",
+    "compliance_tag": "CIS-Linux-5.4.4 / DISA-STIG-V-230520"
+  },
+  {
+    "directory": ".",
+    "is_writeable": false,
+    "is_empty": true,
+    "is_dot": false,
+    "is_dangerous": true,
+    "reason": "Empty entry in $PATH (Equivalent to '.')",
+    "remediation": "Sanitize PATH variable in /etc/environment, /etc/profile, or user shell dotfiles",
+    "compliance_tag": "CIS-Linux-5.4.4 / DISA-STIG-V-230520"
+  },
+  {
+    "directory": "<TMPDIR>/post_writable",
+    "is_writeable": true,
+    "is_empty": false,
+    "is_dot": false,
+    "is_dangerous": false,
+    "reason": "Directory in $PATH is writeable, but positioned after secure system paths (low risk of hijacking standard commands)",
+    "remediation": "Sanitize PATH variable in /etc/environment, /etc/profile, or user shell dotfiles",
+    "compliance_tag": "CIS-Linux-5.4.4 / DISA-STIG-V-230520"
+  }
+]
