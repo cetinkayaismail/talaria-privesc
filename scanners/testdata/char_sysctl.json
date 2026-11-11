@@ -1,0 +1,57 @@
+[
+  {
+    "key": "fs.protected_symlinks",
+    "current_value": "0",
+    "expected_val": "1",
+    "risk_level": "HIGH",
+    "reason": "Symlink protection disabled — allows symlink TOCTOU exploitation in /tmp",
+    "exploit_hint": "Recommended baseline: 1 (current: 0). Fix: sysctl -w fs.protected_symlinks=1",
+    "remediation": "sysctl -w fs.protected_symlinks=1",
+    "compliance_tag": "CIS-Linux-1.5.2 / NIST-SI-16",
+    "is_dangerous": true
+  },
+  {
+    "key": "fs.suid_dumpable",
+    "current_value": "2",
+    "expected_val": "0",
+    "risk_level": "HIGH",
+    "reason": "SUID core dumps enabled — unprivileged user may read memory/credentials from SUID core dump",
+    "exploit_hint": "Recommended baseline: 0 (current: 2). Fix: sysctl -w fs.suid_dumpable=0",
+    "remediation": "sysctl -w fs.suid_dumpable=0",
+    "compliance_tag": "CIS-Linux-1.5.2 / NIST-SI-16",
+    "is_dangerous": true
+  },
+  {
+    "key": "kernel.kptr_restrict",
+    "current_value": "0",
+    "expected_val": "1 or 2",
+    "risk_level": "MEDIUM",
+    "reason": "Kernel pointers exposed in /proc — aids kernel exploit ROP/payload alignment",
+    "exploit_hint": "Recommended baseline: 1 or 2 (current: 0). Fix: sysctl -w kernel.kptr_restrict=2",
+    "remediation": "sysctl -w kernel.kptr_restrict=1",
+    "compliance_tag": "CIS-Linux-1.5.2 / NIST-SI-16",
+    "is_dangerous": true
+  },
+  {
+    "key": "kernel.dmesg_restrict",
+    "current_value": "0",
+    "expected_val": "1",
+    "risk_level": "MEDIUM",
+    "reason": "Unprivileged dmesg access enabled — kernel log buffer leaks addresses & system state",
+    "exploit_hint": "Recommended baseline: 1 (current: 0). Fix: sysctl -w kernel.dmesg_restrict=1",
+    "remediation": "sysctl -w kernel.dmesg_restrict=1",
+    "compliance_tag": "CIS-Linux-1.5.2 / NIST-SI-16",
+    "is_dangerous": true
+  },
+  {
+    "key": "kernel.yama.ptrace_scope",
+    "current_value": "0",
+    "expected_val": "1 or 2 or 3",
+    "risk_level": "CRITICAL",
+    "reason": "Ptrace scope unrestricted (0) — unprivileged processes can inject memory into same-UID processes",
+    "exploit_hint": "Recommended baseline: 1 or 2 or 3 (current: 0). Fix: sysctl -w kernel.yama.ptrace_scope=1",
+    "remediation": "sysctl -w kernel.yama.ptrace_scope=1",
+    "compliance_tag": "CIS-Linux-1.5.2 / NIST-SI-16",
+    "is_dangerous": true
+  }
+]

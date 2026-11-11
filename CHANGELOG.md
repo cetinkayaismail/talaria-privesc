@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #220 — M11 Wave 2 (15/17): `sysctl` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/sysctl_test.go`, `scanners/testdata/char_sysctl.json`)
+**Impact:** 🔧 Fifteenth Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/large-payload/DAC-mode/JSON-snapshot characterization tests for `scanners/sysctl.go` without modifying production code
+
+- **M11 Wave 2 (15/17) — `sysctl` Characterization (`scanners/sysctl_test.go`, `scanners/testdata/char_sysctl.json`):** Added `TestSysctl` covering all 8 `sysctlChecks` (`fs.protected_symlinks`, `fs.protected_hardlinks`, `fs.suid_dumpable`, `kernel.unprivileged_bpf_disabled`, `kernel.kptr_restrict`, `kernel.dmesg_restrict`, `kernel.yama.ptrace_scope`, `kernel.perf_event_paranoid`) with non-compliant values in deterministic slice order (`T0.5.1`), compliant single/multi-choice baselines, out-of-range boundaries (`"-1"`, `"0"`, `"1"`, `"4"`), and whitespace trimming (`T0.5.2`), missing (`ENOENT`) vs empty/whitespace-only (`CurrentValue: ""`) procfs files (`T0.5.3`), multi-column, leading-zero (`"01"`), negative, and CRLF values (`T0.5.4`), `> 64 KiB` procfs payloads (`T0.5.5`), unreadable (`0000`) procfs files (`T0.5.6`), `sysctlChecks` table invariants and valid/dangling/circular symlinks (`T0.5.7`), `ScanSysctlHardening` live host parity (`T0.5.8`), `isStatReadable` world-read bit (`0004`) and `isStatWritable` DAC mode characterization (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/sysctl_test.go` *(new)*, `scanners/testdata/char_sysctl.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #219 — M11 Wave 2 (14/17): `subuid` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/subuid_test.go`, `scanners/testdata/char_subuid.json`)
 **Impact:** 🔧 Fourteenth Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/context-sensitivity/JSON-snapshot characterization tests for `scanners/subuid.go` without modifying production code
 
