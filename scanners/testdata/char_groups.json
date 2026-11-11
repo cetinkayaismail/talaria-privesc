@@ -1,0 +1,9 @@
+[
+  {
+    "group_name": "root",
+    "is_dangerous": true,
+    "reason": "Is the root group.",
+    "remediation": "gpasswd -d talaria-test root",
+    "compliance_tag": "CIS-Linux-5.4.1 / NIST-AC-6(2)"
+  }
+]

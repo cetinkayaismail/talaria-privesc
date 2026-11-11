@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #212 — M11 Wave 2 (7/17): `groups` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/groups_test.go`, `scanners/testdata/char_groups.json`)
+**Impact:** 🔧 Seventh Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/cache/JSON-snapshot characterization tests for `scanners/groups.go` and `scanners/context.go` without modifying production code
+
+- **M11 Wave 2 (7/17) — `groups` Characterization (`scanners/groups_test.go`, `scanners/testdata/char_groups.json`):** Added `TestGroups` covering privileged group detection (`root` GID 0, host privileged groups, and `GroupExploits` present/absent branches) (`T0.5.1`), non-privileged system groups returning `IsDangerous: false` (`T0.5.2`), nil/empty `GIDs` maps and unresolvable GIDs (`T0.5.3`), `GIDs[gid] == false` map iteration quirk and empty/whitespace usernames (`T0.5.4`), 500-GID map scaling (`T0.5.5`), mixed resolvable/unresolvable GIDs (`T0.5.6`), `PrivilegedGroups` (12 entries) and `GroupExploits` (8 entries) map invariants (`T0.5.7`), `ScanGroups` host smoke run (`T0.5.8`), `CachedGroupName`/`CachedUserName` and `CanWrite`/`CanRead` helpers (`T0.5.9`), and result-slice JSON snapshot pinning (`T0.5.10`).
+
+**Files changed:** `scanners/groups_test.go` *(new)*, `scanners/testdata/char_groups.json` *(new)*, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #211 — M11 Wave 2 (6/17): `env_file` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/env_file_test.go`, `scanners/testdata/char_env_file.json`)
 **Impact:** 🔧 Sixth Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — adds positive/negative/edge/long-line/DAC/JSON-snapshot characterization tests for `scanners/env_file.go` without modifying production code
 

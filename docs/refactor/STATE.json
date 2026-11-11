@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M11",
- "next_subpart": "M11 Wave 2 (7/17): characterization for `groups` (`scanners/groups.go`).",
+ "next_subpart": "M11 Wave 2 (8/17): characterization for `ld_nss` (`scanners/ld_nss.go`).",
  "status": {
   "M00": "done",
   "M01": "done",
