@@ -17,7 +17,6 @@ scanners/modprobe.go:ScanModprobeRules 91
 scanners/network.go:scanNetFile 187
 scanners/pam.go:ScanPAM 157
 scanners/polkit.go:auditRuleBlock 100
-scanners/proc_env.go:ScanProcEnvAuditor 87
 scanners/proc_snapshot.go:captureProcSnapshot 87
 scanners/python_hijack.go:ScanPythonHijack 91
 scanners/secrets.go:ScanSecrets 91

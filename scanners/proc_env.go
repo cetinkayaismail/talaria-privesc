@@ -30,91 +30,106 @@ var sensitiveEnvKeys = []string{
 
 // ScanProcEnvAuditor inspects readable process environment variables for exposed credentials using ProcSnapshot (OPT-04).
 func ScanProcEnvAuditor(procResults []ProcessResult) ([]ProcEnvResult, error) {
-	var results []ProcEnvResult
-
-	procMap := make(map[int]string)
+	procMap := make(map[int]string, len(procResults))
 	for _, p := range procResults {
 		procMap[p.PID] = p.Command
 	}
 
 	snap, err := GetProcSnapshot()
 	if err != nil {
-		return results, err
+		return nil, err
 	}
 
+	var results []ProcEnvResult
 	for _, p := range snap.Processes {
 		if len(p.EnvironRaw) == 0 {
 			continue
 		}
-
-		pid := p.PID
-		procName := procMap[pid]
-		if procName == "" {
-			if p.Cmdline != "" {
-				procName = p.Cmdline
-			} else if p.Comm != "" {
-				procName = p.Comm
-			} else {
-				procName = fmt.Sprintf("PID %d", pid)
-			}
-		}
-
-		// Environment variables in /proc/[pid]/environ are null-byte (\x00) separated
-		envVars := strings.Split(string(p.EnvironRaw), "\x00")
-		for _, envVar := range envVars {
-			if envVar == "" {
-				continue
-			}
-
-			parts := strings.SplitN(envVar, "=", 2)
-			if len(parts) != 2 {
-				continue
-			}
-
-			key := parts[0]
-			val := parts[1]
-			keyUpper := strings.ToUpper(key)
-
-			if isFalsePositiveEnvValue(val) {
-				continue
-			}
-
-			isSensitive := false
-			for _, sKey := range sensitiveEnvKeys {
-				if keyUpper == sKey {
-					isSensitive = true
-					break
-				}
-			}
-			if !isSensitive && (strings.Contains(keyUpper, "PASSWORD") || strings.Contains(keyUpper, "SECRET") || strings.Contains(keyUpper, "AUTH_TOKEN")) {
-				isSensitive = true
-			}
-
-			if isSensitive {
-				valPreview := val
-				if AuditCfg.MaskSecrets {
-					valPreview = maskSecretValue(val)
-				} else if len(valPreview) > 16 {
-					valPreview = valPreview[:16] + "..."
-				}
-
-				results = append(results, ProcEnvResult{
-					PID:           pid,
-					ProcessName:   procName,
-					Key:           key,
-					ValueSample:   valPreview,
-					RiskLevel:     "CRITICAL",
-					Reason:        fmt.Sprintf("Process '%s' (PID %d) exposes sensitive environment variable '%s' in /proc/%d/environ", procName, pid, key, pid),
-					ExploitHint:   fmt.Sprintf("cat /proc/%d/environ | tr '\\0' '\\n' | grep %s", pid, key),
-					Remediation:   "mount -o remount,hidepid=2 /proc (and avoid passing credentials in env variables)",
-					ComplianceTag: "NIST-SC-28 / DISA-STIG-V-230420",
-					IsDangerous:   true,
-				})
-			}
+		procName := resolveProcDisplayName(p, procMap)
+		if parsed := parseProcEnviron(p.PID, procName, p.EnvironRaw, AuditCfg.MaskSecrets); len(parsed) > 0 {
+			results = append(results, parsed...)
 		}
 	}
 
 	return results, nil
+}
+
+// resolveProcDisplayName resolves the process display name using procMap, Cmdline, Comm, or a PID fallback.
+func resolveProcDisplayName(p ProcProcessEntry, procMap map[int]string) string {
+	if name := procMap[p.PID]; name != "" {
+		return name
+	}
+	if p.Cmdline != "" {
+		return p.Cmdline
+	}
+	if p.Comm != "" {
+		return p.Comm
+	}
+	return fmt.Sprintf("PID %d", p.PID)
+}
+
+// isSensitiveEnvKey determines whether an environment variable key indicates a credential.
+func isSensitiveEnvKey(keyUpper string) bool {
+	for _, sKey := range sensitiveEnvKeys {
+		if keyUpper == sKey {
+			return true
+		}
+	}
+	return strings.Contains(keyUpper, "PASSWORD") ||
+		strings.Contains(keyUpper, "SECRET") ||
+		strings.Contains(keyUpper, "AUTH_TOKEN")
+}
+
+// formatEnvValueSample formats the value sample preview, masking secrets or truncating to 16 runes.
+func formatEnvValueSample(val string, maskSecrets bool) string {
+	if maskSecrets {
+		return maskSecretValue(val)
+	}
+	if len(val) > 16 {
+		return val[:16] + "..."
+	}
+	return val
+}
+
+// parseProcEnviron parses a raw null-delimited process environment stream and returns sensitive findings.
+func parseProcEnviron(pid int, procName string, environRaw []byte, maskSecrets bool) []ProcEnvResult {
+	if len(environRaw) == 0 {
+		return nil
+	}
+
+	var results []ProcEnvResult
+	envVars := strings.Split(string(environRaw), "\x00")
+	for _, envVar := range envVars {
+		if envVar == "" {
+			continue
+		}
+
+		parts := strings.SplitN(envVar, "=", 2)
+		if len(parts) != 2 {
+			continue
+		}
+
+		key, val := parts[0], parts[1]
+		keyUpper := strings.ToUpper(key)
+
+		if isFalsePositiveEnvValue(val) || !isSensitiveEnvKey(keyUpper) {
+			continue
+		}
+
+		results = append(results, ProcEnvResult{
+			PID:           pid,
+			ProcessName:   procName,
+			Key:           key,
+			ValueSample:   formatEnvValueSample(val, maskSecrets),
+			RiskLevel:     "CRITICAL",
+			Reason:        fmt.Sprintf("Process '%s' (PID %d) exposes sensitive environment variable '%s' in /proc/%d/environ", procName, pid, key, pid),
+			ExploitHint:   fmt.Sprintf("cat /proc/%d/environ | tr '\\0' '\\n' | grep %s", pid, key),
+			Remediation:   "mount -o remount,hidepid=2 /proc (and avoid passing credentials in env variables)",
+			ComplianceTag: "NIST-SC-28 / DISA-STIG-V-230420",
+			IsDangerous:   true,
+		})
+	}
+	return results
 }
 
 func isFalsePositiveEnvValue(val string) bool {

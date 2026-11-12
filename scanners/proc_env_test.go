@@ -3,6 +3,7 @@ package scanners
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -619,3 +620,180 @@ func testProcEnvGoldenJSON(t *testing.T) {
 		t.Fatalf("golden mismatch for %s:\n--- GOT ---\n%s\n--- WANT ---\n%s", goldenPath, gotStr, wantStr)
 	}
 }
+
+// TestProcEnvDecomposedHelpers covers unit tests for pure extracted helpers (M12.4).
+func TestProcEnvDecomposedHelpers(t *testing.T) {
+	t.Run("T3.0.1_Parser_EmptyAndMalformed", testProcEnvParserEmptyAndMalformed)
+	t.Run("T3.0.2_Parser_HugeEnv", testProcEnvParserHugeEnv)
+	t.Run("T3.0.3_Parser_NonUTF8", testProcEnvParserNonUTF8)
+	t.Run("T3.0.4_Classifier_BoundaryTable", testProcEnvClassifierBoundaryTable)
+	t.Run("T3.0.4_Formatter_BoundaryTable", testProcEnvFormatterBoundaryTable)
+	t.Run("T3.1.C6_ResolveProcDisplayName_Precedence", testProcEnvResolveProcDisplayNamePrecedence)
+}
+
+func testProcEnvParserEmptyAndMalformed(t *testing.T) {
+	if res := parseProcEnviron(1, "p", nil, false); len(res) != 0 {
+		t.Errorf("expected 0 results for nil raw, got %d", len(res))
+	}
+	if res := parseProcEnviron(1, "p", []byte(""), false); len(res) != 0 {
+		t.Errorf("expected 0 results for empty raw, got %d", len(res))
+	}
+	if res := parseProcEnviron(1, "p", []byte("\x00\x00\x00"), false); len(res) != 0 {
+		t.Errorf("expected 0 results for null bytes, got %d", len(res))
+	}
+	malformed := []byte("NOEQUALS\x00ANOTHER_NO_EQUALS\x00DB_PASSWORD\x00")
+	if res := parseProcEnviron(1, "p", malformed, false); len(res) != 0 {
+		t.Errorf("expected 0 results for entries without equals, got %d", len(res))
+	}
+
+	crlfRaw := []byte("AWS_SECRET_ACCESS_KEY=val1\r\nval2\x00SPACED KEY=secret12345\x00")
+	res := parseProcEnviron(42, "crlf-proc", crlfRaw, false)
+	if len(res) != 1 || res[0].Key != "AWS_SECRET_ACCESS_KEY" {
+		t.Errorf("expected 1 finding for CRLF value, got %d", len(res))
+	}
+
+	bomRaw := []byte("\xef\xbb\xbfAWS_SECRET_ACCESS_KEY=myaccesskey1234\x00")
+	bomRes := parseProcEnviron(43, "bom-proc", bomRaw, false)
+	if len(bomRes) != 1 {
+		t.Errorf("expected 1 finding for BOM-prefixed secret key, got %d", len(bomRes))
+	}
+}
+
+func testProcEnvParserHugeEnv(t *testing.T) {
+	hugeVal := strings.Repeat("S", 70000)
+	var raw strings.Builder
+	for i := 0; i < 1000; i++ {
+		raw.WriteString(fmt.Sprintf("BENIGN_VAR_%d=someval_%d\x00", i, i))
+	}
+	raw.WriteString("AWS_SECRET_ACCESS_KEY=" + hugeVal + "\x00")
+	raw.WriteString("DB_PASSWORD=productionpass123\x00")
+
+	res := parseProcEnviron(100, "huge-proc", []byte(raw.String()), false)
+	if len(res) != 2 {
+		t.Fatalf("expected 2 sensitive findings in huge env stream, got %d", len(res))
+	}
+	if res[0].Key != "AWS_SECRET_ACCESS_KEY" || len(res[0].ValueSample) != 19 {
+		t.Errorf("unexpected preview for huge variable: key=%s, sample=%s", res[0].Key, res[0].ValueSample)
+	}
+	if res[1].Key != "DB_PASSWORD" {
+		t.Errorf("expected DB_PASSWORD, got %s", res[1].Key)
+	}
+}
+
+func testProcEnvParserNonUTF8(t *testing.T) {
+	nonUTF8Key := []byte("KEY_\xff\xfe_SECRET=validsecret123\x00")
+	resKey := parseProcEnviron(201, "bin-key", nonUTF8Key, false)
+	if len(resKey) != 1 {
+		t.Fatalf("expected 1 finding for non-UTF8 key with SECRET substring, got %d", len(resKey))
+	}
+
+	nonUTF8Val := []byte("API_KEY=key_\xff\xfe\xca\xfe_token\x00")
+	resVal := parseProcEnviron(202, "bin-val", nonUTF8Val, false)
+	if len(resVal) != 1 {
+		t.Fatalf("expected 1 finding for non-UTF8 value, got %d", len(resVal))
+	}
+	if !strings.HasPrefix(resVal[0].ValueSample, "key_") {
+		t.Errorf("unexpected ValueSample for non-UTF8 val: %q", resVal[0].ValueSample)
+	}
+}
+
+func testProcEnvClassifierBoundaryTable(t *testing.T) {
+	for _, k := range sensitiveEnvKeys {
+		if !isSensitiveEnvKey(k) {
+			t.Errorf("expected isSensitiveEnvKey(%q) == true", k)
+		}
+		if !isSensitiveEnvKey(strings.ToUpper(strings.ToLower(k))) {
+			t.Errorf("expected uppercase form of %q to match", k)
+		}
+	}
+
+	substringPass := []string{
+		"MY_APP_PASSWORD", "DB_SECRET_KEY", "USER_AUTH_TOKEN_HASH", "APP_SECRET", "SVC_PASSWORD",
+	}
+	for _, k := range substringPass {
+		if !isSensitiveEnvKey(k) {
+			t.Errorf("expected substring sensitive key %q to match", k)
+		}
+	}
+
+	benignKeys := []string{
+		"PATH", "HOME", "USER", "SHELL", "LANG", "TERM", "DISPLAY", "EDITOR", "HOSTNAME", "LD_LIBRARY_PATH",
+	}
+	for _, k := range benignKeys {
+		if isSensitiveEnvKey(k) {
+			t.Errorf("expected benign key %q to NOT match sensitive classifier", k)
+		}
+	}
+
+	noiseVals := []string{"", "a", "ab", "null", "none", "false", "true", "0", "1", "undefined", "dummy", "placeholder", "xxx", "your_secret"}
+	for _, nv := range noiseVals {
+		if !isFalsePositiveEnvValue(nv) {
+			t.Errorf("expected isFalsePositiveEnvValue(%q) == true", nv)
+		}
+	}
+
+	realVals := []string{"secret", "mypassword123", "token-xyz", "production-key", "true-value", "none-of-the-above"}
+	for _, rv := range realVals {
+		if isFalsePositiveEnvValue(rv) {
+			t.Errorf("expected isFalsePositiveEnvValue(%q) == false", rv)
+		}
+	}
+}
+
+func testProcEnvFormatterBoundaryTable(t *testing.T) {
+	cases := []struct {
+		val        string
+		mask       bool
+		wantSample string
+	}{
+		{"123456789012345", false, "123456789012345"},
+		{"1234567890123456", false, "1234567890123456"},
+		{"12345678901234567", false, "1234567890123456..."},
+		{"ab", true, "****"},
+		{"abc", true, "****"},
+		{"abcd", true, "****"},
+		{"12345678", true, "1234********"},
+		{"1234567890abcdefextra", true, "1234********"},
+	}
+
+	for _, c := range cases {
+		got := formatEnvValueSample(c.val, c.mask)
+		if got != c.wantSample {
+			t.Errorf("formatEnvValueSample(%q, %v) = %q, want %q", c.val, c.mask, got, c.wantSample)
+		}
+	}
+}
+
+func testProcEnvResolveProcDisplayNamePrecedence(t *testing.T) {
+	procMap := map[int]string{10: "cmd-from-map"}
+
+	// 1. procMap has highest priority
+	p1 := ProcProcessEntry{PID: 10, Cmdline: "cmdline10", Comm: "comm10"}
+	if name := resolveProcDisplayName(p1, procMap); name != "cmd-from-map" {
+		t.Errorf("expected procMap precedence 'cmd-from-map', got %q", name)
+	}
+
+	// 2. Cmdline has second priority
+	p2 := ProcProcessEntry{PID: 20, Cmdline: "cmdline20", Comm: "comm20"}
+	if name := resolveProcDisplayName(p2, procMap); name != "cmdline20" {
+		t.Errorf("expected Cmdline precedence 'cmdline20', got %q", name)
+	}
+
+	// 3. Comm has third priority
+	p3 := ProcProcessEntry{PID: 30, Cmdline: "", Comm: "comm30"}
+	if name := resolveProcDisplayName(p3, procMap); name != "comm30" {
+		t.Errorf("expected Comm precedence 'comm30', got %q", name)
+	}
+
+	// 4. Fallback to PID
+	p4 := ProcProcessEntry{PID: 40, Cmdline: "", Comm: ""}
+	if name := resolveProcDisplayName(p4, procMap); name != "PID 40" {
+		t.Errorf("expected fallback 'PID 40', got %q", name)
+	}
+
+	// 5. Empty/nil procMap fallback
+	if name := resolveProcDisplayName(p1, nil); name != "cmdline10" {
+		t.Errorf("expected nil procMap fallback to Cmdline, got %q", name)
+	}
+}
+

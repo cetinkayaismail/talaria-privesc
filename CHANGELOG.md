@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #227 — M12.4 (Batch C, 4/12): Decompose `ScanProcEnvAuditor` (`scanners/proc_env.go`, `scanners/proc_env_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Fourth Batch C decomposition in **Milestone M12** (`T3.0.1–T3.0.7`, `T3.1.C6`, `R13/R14/R15`) — shrinks `ScanProcEnvAuditor` from 87 lines to 24 lines via pure parser/classifier extraction and removes `scanners/proc_env.go:ScanProcEnvAuditor 87` from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M12.4 — `ScanProcEnvAuditor` Decomposition (`scanners/proc_env.go`, `scanners/proc_env_test.go`, `scripts/length_baseline.txt`):** Extracted pure helpers `resolveProcDisplayName` (12L), `isSensitiveEnvKey` (10L), `formatEnvValueSample` (10L), and `parseProcEnviron` (42L), reducing `ScanProcEnvAuditor` from 87L to 24L. Added unit tests covering `T3.0.1` (nil/empty/null-only streams, missing `=` delimiter, CRLF/spaces/BOM), `T3.0.2` (`> 64 KiB` environment variable values and 1,000-variable streams), `T3.0.3` (non-UTF8 bytes), and `T3.0.4` / `T3.1.C6` (`isSensitiveEnvKey` exact/substring/benign boundary tables, `isFalsePositiveEnvValue` noise filtering, `formatEnvValueSample` length 15/16/17 masking/truncation, and `resolveProcDisplayName` precedence). Removed `scanners/proc_env.go:ScanProcEnvAuditor 87` from `scripts/length_baseline.txt` while keeping `scanners/testdata/char_proc_env.json` byte-identical.
+
+**Files changed:** `scanners/proc_env.go`, `scanners/proc_env_test.go`, `scripts/length_baseline.txt`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #226 — M12.3 (Batch C, 3/12): Decompose `ScanFilePermissions` (`scanners/filepermissions.go`, `scanners/filepermissions_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Third Batch C decomposition in **Milestone M12** (`T3.0.1–T3.0.7`, `T3.1.C7`, `R13/R14/R15`) — shrinks `ScanFilePermissions` from 85 lines to 37 lines (and `checkSingleFile` from 77 lines to 14 lines + `evaluateFileMode` 62 lines) and removes `scanners/filepermissions.go:ScanFilePermissions 85` from `scripts/length_baseline.txt` with zero golden or behavioral changes
 
