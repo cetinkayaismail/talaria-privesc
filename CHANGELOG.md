@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #225 — M12.2 (Batch C, 2/12): Decompose `ScanUnixDomainSockets` (`scanners/sockets.go`, `scanners/sockets_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Second Batch C decomposition in **Milestone M12** (`T3.0.1–T3.0.7`, `T3.1.C7`, `R13/R14/R15`) — shrinks `ScanUnixDomainSockets` from 84 lines to 40 lines via pure classifier and deduplication helpers and removes `scanners/sockets.go:ScanUnixDomainSockets 84` from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M12.2 — `ScanUnixDomainSockets` Decomposition (`scanners/sockets.go`, `scanners/sockets_test.go`, `scripts/length_baseline.txt`):** Extracted pure helpers `classifySocketName` (12L), `shouldReportSocket` (27L), and `markSocketSeen` (11L), reducing `ScanUnixDomainSockets` from 84L to 40L. Added unit tests covering `T3.0.1` (empty/whitespace names), `T3.0.2` (`> 64 KiB` long socket names), `T3.0.3` (non-UTF8/NUL bytes), `T3.0.4` / `T3.1.C7` (safe system socket filtering, case-insensitive dangerous socket matching, DAC 0777/0775/0770/0755 mode bit boundaries, and user-owned non-critical vs critical socket filtering), and symlink deduplication. Removed `scanners/sockets.go:ScanUnixDomainSockets 84` from `scripts/length_baseline.txt` while keeping `scanners/testdata/char_sockets.json` byte-identical.
+
+**Files changed:** `scanners/sockets.go`, `scanners/sockets_test.go`, `scripts/length_baseline.txt`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #224 — M12.1 (Batch C, 1/12): Decompose `ScanNetworkEnvironment` (`scanners/network.go`, `scanners/network_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 First Batch C decomposition in **Milestone M12** (`T3.0.1–T3.0.7`, `T3.1.C7`, `R13/R14/R15`) — shrinks `ScanNetworkEnvironment` from 83 lines to 7 lines via pure parser/classifier extraction and removes `scanners/network.go:ScanNetworkEnvironment 83` from `scripts/length_baseline.txt` with zero golden or behavioral changes
 

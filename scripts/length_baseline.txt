@@ -28,7 +28,6 @@ scanners/secrets.go:ScanMailSpools 86
 scanners/sessions.go:ScanSessionHijack 112
 scanners/shell_rc.go:scanShellRCInternal 138
 scanners/snap_audit.go:scanSnapAuditInternal 103
-scanners/sockets.go:ScanUnixDomainSockets 84
 scanners/ssh_keys.go:ScanSSHKeys 190
 scanners/sudo.go:ScanSudoPrivileges 98
 scanners/sudoers_dropin.go:scanSudoersDropinInternal 110

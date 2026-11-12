@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M12",
- "next_subpart": "M12.2: ScanUnixDomainSockets (`scanners/sockets.go`, 84L)",
+ "next_subpart": "M12.3: ScanFilePermissions (`scanners/filepermissions.go`, 85L)",
  "status": {
   "M00": "done",
   "M01": "done",

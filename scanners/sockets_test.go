@@ -510,3 +510,320 @@ func normalizeSocketResults(results []SocketResult, tmpDir string) []SocketResul
 	}
 	return normalized
 }
+
+func TestClassifySocketName(t *testing.T) {
+	t.Run("T3.0.1_EmptyAndWhitespace", func(t *testing.T) {
+		cases := []string{"", " ", "   ", "\t", "\n", "\r\n"}
+		for _, name := range cases {
+			service, isCritical, isSafe := classifySocketName(name)
+			if isSafe {
+				t.Errorf("[%q] expected isSafe=false, got true", name)
+			}
+			if isCritical {
+				t.Errorf("[%q] expected isCritical=false, got true", name)
+			}
+			if service != "Unknown" {
+				t.Errorf("[%q] expected service 'Unknown', got %q", name, service)
+			}
+		}
+	})
+
+	t.Run("T3.0.2_LongSocketName", func(t *testing.T) {
+		longName := strings.Repeat("a", 70000)
+		service, isCritical, isSafe := classifySocketName(longName)
+		if isSafe || isCritical || service != "Unknown" {
+			t.Errorf("longName without pattern: got service=%s, critical=%v, safe=%v", service, isCritical, isSafe)
+		}
+
+		longMatch := strings.Repeat("x", 70000) + "docker.sock" + strings.Repeat("y", 1000)
+		serviceMatch, isCritMatch, isSafeMatch := classifySocketName(longMatch)
+		if !isCritMatch || isSafeMatch || serviceMatch != "docker.sock" {
+			t.Errorf("longMatch: got service=%s, critical=%v, safe=%v", serviceMatch, isCritMatch, isSafeMatch)
+		}
+	})
+
+	t.Run("T3.0.3_NonUTF8AndNUL", func(t *testing.T) {
+		nulName := string([]byte{0x00, 'd', 'o', 'c', 'k', 'e', 'r', '.', 's', 'o', 'c', 'k', 0xff, 0xfe})
+		service, isCrit, isSafe := classifySocketName(nulName)
+		if !isCrit || isSafe || service != "docker.sock" {
+			t.Errorf("nulName: got service=%s, critical=%v, safe=%v", service, isCrit, isSafe)
+		}
+
+		invalidUTF8 := string([]byte{0xff, 0xfe, 0xfd, 0x00})
+		service2, isCrit2, isSafe2 := classifySocketName(invalidUTF8)
+		if isCrit2 || isSafe2 || service2 != "Unknown" {
+			t.Errorf("invalidUTF8: got service=%s, critical=%v, safe=%v", service2, isCrit2, isSafe2)
+		}
+	})
+
+	t.Run("T3.0.4_MixedCase", func(t *testing.T) {
+		tests := []struct {
+			input       string
+			wantService string
+			wantCrit    bool
+		}{
+			{"DOCKER.SOCK", "docker.sock", true},
+			{"MySqL.sock", "mysql", true},
+			{"POSTGRES.sock", "postgres", true},
+			{"KUBERNETES.sock", "kubernetes", true},
+			{"PoDmAn.SOCK", "podman.sock", true},
+			{"REDIS.sock", "redis", true},
+		}
+		for _, tc := range tests {
+			service, isCrit, isSafe := classifySocketName(tc.input)
+			if isSafe {
+				t.Errorf("[%s] expected isSafe=false", tc.input)
+			}
+			if isCrit != tc.wantCrit {
+				t.Errorf("[%s] isCrit: want %v, got %v", tc.input, tc.wantCrit, isCrit)
+			}
+			if service != tc.wantService {
+				t.Errorf("[%s] service: want %s, got %s", tc.input, tc.wantService, service)
+			}
+		}
+	})
+
+	t.Run("T3.0.4_SafeSystemSockets", func(t *testing.T) {
+		safeNames := []string{
+			"dev-log", "socket", "stdout", "syslog", "notify",
+			"private", "io.systemd.Resolve", "io.systemd.DynamicUser",
+			"io.system.ManagedOOM", "system_bus_socket", "request",
+		}
+		for _, name := range safeNames {
+			service, isCrit, isSafe := classifySocketName(name)
+			if !isSafe {
+				t.Errorf("[%s] expected isSafe=true, got false", name)
+			}
+			if isCrit {
+				t.Errorf("[%s] expected isCrit=false, got true", name)
+			}
+			if service != "Unknown" {
+				t.Errorf("[%s] expected service 'Unknown', got %q", name, service)
+			}
+		}
+	})
+
+	t.Run("T3.0.4_UnknownSockets", func(t *testing.T) {
+		unknowns := []string{"mysocket.sock", "app.socket", "custom-ipc", "worker.pipe"}
+		for _, name := range unknowns {
+			service, isCrit, isSafe := classifySocketName(name)
+			if isSafe || isCrit || service != "Unknown" {
+				t.Errorf("[%s] expected Unknown socket, got service=%s, crit=%v, safe=%v", name, service, isCrit, isSafe)
+			}
+		}
+	})
+}
+
+func TestShouldReportSocket(t *testing.T) {
+	currentUserCtx := &UserContext{
+		UID:      1000,
+		GID:      1000,
+		Username: "testuser",
+		GIDs:     map[int]bool{1000: true, 2000: true},
+	}
+
+	tests := []struct {
+		name          string
+		path          string
+		uid           int
+		gid           int
+		mode          uint32
+		permStr       string
+		userCtx       *UserContext
+		wantReport    bool
+		wantService   string
+		wantDangerous bool
+	}{
+		{
+			name:       "nil_userCtx",
+			path:       "/var/run/docker.sock",
+			uid:        0,
+			gid:        0,
+			mode:       0777,
+			permStr:    "srwxrwxrwx",
+			userCtx:    nil,
+			wantReport: false,
+		},
+		{
+			name:          "world_writable_0777_dangerous",
+			path:          "/run/docker.sock",
+			uid:           0,
+			gid:           0,
+			mode:          0777,
+			permStr:       "srwxrwxrwx",
+			userCtx:       currentUserCtx,
+			wantReport:    true,
+			wantService:   "docker.sock",
+			wantDangerous: true,
+		},
+		{
+			name:          "world_writable_0777_unknown",
+			path:          "/tmp/app.sock",
+			uid:           0,
+			gid:           0,
+			mode:          0777,
+			permStr:       "srwxrwxrwx",
+			userCtx:       currentUserCtx,
+			wantReport:    true,
+			wantService:   "Unknown",
+			wantDangerous: false,
+		},
+		{
+			name:          "group_writable_0775_user_in_group",
+			path:          "/var/run/podman.sock",
+			uid:           0,
+			gid:           2000,
+			mode:          0775,
+			permStr:       "srwxrwxr-x",
+			userCtx:       currentUserCtx,
+			wantReport:    true,
+			wantService:   "podman.sock",
+			wantDangerous: true,
+		},
+		{
+			name:       "group_writable_0770_user_not_in_group",
+			path:       "/var/run/podman.sock",
+			uid:        0,
+			gid:        9999,
+			mode:       0770,
+			permStr:    "srwxrwx---",
+			userCtx:    currentUserCtx,
+			wantReport: false,
+		},
+		{
+			name:       "read_only_0755_foreign_owner",
+			path:       "/var/run/docker.sock",
+			uid:        0,
+			gid:        0,
+			mode:       0755,
+			permStr:    "srwxr-xr-x",
+			userCtx:    currentUserCtx,
+			wantReport: false,
+		},
+		{
+			name:       "user_own_non_critical_socket_skipped",
+			path:       "/home/testuser/custom.sock",
+			uid:        1000,
+			gid:        1000,
+			mode:       0700,
+			permStr:    "srwx------",
+			userCtx:    currentUserCtx,
+			wantReport: false,
+		},
+		{
+			name:          "user_own_critical_docker_socket_reported",
+			path:          "/home/testuser/docker.sock",
+			uid:           1000,
+			gid:           1000,
+			mode:          0700,
+			permStr:       "srwx------",
+			userCtx:       currentUserCtx,
+			wantReport:    true,
+			wantService:   "docker.sock",
+			wantDangerous: true,
+		},
+		{
+			name:       "safe_system_socket_skipped_even_when_writable",
+			path:       "/run/systemd/notify",
+			uid:        0,
+			gid:        0,
+			mode:       0777,
+			permStr:    "srwxrwxrwx",
+			userCtx:    currentUserCtx,
+			wantReport: false,
+		},
+		{
+			name:       "safe_system_socket_system_bus_socket_skipped",
+			path:       "/var/run/dbus/system_bus_socket",
+			uid:        0,
+			gid:        0,
+			mode:       0777,
+			permStr:    "srwxrwxrwx",
+			userCtx:    currentUserCtx,
+			wantReport: false,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			res, ok := shouldReportSocket(tc.path, tc.uid, tc.gid, tc.mode, tc.permStr, tc.userCtx)
+			if ok != tc.wantReport {
+				t.Fatalf("reported: want %v, got %v", tc.wantReport, ok)
+			}
+			if !tc.wantReport {
+				return
+			}
+			if res.Path != tc.path {
+				t.Errorf("Path: want %s, got %s", tc.path, res.Path)
+			}
+			if res.OwnerUID != tc.uid {
+				t.Errorf("OwnerUID: want %d, got %d", tc.uid, res.OwnerUID)
+			}
+			if res.Permissions != tc.permStr {
+				t.Errorf("Permissions: want %s, got %s", tc.permStr, res.Permissions)
+			}
+			if !res.IsWritable {
+				t.Errorf("IsWritable: want true, got %v", res.IsWritable)
+			}
+			if res.IsDangerous != tc.wantDangerous {
+				t.Errorf("IsDangerous: want %v, got %v", tc.wantDangerous, res.IsDangerous)
+			}
+			if res.Service != tc.wantService {
+				t.Errorf("Service: want %s, got %s", tc.wantService, res.Service)
+			}
+			wantRem := fmt.Sprintf("chmod 0660 %s", tc.path)
+			if res.Remediation != wantRem {
+				t.Errorf("Remediation: want %s, got %s", wantRem, res.Remediation)
+			}
+			if res.ComplianceTag != "CIS-Linux-5.4.1 / NIST-AC-3" {
+				t.Errorf("ComplianceTag: want 'CIS-Linux-5.4.1 / NIST-AC-3', got %s", res.ComplianceTag)
+			}
+		})
+	}
+}
+
+func TestMarkSocketSeen(t *testing.T) {
+	tempDir := t.TempDir()
+	realSock := filepath.Join(tempDir, "real.sock")
+	if err := os.WriteFile(realSock, []byte("sock"), 0666); err != nil {
+		t.Fatalf("failed to create real file: %v", err)
+	}
+
+	symlink1 := filepath.Join(tempDir, "symlink1.sock")
+	symlink2 := filepath.Join(tempDir, "symlink2.sock")
+	if err := os.Symlink(realSock, symlink1); err != nil {
+		t.Fatalf("failed to symlink1: %v", err)
+	}
+	if err := os.Symlink(realSock, symlink2); err != nil {
+		t.Fatalf("failed to symlink2: %v", err)
+	}
+
+	seen := make(map[string]bool)
+
+	// First time seeing real path -> false (not seen before, marked now)
+	if markSocketSeen(realSock, seen) {
+		t.Errorf("expected markSocketSeen(realSock) to return false on first access")
+	}
+
+	// Second time seeing real path -> true (already seen)
+	if !markSocketSeen(realSock, seen) {
+		t.Errorf("expected markSocketSeen(realSock) to return true on second access")
+	}
+
+	// Symlink pointing to realSock -> true (already seen via EvalSymlinks)
+	if !markSocketSeen(symlink1, seen) {
+		t.Errorf("expected markSocketSeen(symlink1) to return true as it points to seen realSock")
+	}
+	if !markSocketSeen(symlink2, seen) {
+		t.Errorf("expected markSocketSeen(symlink2) to return true as it points to seen realSock")
+	}
+
+	// Non-existent path where EvalSymlinks fails
+	nonExistent := filepath.Join(tempDir, "does-not-exist.sock")
+	if markSocketSeen(nonExistent, seen) {
+		t.Errorf("expected markSocketSeen(nonExistent) to return false on first access")
+	}
+	if !markSocketSeen(nonExistent, seen) {
+		t.Errorf("expected markSocketSeen(nonExistent) to return true on second access")
+	}
+}

@@ -40,6 +40,59 @@ var dangerousSockets = []string{
 	"redis", "mongodb", "lxd", "snapd",
 }
 
+func classifySocketName(fileName string) (service string, isCritical, isSafeSystem bool) {
+	if safeSystemSockets[fileName] {
+		return "Unknown", false, true
+	}
+	lower := strings.ToLower(fileName)
+	for _, pattern := range dangerousSockets {
+		if strings.Contains(lower, pattern) {
+			return pattern, true, false
+		}
+	}
+	return "Unknown", false, false
+}
+
+func shouldReportSocket(path string, uid, gid int, mode uint32, permStr string, userCtx *UserContext) (SocketResult, bool) {
+	if userCtx == nil || !userCtx.CanWrite(uid, gid, mode) {
+		return SocketResult{}, false
+	}
+
+	fileName := filepath.Base(path)
+	service, isCritical, isSafeSystem := classifySocketName(fileName)
+	if isSafeSystem {
+		return SocketResult{}, false
+	}
+
+	if uid == userCtx.UID && !isCritical {
+		return SocketResult{}, false
+	}
+
+	return SocketResult{
+		Path:          path,
+		Owner:         CachedUserName(uid),
+		OwnerUID:      uid,
+		Permissions:   permStr,
+		IsWritable:    true,
+		IsDangerous:   isCritical,
+		Service:       service,
+		Remediation:   fmt.Sprintf("chmod 0660 %s", path),
+		ComplianceTag: "CIS-Linux-5.4.1 / NIST-AC-3",
+	}, true
+}
+
+func markSocketSeen(path string, seenRealPaths map[string]bool) bool {
+	target := path
+	if realPath, err := filepath.EvalSymlinks(path); err == nil {
+		target = realPath
+	}
+	if seenRealPaths[target] {
+		return true
+	}
+	seenRealPaths[target] = true
+	return false
+}
+
 func ScanUnixDomainSockets() ([]SocketResult, error) {
 	var results []SocketResult
 	userCtx := GetUserContext()
@@ -62,17 +115,8 @@ func ScanUnixDomainSockets() ([]SocketResult, error) {
 			}
 
 			// Deduplicate sockets across symlinked directories (e.g. /var/run -> /run)
-			realPath, err := filepath.EvalSymlinks(path)
-			if err == nil {
-				if seenRealPaths[realPath] {
-					continue
-				}
-				seenRealPaths[realPath] = true
-			} else {
-				if seenRealPaths[path] {
-					continue
-				}
-				seenRealPaths[path] = true
+			if markSocketSeen(path, seenRealPaths) {
+				continue
 			}
 
 			stat, ok := info.Sys().(*syscall.Stat_t)
@@ -80,45 +124,10 @@ func ScanUnixDomainSockets() ([]SocketResult, error) {
 				continue
 			}
 
-			// 3. Permission Check using user context
-			if !userCtx.CanWrite(int(stat.Uid), int(stat.Gid), stat.Mode) {
-				continue
+			// Permission Check and Service/Danger Classification
+			if res, ok := shouldReportSocket(path, int(stat.Uid), int(stat.Gid), stat.Mode, info.Mode().Perm().String(), userCtx); ok {
+				results = append(results, res)
 			}
-
-			// 4. Identify Service and Danger Level
-			fileName := filepath.Base(path)
-			service := "Unknown"
-			isCriticalSocket := false
-
-			// Skip standard systemd logging/notification sockets entirely to eliminate noise
-			if safeSystemSockets[fileName] {
-				continue
-			}
-
-			for _, pattern := range dangerousSockets {
-				if strings.Contains(strings.ToLower(fileName), pattern) {
-					service = pattern
-					isCriticalSocket = true
-					break
-				}
-			}
-
-			// Must not report user's own sockets unless it's an explicit daemon socket
-			if int(stat.Uid) == userCtx.UID && !isCriticalSocket {
-				continue
-			}
-
-			results = append(results, SocketResult{
-				Path:          path,
-				Owner:         CachedUserName(int(stat.Uid)),
-				OwnerUID:      int(stat.Uid),
-				Permissions:   info.Mode().Perm().String(),
-				IsWritable:    true,
-				IsDangerous:   isCriticalSocket,
-				Service:       service,
-				Remediation:   fmt.Sprintf("chmod 0660 %s", path),
-				ComplianceTag: "CIS-Linux-5.4.1 / NIST-AC-3",
-			})
 		}
 	}
 
