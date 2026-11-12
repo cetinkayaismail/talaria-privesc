@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M12",
- "next_subpart": "M12.5: captureProcSnapshot (`scanners/proc_snapshot.go`, 87L)",
+ "next_subpart": "M12.6: Walk (`internal/walkpool/pool.go`, 89L)",
  "status": {
   "M00": "done",
   "M01": "done",

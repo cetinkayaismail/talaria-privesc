@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #228 — M12.5 (Batch C, 5/12): Decompose `captureProcSnapshot` (`scanners/proc_snapshot.go`, `scanners/proc_snapshot_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Fifth Batch C decomposition in **Milestone M12** (`T3.0.1–T3.0.7`, `T3.1.C6`, `R13/R14/R15`) — shrinks `captureProcSnapshot` from 87 lines to 34 lines via pure parser/classifier extraction and removes `scanners/proc_snapshot.go:captureProcSnapshot 87` from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M12.5 — `captureProcSnapshot` Decomposition (`scanners/proc_snapshot.go`, `scanners/proc_snapshot_test.go`, `scripts/length_baseline.txt`):** Extracted pure helpers `parseStatusUID` (18L), `resolveFallbackComm` (9L), and `parseSocketLinkInode` (10L) plus entry-level helpers `extractProcessSocketInodes` (24L) and `captureProcEntry` (27L), reducing `captureProcSnapshot` from 87L to 34L. Added unit tests covering `T3.0.1` (empty/nil/comment/blank/tabs/spaces/CRLF status parsing), `T3.0.2` (`> 64 KiB` long line before `Uid:` and `> 80 KiB` huge environ), `T3.0.3` (non-UTF8/NUL bytes), and `T3.0.4` / `T3.1.C6` (`parseSocketLinkInode` boundary table, `resolveFallbackComm` precedence, and synthetic `/proc` entry extraction with vanishing `ENOENT` directories and unreadable `environ`). Removed `scanners/proc_snapshot.go:captureProcSnapshot 87` from `scripts/length_baseline.txt` while keeping all characterization goldens byte-identical.
+
+**Files changed:** `scanners/proc_snapshot.go`, `scanners/proc_snapshot_test.go`, `scripts/length_baseline.txt`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #227 — M12.4 (Batch C, 4/12): Decompose `ScanProcEnvAuditor` (`scanners/proc_env.go`, `scanners/proc_env_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Fourth Batch C decomposition in **Milestone M12** (`T3.0.1–T3.0.7`, `T3.1.C6`, `R13/R14/R15`) — shrinks `ScanProcEnvAuditor` from 87 lines to 24 lines via pure parser/classifier extraction and removes `scanners/proc_env.go:ScanProcEnvAuditor 87` from `scripts/length_baseline.txt` with zero golden or behavioral changes
 

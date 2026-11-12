@@ -2,6 +2,7 @@ package scanners
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -81,63 +82,10 @@ func captureProcSnapshot() (*ProcSnapshot, error) {
 	}
 
 	for _, entryName := range entries {
-		pid, err := strconv.Atoi(entryName)
-		if err != nil {
+		procEntry, ok := captureProcEntry("/proc", entryName, snap.InodeMap)
+		if !ok {
 			continue
 		}
-
-		pidPath := filepath.Join("/proc", entryName)
-
-		// 1. Extract UID from /proc/[pid]/status
-		uid := extractProcessUID(pidPath)
-
-		// 2. Extract full command line from /proc/[pid]/cmdline
-		cmdline := extractProcessCmdline(pidPath)
-
-		// 3. Extract process comm (fallback for process name)
-		comm := extractProcessComm(pidPath)
-		if comm == "" {
-			if len(strings.Fields(cmdline)) > 0 {
-				comm = filepath.Base(strings.Fields(cmdline)[0])
-			} else {
-				comm = fmt.Sprintf("PID %d", pid)
-			}
-		}
-
-		// 4. Extract environment variables from /proc/[pid]/environ (decoupled: errors do not abort entry)
-		var environRaw []byte
-		if envData, err := os.ReadFile(filepath.Join(pidPath, "environ")); err == nil && len(envData) > 0 {
-			environRaw = envData
-		}
-
-		// 5. Extract socket inodes from /proc/[pid]/fd/* symlinks (decoupled: unreadable fd does not abort entry)
-		var socketInodes []string
-		fdPath := filepath.Join(pidPath, "fd")
-		if fdEntries, err := os.ReadDir(fdPath); err == nil {
-			for _, fd := range fdEntries {
-				link, err := os.Readlink(filepath.Join(fdPath, fd.Name()))
-				if err == nil && strings.HasPrefix(link, "socket:[") {
-					inode := strings.TrimPrefix(strings.TrimSuffix(link, "]"), "socket:[")
-					if inode != "" {
-						socketInodes = append(socketInodes, inode)
-						snap.InodeMap[inode] = socketProcessInfo{
-							Name: comm,
-							PID:  pid,
-						}
-					}
-				}
-			}
-		}
-
-		procEntry := ProcProcessEntry{
-			PID:          pid,
-			UID:          uid,
-			Cmdline:      cmdline,
-			Comm:         comm,
-			EnvironRaw:   environRaw,
-			SocketInodes: socketInodes,
-		}
-
 		snap.Processes = append(snap.Processes, procEntry)
 	}
 
@@ -149,6 +97,84 @@ func captureProcSnapshot() (*ProcSnapshot, error) {
 	return snap, nil
 }
 
+func captureProcEntry(procRoot, entryName string, inodeMap map[string]socketProcessInfo) (ProcProcessEntry, bool) {
+	pid, err := strconv.Atoi(entryName)
+	if err != nil {
+		return ProcProcessEntry{}, false
+	}
+
+	pidPath := filepath.Join(procRoot, entryName)
+
+	uid := extractProcessUID(pidPath)
+	cmdline := extractProcessCmdline(pidPath)
+	comm := resolveFallbackComm(extractProcessComm(pidPath), cmdline, pid)
+
+	var environRaw []byte
+	if envData, err := os.ReadFile(filepath.Join(pidPath, "environ")); err == nil && len(envData) > 0 {
+		environRaw = envData
+	}
+
+	socketInodes := extractProcessSocketInodes(pidPath, comm, pid, inodeMap)
+
+	return ProcProcessEntry{
+		PID:          pid,
+		UID:          uid,
+		Cmdline:      cmdline,
+		Comm:         comm,
+		EnvironRaw:   environRaw,
+		SocketInodes: socketInodes,
+	}, true
+}
+
+func extractProcessSocketInodes(pidPath, comm string, pid int, inodeMap map[string]socketProcessInfo) []string {
+	var socketInodes []string
+	fdPath := filepath.Join(pidPath, "fd")
+	fdEntries, err := os.ReadDir(fdPath)
+	if err != nil {
+		return nil
+	}
+
+	for _, fd := range fdEntries {
+		link, err := os.Readlink(filepath.Join(fdPath, fd.Name()))
+		if err != nil {
+			continue
+		}
+		inode, ok := parseSocketLinkInode(link)
+		if !ok {
+			continue
+		}
+		socketInodes = append(socketInodes, inode)
+		if inodeMap != nil {
+			inodeMap[inode] = socketProcessInfo{
+				Name: comm,
+				PID:  pid,
+			}
+		}
+	}
+	return socketInodes
+}
+
+func parseSocketLinkInode(link string) (string, bool) {
+	if !strings.HasPrefix(link, "socket:[") {
+		return "", false
+	}
+	inode := strings.TrimPrefix(strings.TrimSuffix(link, "]"), "socket:[")
+	if inode == "" {
+		return "", false
+	}
+	return inode, true
+}
+
+func resolveFallbackComm(comm, cmdline string, pid int) string {
+	if comm != "" {
+		return comm
+	}
+	if fields := strings.Fields(cmdline); len(fields) > 0 {
+		return filepath.Base(fields[0])
+	}
+	return fmt.Sprintf("PID %d", pid)
+}
+
 func extractProcessUID(pidPath string) int {
 	file, err := os.Open(filepath.Join(pidPath, "status"))
 	if err != nil {
@@ -156,13 +182,20 @@ func extractProcessUID(pidPath string) int {
 	}
 	defer file.Close()
 
-	scanner := newLineScanner(file)
+	return parseStatusUID(file)
+}
+
+func parseStatusUID(r io.Reader) int {
+	if r == nil {
+		return -1
+	}
+	scanner := newLineScanner(r)
 	for scanner.Scan() {
 		line := scanner.Text()
 		if strings.HasPrefix(line, "Uid:") {
 			fields := strings.Fields(line)
 			if len(fields) >= 2 {
-				if val, err := strconv.Atoi(fields[1]); err == nil {
+				if val, err := strconv.Atoi(fields[1]); err == nil && val >= 0 {
 					return val
 				}
 			}
