@@ -44,6 +44,12 @@ type WalkEntry struct {
 	Entry fs.DirEntry // lightweight stat (already resolved by os.ReadDir)
 }
 
+// workResult is the message a worker sends to the dispatcher after
+// it finishes processing one directory.
+type workResult struct {
+	subdirs []string // subdirectories to enqueue (already filtered by skipDir)
+}
+
 // Walk traverses root in parallel using workers goroutines and returns a channel
 // that receives every non-directory entry found during traversal.
 //
@@ -64,89 +70,85 @@ func Walk(ctx context.Context, root string, workers int, skipDir func(string) bo
 		workers = 4
 	}
 
-	// Buffer = workers × 16 so workers rarely block on emit.
 	out := make(chan WalkEntry, workers*16)
 
 	go func() {
 		defer close(out)
 
-		// Confirm root is accessible before starting workers.
 		if _, err := os.Lstat(root); err != nil {
 			return
 		}
 
-		// workResult is the message a worker sends to the dispatcher after
-		// it finishes processing one directory.
-		type workResult struct {
-			subdirs []string // subdirectories to enqueue (already filtered by skipDir)
-		}
-
-		// toWorker: the dispatcher sends directory paths here.
-		// Capacity N so dispatcher can queue up to N dirs without blocking.
 		toWorker := make(chan string, workers)
-
-		// toResult: workers send their workResult here.
-		// Capacity N so a worker's result send never blocks even if dispatcher
-		// is momentarily busy sending on toWorker.
 		toResult := make(chan workResult, workers)
 
-		// Launch N stateless worker goroutines.
-		// Each worker: reads a dir, emits file entries, collects subdirs, reports back.
-		for i := 0; i < workers; i++ {
-			go func() {
-				for dir := range toWorker {
-					subdirs := readDir(ctx, dir, out, skipDir)
-					toResult <- workResult{subdirs: subdirs}
-				}
-			}()
-		}
-
-		// ── Dispatcher ───────────────────────────────────────────────────────
-		// queue: in-memory list of directories pending processing.
-		// pending: count of directories currently held by workers.
-		queue := []string{root}
-		pending := 0
-
-		for len(queue) > 0 || pending > 0 {
-			// Only offer a directory to a worker when the queue is non-empty.
-			var (
-				sendCh  chan string
-				nextDir string
-			)
-			if len(queue) > 0 {
-				sendCh = toWorker
-				nextDir = queue[0]
-			}
-
-			select {
-			case <-ctx.Done():
-				// Context cancelled: drain any in-flight workers so their
-				// goroutines can exit cleanly, then shut down.
-				for ; pending > 0; pending-- {
-					<-toResult
-				}
-				close(toWorker)
-				return
-
-			case sendCh <- nextDir:
-				// Successfully dispatched a directory to a worker.
-				queue = queue[1:]
-				pending++
-
-			case res := <-toResult:
-				// A worker finished a directory.
-				pending--
-				// Append its discovered subdirectories to our queue.
-				// These have already been filtered by skipDir inside readDir.
-				queue = append(queue, res.subdirs...)
-			}
-		}
-
-		// All directories processed. Signal workers to exit.
-		close(toWorker)
+		spawnWorkers(ctx, workers, toWorker, toResult, out, skipDir)
+		dispatchDirectories(ctx, root, toWorker, toResult)
 	}()
 
 	return out
+}
+
+// spawnWorkers launches workers stateless goroutines reading from toWorker,
+// calling readDir, and sending workResult to toResult.
+func spawnWorkers(
+	ctx context.Context,
+	workers int,
+	toWorker <-chan string,
+	toResult chan<- workResult,
+	out chan<- WalkEntry,
+	skipDir func(string) bool,
+) {
+	for i := 0; i < workers; i++ {
+		go func() {
+			for dir := range toWorker {
+				subdirs := readDir(ctx, dir, out, skipDir)
+				toResult <- workResult{subdirs: subdirs}
+			}
+		}()
+	}
+}
+
+// dispatchDirectories runs the dispatcher loop that distributes directory
+// paths to workers and collects discovered subdirectories. It closes toWorker
+// when traversal completes or after draining in-flight workers on cancellation.
+func dispatchDirectories(
+	ctx context.Context,
+	root string,
+	toWorker chan<- string,
+	toResult <-chan workResult,
+) {
+	defer close(toWorker)
+
+	queue := []string{root}
+	pending := 0
+
+	for len(queue) > 0 || pending > 0 {
+		var (
+			sendCh  chan<- string
+			nextDir string
+		)
+		if len(queue) > 0 {
+			sendCh = toWorker
+			nextDir = queue[0]
+		}
+
+		select {
+		case <-ctx.Done():
+			for ; pending > 0; pending-- {
+				<-toResult
+			}
+			return
+
+		case sendCh <- nextDir:
+			queue = queue[1:]
+			pending++
+
+		case res := <-toResult:
+			pending--
+			queue = append(queue, res.subdirs...)
+		}
+	}
 }
 
 // readDir processes a single directory: it calls os.ReadDir, emits non-directory

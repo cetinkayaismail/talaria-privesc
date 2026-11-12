@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #229 — M12.6 (Batch C, 6/12): Decompose `Walk` (`internal/walkpool/pool.go`, `internal/walkpool/pool_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Sixth Batch C decomposition in **Milestone M12** (`T3.0.7`, `T3.1.C5`, `R13/R14/R15`) — shrinks `Walk` from 89 lines to 23 lines via worker-pool spawning and directory-dispatch loop extraction and removes `internal/walkpool/pool.go:Walk 89` from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M12.6 — `Walk` Decomposition (`internal/walkpool/pool.go`, `internal/walkpool/pool_test.go`, `scripts/length_baseline.txt`):** Promoted `workResult` to package scope and extracted single-responsibility helpers `spawnWorkers` (16L) and `dispatchDirectories` (38L), reducing `Walk` from 89L to 23L. Added unit tests covering `T3.0.7` (`-race -count=50` clean execution) and `T3.1.C5` (0 files / empty directory, 1 file, `workers <= 0` default fallback, `skipDir` pruning, non-root `0000` unreadable directory graceful skip, early context cancellation across dense subdirectories without goroutine leak or deadlock, and order-independent traversal). Removed `internal/walkpool/pool.go:Walk 89` from `scripts/length_baseline.txt`.
+
+**Files changed:** `internal/walkpool/pool.go`, `internal/walkpool/pool_test.go`, `scripts/length_baseline.txt`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #228 — M12.5 (Batch C, 5/12): Decompose `captureProcSnapshot` (`scanners/proc_snapshot.go`, `scanners/proc_snapshot_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Fifth Batch C decomposition in **Milestone M12** (`T3.0.1–T3.0.7`, `T3.1.C6`, `R13/R14/R15`) — shrinks `captureProcSnapshot` from 87 lines to 34 lines via pure parser/classifier extraction and removes `scanners/proc_snapshot.go:captureProcSnapshot 87` from `scripts/length_baseline.txt` with zero golden or behavioral changes
 
