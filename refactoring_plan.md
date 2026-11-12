@@ -174,7 +174,7 @@ Recommendation: proceed ONLY after M00–M02 exit criteria are green
 | M08 | `cmd/` registry split + `Execute` | Phase 2 §2.1 | M01, M02 | M | none | ☑ | [M08](docs/refactor/M08-cmd-registry-split.md) |
 | M09 | Engine, chains, graph decomposition | Phase 2 §2.2 | M01, M02 | L | none | ☑ | [M09](docs/refactor/M09-engine-chains-graph.md) |
 | M10 | AST standards gate with baseline allowlist (introduced **early**) | Phase 3 §3.2 | M02 | S | CI stricter | ☑ | [M10](docs/refactor/M10-standards-gate.md) |
-| M11 | Scanner characterization tests (Wave 1, Wave 2) | Phase 0 §0.5 | M00 | L (parallel) | none | ◐ | [M11](docs/refactor/M11-scanner-characterization.md) |
+| M11 | Scanner characterization tests (Wave 1, Wave 2) | Phase 0 §0.5 | M00 | L (parallel) | none | ☑ | [M11](docs/refactor/M11-scanner-characterization.md) |
 | M12 | Scanner decomposition Batch C + shared Phase 3 method | Phase 3 §3.0–3.1 C | M10, M11 | M | none | ☐ | [M12](docs/refactor/M12-scanners-batch-c.md) |
 | M13 | Scanner decomposition Batch B | Phase 3 §3.1 B | M12 | M | none | ☐ | [M13](docs/refactor/M13-scanners-batch-b.md) |
 | M14 | Scanner decomposition Batch A + strict (empty-baseline) gate | Phase 3 §3.1 A | M13 | M | none | ☐ | [M14](docs/refactor/M14-scanners-batch-a.md) |

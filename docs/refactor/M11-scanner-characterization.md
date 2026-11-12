@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :-- | :-- |
-| Status | not started |
+| Status | done |
 | Depends on | M00 (only!) |
 | Blocks | M12/M13/M14 — **per scanner**, not globally |
 | Size | **large, parallelizable** (one scanner per commit) |
@@ -53,8 +53,8 @@ Scanners read absolute system paths (`/proc`, `/etc`) → need seams (R14): extr
 - M00 helpers available.
 
 ## Exit criteria (per scanner, tracked in a checklist)
-- T0.5.1–T0.5.10 (applicable ones) green for that scanner; tests pass on unchanged production code.
-- **Milestone complete** when Wave 1 and Wave 2 checklists are fully ticked.
+- [x] T0.5.1–T0.5.10 (applicable ones) green for that scanner; tests pass on unchanged production code.
+- [x] **Milestone complete** when Wave 1 and Wave 2 checklists are fully ticked.
 
 ## Rollback
 - Per-scanner commit revert; production code is untouched.

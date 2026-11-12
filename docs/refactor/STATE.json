@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "current": "M11",
- "next_subpart": "M11 complete — run `refactor.py done M11` and start M12.",
+ "current": "M12",
+ "next_subpart": "M12: - One function per commit, ordered by risk (smallest first): `ScanNetworkEnvironment` → `ScanUnixDom",
  "status": {
   "M00": "done",
   "M01": "done",
@@ -14,7 +14,7 @@
   "M08": "done",
   "M09": "done",
   "M10": "done",
-  "M11": "doing",
+  "M11": "done",
   "M12": "todo",
   "M13": "todo",
   "M14": "todo"
@@ -44,7 +44,8 @@
   "M07": "d71fd7b",
   "M08": "ad70ac8",
   "M09": "c02e8f3",
-  "M10": "7bd80e8"
+  "M10": "7bd80e8",
+  "M11": "5507fb0"
  },
  "gaps": [
   "ssh_keys: isWritableBy S_IWOTH fallthrough; hardcoded /root,/home,/etc/ssh (M12)",

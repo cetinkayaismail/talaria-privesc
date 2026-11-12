@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #223 — Milestone M11 Complete: Scanner Characterization Tests (Wave 1 & Wave 2, 36/36 Scanners) (`docs/refactor/STATE.json`, `docs/refactor/M11-scanner-characterization.md`, `refactoring_plan.md`)
+**Impact:** 🎉 **Milestone M11 DONE (12/15 milestones complete)** — all 36 previously untested scanner files across Wave 1 (19 scanners) and Wave 2 (17 scanners) now have full `T0.5.1–T0.5.10` characterization test suites and pinned result-slice JSON snapshots in `scanners/testdata/char_*.json` with zero production code modifications
+
+- **M11 — Complete Verification & State Close-Out (`docs/refactor/STATE.json`, `docs/refactor/M11-scanner-characterization.md`, `refactoring_plan.md`):** Marked M11 `done` via `refactor.py done M11` (`merge: 5507fb0`) after passing full `build+vet`, `go test -race`, `standards`, `golden-guard`, `import-graph`, and `scope` gates across all 36 scanner characterization suites (#187–#222) and documenting 18 behavioral gaps in `STATE.json`.
+
+**Files changed:** `docs/refactor/STATE.json`, `docs/refactor/M11-scanner-characterization.md`, `refactoring_plan.md`, `CHANGELOG.md`
+
+---
+
 ### #222 — M11 Wave 2 (17/17): `xauthority` Characterization Test Suite (`T0.5.1–T0.5.10`) (`scanners/xauthority_test.go`, `scanners/testdata/char_xauthority.json`)
 **Impact:** 🔧 Final Wave 2 scanner characterization in **Milestone M11** (`T0.5.1–T0.5.10`, `R13/R14`) — completes all 36 scanner characterization suites (19 Wave 1 + 17 Wave 2) across `scanners/` without modifying production code
 
