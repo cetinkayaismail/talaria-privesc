@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #230 — M12.7 (Batch C, 7/12): Decompose `ScanModprobeRules` (`scanners/modprobe.go`, `scanners/modprobe_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Seventh Batch C decomposition in **Milestone M12** (`T3.0.1–T3.0.7`, `T3.1.C3`, `R13/R14/R15`) — shrinks `ScanModprobeRules` from 91 lines to 37 lines via pure `install` directive parser and entry scanner extraction and removes `scanners/modprobe.go:ScanModprobeRules 91` from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M12.7 — `ScanModprobeRules` Decomposition (`scanners/modprobe.go`, `scanners/modprobe_test.go`, `scripts/length_baseline.txt`):** Extracted pure parser `parseModprobeInstallTargets` (17L) and entry helpers `scanModprobeInstallTargets` (29L) and `scanModprobeConfEntry` (27L), reducing `ScanModprobeRules` from 91L to 37L. Added unit tests covering `T3.0.1` (empty/comment/blank/CRLF/backslash/tabs/BOM), `T3.0.2` (`> 64 KiB` long comment and `install` lines), `T3.0.3` (non-UTF8/NUL bytes), and `T3.0.4` / `T3.1.C3` (directive boundary table and writable `.conf` / target binary scanning with benign read-only negative controls). Removed `scanners/modprobe.go:ScanModprobeRules 91` from `scripts/length_baseline.txt` while keeping `scanners/testdata/char_modprobe.json` byte-identical.
+
+**Files changed:** `scanners/modprobe.go`, `scanners/modprobe_test.go`, `scripts/length_baseline.txt`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #229 — M12.6 (Batch C, 6/12): Decompose `Walk` (`internal/walkpool/pool.go`, `internal/walkpool/pool_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Sixth Batch C decomposition in **Milestone M12** (`T3.0.7`, `T3.1.C5`, `R13/R14/R15`) — shrinks `Walk` from 89 lines to 23 lines via worker-pool spawning and directory-dispatch loop extraction and removes `internal/walkpool/pool.go:Walk 89` from `scripts/length_baseline.txt` with zero golden or behavioral changes
 

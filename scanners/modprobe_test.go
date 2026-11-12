@@ -707,3 +707,300 @@ func testModprobeGoldenJSON(t *testing.T) {
 		t.Fatalf("golden mismatch for %s:\n--- GOT ---\n%s\n--- WANT ---\n%s", goldenPath, gotStr, wantStr)
 	}
 }
+
+// TestModprobeDecomposedHelpers verifies the decomposed pure helpers and entry scanners (M12.7).
+func TestModprobeDecomposedHelpers(t *testing.T) {
+	t.Run("T3.0.1_Parser_EmptyAndComments", testModprobeParserEmptyAndComments)
+	t.Run("T3.0.1_Parser_WhitespaceAndBOM", testModprobeParserWhitespaceAndBOM)
+	t.Run("T3.0.2_Parser_LongLine64KiB", testModprobeParserLongLine64KiB)
+	t.Run("T3.0.3_Parser_NonUTF8AndNUL", testModprobeParserNonUTF8AndNUL)
+	t.Run("T3.0.4_Directive_BoundaryTable", testModprobeDirectiveBoundaryTable)
+	t.Run("T3.1.C3_ScanModprobeConfEntry_WritableAndNegative", testModprobeConfEntryWritableAndNegative)
+	t.Run("T3.1.C3_ScanModprobeInstallTargets_TargetChecks", testModprobeInstallTargetsTargetChecks)
+}
+
+func testModprobeParserEmptyAndComments(t *testing.T) {
+	if res := parseModprobeInstallTargets(strings.NewReader("")); len(res) != 0 {
+		t.Fatalf("expected 0 directives for empty reader, got %d", len(res))
+	}
+
+	content := `# comment 1
+# install dccp /bin/true
+   # indented comment
+// not a shell comment but not install
+; semicolon comment
+
+  
+`
+	if res := parseModprobeInstallTargets(strings.NewReader(content)); len(res) != 0 {
+		t.Fatalf("expected 0 directives for comments and blank lines, got %d", len(res))
+	}
+
+	crlf := "install dccp /bin/true\r\ninstall sctp /bin/false\r\n"
+	res := parseModprobeInstallTargets(strings.NewReader(crlf))
+	if len(res) != 2 {
+		t.Fatalf("expected 2 directives for CRLF, got %d", len(res))
+	}
+	if res[0].Directive != "install dccp /bin/true" || res[0].Target != "/bin/true" {
+		t.Errorf("unexpected first CRLF directive: %+v", res[0])
+	}
+	if res[1].Directive != "install sctp /bin/false" || res[1].Target != "/bin/false" {
+		t.Errorf("unexpected second CRLF directive: %+v", res[1])
+	}
+
+	backslash := "install dccp /bin/true \\\n"
+	resBackslash := parseModprobeInstallTargets(strings.NewReader(backslash))
+	if len(resBackslash) != 1 || resBackslash[0].Target != "/bin/true" {
+		t.Fatalf("expected 1 directive for line with trailing backslash, got %+v", resBackslash)
+	}
+}
+
+func testModprobeParserWhitespaceAndBOM(t *testing.T) {
+	wsContent := `  install   dccp 	 /bin/true 	 extra_arg1 extra_arg2   
+install	sctp /bin/false
+`
+	res := parseModprobeInstallTargets(strings.NewReader(wsContent))
+	if len(res) != 1 {
+		t.Fatalf("expected 1 directive (tab immediately after install is skipped by strings.HasPrefix(\"install \")), got %d", len(res))
+	}
+	if res[0].Target != "/bin/true" {
+		t.Errorf("expected target /bin/true, got %s", res[0].Target)
+	}
+
+	bomContent := "\xef\xbb\xbf# UTF-8 BOM comment\ninstall net-pf-10 /bin/true\n"
+	bomRes := parseModprobeInstallTargets(strings.NewReader(bomContent))
+	if len(bomRes) != 1 || bomRes[0].Target != "/bin/true" {
+		t.Fatalf("expected 1 directive after BOM comment, got %+v", bomRes)
+	}
+}
+
+func testModprobeParserLongLine64KiB(t *testing.T) {
+	longComment := "# " + strings.Repeat("A", 70000) + "\n"
+	validInstall := "install dummy /bin/true\n"
+	reader1 := strings.NewReader(longComment + validInstall)
+	res1 := parseModprobeInstallTargets(reader1)
+	if len(res1) != 1 || res1[0].Target != "/bin/true" {
+		t.Fatalf("expected 1 directive after 70KiB comment line, got %+v", res1)
+	}
+
+	longArgs := strings.Repeat(" arg", 18000)
+	longInstall := "install huge_mod /bin/echo" + longArgs + "\n"
+	reader2 := strings.NewReader(longInstall)
+	res2 := parseModprobeInstallTargets(reader2)
+	if len(res2) != 1 || res2[0].Target != "/bin/echo" {
+		t.Fatalf("expected 1 directive from 70KiB install line, got %+v", res2)
+	}
+}
+
+func testModprobeParserNonUTF8AndNUL(t *testing.T) {
+	nonUTF8 := "install mod_\xff\xfe /bin/true\n\x00\x00\x00\ninstall mod2\x00extra /bin/false\n"
+	res := parseModprobeInstallTargets(strings.NewReader(nonUTF8))
+	if len(res) < 1 {
+		t.Fatalf("expected at least 1 directive for non-UTF8 input, got %d", len(res))
+	}
+	if res[0].Target != "/bin/true" {
+		t.Errorf("expected target /bin/true, got %s", res[0].Target)
+	}
+}
+
+func testModprobeDirectiveBoundaryTable(t *testing.T) {
+	cases := []struct {
+		name       string
+		input      string
+		wantCount  int
+		wantTarget string
+	}{
+		{
+			name:       "standard valid install /bin/true",
+			input:      "install dccp /bin/true\n",
+			wantCount:  1,
+			wantTarget: "/bin/true",
+		},
+		{
+			name:       "valid install custom script",
+			input:      "install usb-storage /tmp/payload.sh\n",
+			wantCount:  1,
+			wantTarget: "/tmp/payload.sh",
+		},
+		{
+			name:       "relative target skipped",
+			input:      "install foo bar.sh\n",
+			wantCount:  0,
+		},
+		{
+			name:       "relative dot-slash target skipped",
+			input:      "install foo ./bar.sh\n",
+			wantCount:  0,
+		},
+		{
+			name:       "2-token install skipped",
+			input:      "install foo\n",
+			wantCount:  0,
+		},
+		{
+			name:       "1-token install skipped",
+			input:      "install\n",
+			wantCount:  0,
+		},
+		{
+			name:       "blacklist directive skipped",
+			input:      "blacklist foo\n",
+			wantCount:  0,
+		},
+		{
+			name:       "options directive skipped",
+			input:      "options snd-hda-intel model=auto\n",
+			wantCount:  0,
+		},
+		{
+			name:       "alias directive skipped",
+			input:      "alias eth0 e1000\n",
+			wantCount:  0,
+		},
+		{
+			name:       "softdep directive skipped",
+			input:      "softdep foo pre: bar\n",
+			wantCount:  0,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := parseModprobeInstallTargets(strings.NewReader(tc.input))
+			if len(got) != tc.wantCount {
+				t.Fatalf("parseModprobeInstallTargets(%q) returned %d items, want %d", tc.input, len(got), tc.wantCount)
+			}
+			if tc.wantCount > 0 && got[0].Target != tc.wantTarget {
+				t.Fatalf("got target %q, want %q", got[0].Target, tc.wantTarget)
+			}
+		})
+	}
+}
+
+func testModprobeConfEntryWritableAndNegative(t *testing.T) {
+	tmpDir := t.TempDir()
+	userCtx := &UserContext{
+		UID:      9999,
+		GID:      9999,
+		Username: "modprobetest",
+		GIDs:     map[int]bool{9999: true},
+	}
+
+	// 1. Non-.conf file is skipped
+	nonConf := filepath.Join(tmpDir, "readme.txt")
+	createModprobeFile(t, nonConf, "install dccp /bin/true\n", 0666)
+
+	// 2. Directory named something.conf is skipped
+	subDirConf := filepath.Join(tmpDir, "nested.conf")
+	createModprobeDir(t, subDirConf, 0777)
+
+	// 3. Writable .conf file with benign content -> 1 finding for writable conf
+	writableConf := filepath.Join(tmpDir, "writable.conf")
+	createModprobeFile(t, writableConf, "blacklist testmod\n", 0666)
+
+	// 4. Benign read-only .conf file with benign blacklist -> 0 findings
+	benignConf := filepath.Join(tmpDir, "benign.conf")
+	createModprobeFile(t, benignConf, "blacklist floppy\n", 0644)
+
+	// 5. Read-only .conf referencing a writable target binary -> 1 finding for target binary
+	targetBin := filepath.Join(tmpDir, "payload.sh")
+	createModprobeFile(t, targetBin, "#!/bin/sh\n", 0777)
+	vulnTargetConf := filepath.Join(tmpDir, "target.conf")
+	createModprobeFile(t, vulnTargetConf, fmt.Sprintf("install exploitmod %s\n", targetBin), 0644)
+
+	entries, err := os.ReadDir(tmpDir)
+	if err != nil {
+		t.Fatalf("failed to read dir: %v", err)
+	}
+
+	entryMap := make(map[string]os.DirEntry)
+	for _, e := range entries {
+		entryMap[e.Name()] = e
+	}
+
+	// Test 1: readme.txt
+	if res := scanModprobeConfEntry(tmpDir, entryMap["readme.txt"], userCtx); len(res) != 0 {
+		t.Errorf("expected 0 results for non-.conf file, got %d", len(res))
+	}
+
+	// Test 2: nested.conf (dir)
+	if res := scanModprobeConfEntry(tmpDir, entryMap["nested.conf"], userCtx); len(res) != 0 {
+		t.Errorf("expected 0 results for directory with .conf suffix, got %d", len(res))
+	}
+
+	// Test 3: writable.conf
+	res3 := scanModprobeConfEntry(tmpDir, entryMap["writable.conf"], userCtx)
+	if len(res3) != 1 || res3[0].Path != writableConf {
+		t.Fatalf("expected 1 finding for writable .conf, got %+v", res3)
+	}
+
+	// Test 4: benign.conf
+	if res := scanModprobeConfEntry(tmpDir, entryMap["benign.conf"], userCtx); len(res) != 0 {
+		t.Errorf("expected 0 results for benign read-only .conf, got %+v", res)
+	}
+
+	// Test 5: target.conf
+	res5 := scanModprobeConfEntry(tmpDir, entryMap["target.conf"], userCtx)
+	if len(res5) != 1 || res5[0].Path != targetBin {
+		t.Fatalf("expected 1 finding for target binary, got %+v", res5)
+	}
+}
+
+func testModprobeInstallTargetsTargetChecks(t *testing.T) {
+	tmpDir := t.TempDir()
+	userCtx := &UserContext{
+		UID:      9999,
+		GID:      9999,
+		Username: "modprobetest",
+		GIDs:     map[int]bool{9999: true},
+	}
+
+	// 1. Non-existent conf file -> returns nil
+	if res := scanModprobeInstallTargets(filepath.Join(tmpDir, "missing.conf"), userCtx); res != nil {
+		t.Fatalf("expected nil for missing conf file, got %+v", res)
+	}
+
+	// 2. Conf referencing non-existent binary target -> skipped
+	confMissingTarget := filepath.Join(tmpDir, "missing_target.conf")
+	createModprobeFile(t, confMissingTarget, "install mod /nonexistent/target/bin\n", 0644)
+	if res := scanModprobeInstallTargets(confMissingTarget, userCtx); len(res) != 0 {
+		t.Fatalf("expected 0 results for non-existent target, got %+v", res)
+	}
+
+	// 3. Conf referencing read-only binary target (0644/0755) -> skipped
+	roTarget := filepath.Join(tmpDir, "ro_binary")
+	createModprobeFile(t, roTarget, "#!/bin/sh\nexit 0\n", 0755)
+	confRoTarget := filepath.Join(tmpDir, "ro_target.conf")
+	createModprobeFile(t, confRoTarget, fmt.Sprintf("install mod %s\n", roTarget), 0644)
+	if res := scanModprobeInstallTargets(confRoTarget, userCtx); len(res) != 0 {
+		t.Fatalf("expected 0 results for read-only target, got %+v", res)
+	}
+
+	// 4. Conf referencing writable binary target (0777) -> 1 finding
+	writableTarget := filepath.Join(tmpDir, "writable_binary")
+	createModprobeFile(t, writableTarget, "#!/bin/sh\nexit 0\n", 0777)
+	confWritableTarget := filepath.Join(tmpDir, "writable_target.conf")
+	directiveLine := fmt.Sprintf("install exploitmod %s --opt", writableTarget)
+	createModprobeFile(t, confWritableTarget, directiveLine+"\n", 0644)
+
+	res := scanModprobeInstallTargets(confWritableTarget, userCtx)
+	if len(res) != 1 {
+		t.Fatalf("expected 1 finding for writable install target, got %d", len(res))
+	}
+	f := res[0]
+	if f.Path != writableTarget {
+		t.Errorf("expected Path=%s, got %s", writableTarget, f.Path)
+	}
+	if f.Directive != directiveLine {
+		t.Errorf("expected Directive=%s, got %s", directiveLine, f.Directive)
+	}
+	if f.RiskLevel != "CRITICAL" {
+		t.Errorf("expected RiskLevel=CRITICAL, got %s", f.RiskLevel)
+	}
+	if !f.IsDangerous {
+		t.Errorf("expected IsDangerous=true")
+	}
+	if f.ComplianceTag != "CIS-Linux-1.1.1 / NIST-SI-7" {
+		t.Errorf("expected ComplianceTag CIS-Linux-1.1.1 / NIST-SI-7, got %s", f.ComplianceTag)
+	}
+}
