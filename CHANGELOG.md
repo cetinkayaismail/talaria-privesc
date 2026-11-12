@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #224 — M12.1 (Batch C, 1/12): Decompose `ScanNetworkEnvironment` (`scanners/network.go`, `scanners/network_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 First Batch C decomposition in **Milestone M12** (`T3.0.1–T3.0.7`, `T3.1.C7`, `R13/R14/R15`) — shrinks `ScanNetworkEnvironment` from 83 lines to 7 lines via pure parser/classifier extraction and removes `scanners/network.go:ScanNetworkEnvironment 83` from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M12.1 — `ScanNetworkEnvironment` Decomposition (`scanners/network.go`, `scanners/network_test.go`, `scripts/length_baseline.txt`):** Extracted pure helpers `parseProxyEnvironment` (24L), `isLoopbackOrMulticastIP` (3L), `parseHostAliases` (32L), and `parseResolvSearchDomains` (26L) plus filesystem wrappers `scanHostsFile` (8L) and `scanResolvConf` (8L), reducing `ScanNetworkEnvironment` from 83L to 7L. Added unit tests covering `T3.0.1` (empty/comment/blank/CRLF/backslash/tabs/BOM), `T3.0.2` (`> 64 KiB` long-line handling), `T3.0.3` (non-UTF8/NUL bytes), `T3.0.4` (loopback/multicast IP and `resolv.conf` search domain boundary tables), and `T3.1.C7` (proxy credential detection and lowercase/uppercase deduplication). Removed `scanners/network.go:ScanNetworkEnvironment 83` from `scripts/length_baseline.txt` while keeping `scanners/testdata/char_network.json` byte-identical.
+
+**Files changed:** `scanners/network.go`, `scanners/network_test.go`, `scripts/length_baseline.txt`, `docs/refactor/STATE.json`, `refactoring_plan.md`, `CHANGELOG.md`
+
+---
+
 ### #223 — Milestone M11 Complete: Scanner Characterization Tests (Wave 1 & Wave 2, 36/36 Scanners) (`docs/refactor/STATE.json`, `docs/refactor/M11-scanner-characterization.md`, `refactoring_plan.md`)
 **Impact:** 🎉 **Milestone M11 DONE (12/15 milestones complete)** — all 36 previously untested scanner files across Wave 1 (19 scanners) and Wave 2 (17 scanners) now have full `T0.5.1–T0.5.10` characterization test suites and pinned result-slice JSON snapshots in `scanners/testdata/char_*.json` with zero production code modifications
 

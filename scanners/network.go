@@ -3,6 +3,7 @@ package scanners
 import (
 	"encoding/hex"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
@@ -38,19 +39,30 @@ func ScanNetworkConnections() ([]NetworkConnectionResult, error) {
 	return results, nil
 }
 
+var proxyEnvVars = []string{
+	"http_proxy", "https_proxy", "ftp_proxy", "all_proxy", "no_proxy",
+	"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
+}
+
 // ScanNetworkEnvironment audits environment variables and system configuration files for
 // outbound proxies, internal host aliases (/etc/hosts), and internal search domains (/etc/resolv.conf).
 func ScanNetworkEnvironment() []NetworkConnectionResult {
 	var results []NetworkConnectionResult
+	results = append(results, parseProxyEnvironment(os.Getenv)...)
+	results = append(results, scanHostsFile("/etc/hosts")...)
+	results = append(results, scanResolvConf("/etc/resolv.conf")...)
+	return results
+}
 
-	// 1. Outbound HTTP/HTTPS/SOCKS Proxies
-	proxyVars := []string{
-		"http_proxy", "https_proxy", "ftp_proxy", "all_proxy", "no_proxy",
-		"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
+// parseProxyEnvironment inspects environment variables using getenv and extracts configured outbound proxies.
+func parseProxyEnvironment(getenv func(string) string) []NetworkConnectionResult {
+	if getenv == nil {
+		return nil
 	}
+	var results []NetworkConnectionResult
 	seenProxies := make(map[string]bool)
-	for _, v := range proxyVars {
-		val := os.Getenv(v)
+	for _, v := range proxyEnvVars {
+		val := getenv(v)
 		if val != "" && !seenProxies[val] {
 			seenProxies[val] = true
 			results = append(results, NetworkConnectionResult{
@@ -65,62 +77,93 @@ func ScanNetworkEnvironment() []NetworkConnectionResult {
 			})
 		}
 	}
+	return results
+}
 
-	// 2. Internal Host Aliases in /etc/hosts (MITRE T1016)
-	if hostsFile, err := os.Open("/etc/hosts"); err == nil {
-		defer hostsFile.Close()
-		scanner := newLineScanner(hostsFile)
-		for scanner.Scan() {
-			line := strings.TrimSpace(scanner.Text())
-			if line == "" || strings.HasPrefix(line, "#") {
+// scanHostsFile reads a hosts file and extracts non-loopback host aliases.
+func scanHostsFile(filePath string) []NetworkConnectionResult {
+	hostsFile, err := os.Open(filePath)
+	if err != nil {
+		return nil
+	}
+	defer hostsFile.Close()
+	return parseHostAliases(hostsFile)
+}
+
+// isLoopbackOrMulticastIP returns true for IPv4/IPv6 loopback and multicast addresses.
+func isLoopbackOrMulticastIP(ip string) bool {
+	return ip == "127.0.0.1" || ip == "::1" || strings.HasPrefix(ip, "fe00::") || strings.HasPrefix(ip, "ff00::")
+}
+
+// parseHostAliases scans lines from an /etc/hosts format reader and returns non-loopback host mappings.
+func parseHostAliases(r io.Reader) []NetworkConnectionResult {
+	if r == nil {
+		return nil
+	}
+	var results []NetworkConnectionResult
+	scanner := newLineScanner(r)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) >= 2 {
+			ip := fields[0]
+			if isLoopbackOrMulticastIP(ip) {
 				continue
 			}
-			fields := strings.Fields(line)
-			if len(fields) >= 2 {
-				ip := fields[0]
-				// Skip standard loopback mappings
-				if ip == "127.0.0.1" || ip == "::1" || strings.HasPrefix(ip, "fe00::") || strings.HasPrefix(ip, "ff00::") {
-					continue
-				}
-				hostnames := strings.Join(fields[1:], ", ")
+			hostnames := strings.Join(fields[1:], ", ")
+			results = append(results, NetworkConnectionResult{
+				Protocol:      "hosts",
+				LocalAddr:     ip,
+				ProcessName:   hostnames,
+				State:         "HOST-ALIAS",
+				RiskLevel:     "INFO",
+				IsDangerous:   false,
+				Reason:        fmt.Sprintf("Internal infrastructure host mapping: %s -> %s", ip, hostnames),
+				ComplianceTag: "CIS-Linux-3.4 / MITRE-T1016",
+			})
+		}
+	}
+	return results
+}
+
+// scanResolvConf reads a resolv.conf file and extracts configured search domains.
+func scanResolvConf(filePath string) []NetworkConnectionResult {
+	resolvFile, err := os.Open(filePath)
+	if err != nil {
+		return nil
+	}
+	defer resolvFile.Close()
+	return parseResolvSearchDomains(resolvFile)
+}
+
+// parseResolvSearchDomains parses search and domain entries from an /etc/resolv.conf format reader.
+func parseResolvSearchDomains(r io.Reader) []NetworkConnectionResult {
+	if r == nil {
+		return nil
+	}
+	var results []NetworkConnectionResult
+	scanner := newLineScanner(r)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if strings.HasPrefix(line, "search ") || strings.HasPrefix(line, "domain ") {
+			domains := strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(line, "search"), "domain"))
+			if domains != "" && domains != "local" {
 				results = append(results, NetworkConnectionResult{
-					Protocol:      "hosts",
-					LocalAddr:     ip,
-					ProcessName:   hostnames,
-					State:         "HOST-ALIAS",
+					Protocol:      "dns-search",
+					LocalAddr:     "resolv.conf",
+					ProcessName:   domains,
+					State:         "SEARCH-DOMAIN",
 					RiskLevel:     "INFO",
 					IsDangerous:   false,
-					Reason:        fmt.Sprintf("Internal infrastructure host mapping: %s -> %s", ip, hostnames),
+					Reason:        fmt.Sprintf("Internal corporate DNS search domain configured: %s", domains),
 					ComplianceTag: "CIS-Linux-3.4 / MITRE-T1016",
 				})
 			}
 		}
 	}
-
-	// 3. Internal DNS Search Domains in /etc/resolv.conf
-	if resolvFile, err := os.Open("/etc/resolv.conf"); err == nil {
-		defer resolvFile.Close()
-		scanner := newLineScanner(resolvFile)
-		for scanner.Scan() {
-			line := strings.TrimSpace(scanner.Text())
-			if strings.HasPrefix(line, "search ") || strings.HasPrefix(line, "domain ") {
-				domains := strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(line, "search"), "domain"))
-				if domains != "" && domains != "local" {
-					results = append(results, NetworkConnectionResult{
-						Protocol:      "dns-search",
-						LocalAddr:     "resolv.conf",
-						ProcessName:   domains,
-						State:         "SEARCH-DOMAIN",
-						RiskLevel:     "INFO",
-						IsDangerous:   false,
-						Reason:        fmt.Sprintf("Internal corporate DNS search domain configured: %s", domains),
-						ComplianceTag: "CIS-Linux-3.4 / MITRE-T1016",
-					})
-				}
-			}
-		}
-	}
-
 	return results
 }
 

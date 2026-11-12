@@ -20,6 +20,11 @@ func TestNetwork(t *testing.T) {
 	t.Run("T0.5.6_PermissionDenied", testNetworkPermissionDenied)
 	t.Run("T0.5.7_SymlinkLoopAndDangling", testNetworkSymlinkLoopAndDangling)
 	t.Run("T0.5.10_ResultLevelGolden", testNetworkResultLevelGolden)
+	t.Run("T3.0.1_ParsersGenericBoundary", testNetworkParsersT301)
+	t.Run("T3.0.2_ParsersLongLine", testNetworkParsersT302)
+	t.Run("T3.0.3_ParsersNonUTF8AndNUL", testNetworkParsersT303)
+	t.Run("T3.0.4_ClassifierBoundaryTable", testNetworkClassifierT304)
+	t.Run("T3.1.C7_NetworkEnvProxyCredentials", testNetworkEnvT31C7)
 }
 
 // samplePositiveTCPContent returns a synthetic /proc/net/tcp fixture with 5 vulnerable services.
@@ -422,5 +427,304 @@ func testNetworkResultLevelGolden(t *testing.T) {
 	wantStr := strings.TrimSpace(string(wantBytes))
 	if gotStr != wantStr {
 		t.Fatalf("result golden mismatch for %s:\n--- GOT ---\n%s\n--- WANT ---\n%s", goldenPath, gotStr, wantStr)
+	}
+}
+
+// testNetworkParsersT301 tests pure parsers on empty, comment-only, blank lines, CRLF, trailing backslash, tabs vs spaces, and UTF-8 BOM (T3.0.1).
+func testNetworkParsersT301(t *testing.T) {
+	// 1. parseHostAliases boundaries
+	hostsCases := []struct {
+		name     string
+		input    string
+		wantLen  int
+		wantIP   string
+		wantHost string
+	}{
+		{"empty", "", 0, "", ""},
+		{"comments_only", "# comment line\n# 1.2.3.4 foo.lan\n", 0, "", ""},
+		{"blank_lines", "\n   \n\t\n\r\n", 0, "", ""},
+		{"crlf_valid", "10.1.2.3\tserver.corp\r\n", 1, "10.1.2.3", "server.corp"},
+		{"tabs_and_spaces", "10.1.2.4 \t \t host1.corp \t host2.corp \n", 1, "10.1.2.4", "host1.corp, host2.corp"},
+		{"trailing_backslash", "10.1.2.5\thost3.corp\\\n", 1, "10.1.2.5", "host3.corp\\"},
+		{"utf8_bom", "\xef\xbb\xbf10.1.2.6\thost4.corp\n", 1, "\xef\xbb\xbf10.1.2.6", "host4.corp"},
+	}
+
+	for _, tc := range hostsCases {
+		t.Run("hosts_"+tc.name, func(t *testing.T) {
+			got := parseHostAliases(strings.NewReader(tc.input))
+			if len(got) != tc.wantLen {
+				t.Fatalf("expected %d results, got %d", tc.wantLen, len(got))
+			}
+			if tc.wantLen > 0 {
+				if got[0].LocalAddr != tc.wantIP {
+					t.Errorf("LocalAddr mismatch: got %q, want %q", got[0].LocalAddr, tc.wantIP)
+				}
+				if got[0].ProcessName != tc.wantHost {
+					t.Errorf("ProcessName mismatch: got %q, want %q", got[0].ProcessName, tc.wantHost)
+				}
+			}
+		})
+	}
+
+	// 2. parseResolvSearchDomains boundaries
+	resolvCases := []struct {
+		name       string
+		input      string
+		wantLen    int
+		wantDomain string
+	}{
+		{"empty", "", 0, ""},
+		{"comments_only", "# search corp.lan\n; domain corp.lan\n", 0, ""},
+		{"blank_lines", "\n   \n\r\n", 0, ""},
+		{"crlf_search", "search corp.internal\r\n", 1, "corp.internal"},
+		{"tabs_domain", "domain \t \t corp.lan \n", 1, "corp.lan"},
+		{"trailing_backslash", "search corp.internal\\\n", 1, "corp.internal\\"},
+		{"utf8_bom", "\xef\xbb\xbfsearch corp.internal\n", 0, ""},
+	}
+
+	for _, tc := range resolvCases {
+		t.Run("resolv_"+tc.name, func(t *testing.T) {
+			got := parseResolvSearchDomains(strings.NewReader(tc.input))
+			if len(got) != tc.wantLen {
+				t.Fatalf("expected %d results, got %d", tc.wantLen, len(got))
+			}
+			if tc.wantLen > 0 && got[0].ProcessName != tc.wantDomain {
+				t.Errorf("ProcessName mismatch: got %q, want %q", got[0].ProcessName, tc.wantDomain)
+			}
+		})
+	}
+}
+
+// testNetworkParsersT302 verifies parser resilience against oversized lines > 64 KiB (#113 regression) (T3.0.2).
+func testNetworkParsersT302(t *testing.T) {
+	// 1. parseHostAliases with 70 KiB line followed by valid entry
+	hugeHostLine := "10.10.10.1 " + strings.Repeat("hostalias.lan ", 5000) + "\n"
+	validHostLine := "10.20.20.2 normal.internal\n"
+	hostsContent := hugeHostLine + validHostLine
+
+	gotHosts := parseHostAliases(strings.NewReader(hostsContent))
+	if len(gotHosts) < 1 {
+		t.Fatalf("expected at least 1 host result with >64 KiB line, got %d", len(gotHosts))
+	}
+	foundValid := false
+	for _, h := range gotHosts {
+		if h.LocalAddr == "10.20.20.2" && h.ProcessName == "normal.internal" {
+			foundValid = true
+			break
+		}
+	}
+	if !foundValid {
+		t.Errorf("subsequent line 10.20.20.2 was lost due to >64 KiB preceding line")
+	}
+
+	// 2. parseResolvSearchDomains with 70 KiB line followed by valid search domain
+	hugeResolvLine := "search " + strings.Repeat("subdomain.corp.internal ", 3000) + "\n"
+	validResolvLine := "search target.corp.internal\n"
+	resolvContent := hugeResolvLine + validResolvLine
+
+	gotResolv := parseResolvSearchDomains(strings.NewReader(resolvContent))
+	if len(gotResolv) < 1 {
+		t.Fatalf("expected at least 1 resolv result with >64 KiB line, got %d", len(gotResolv))
+	}
+	foundValidResolv := false
+	for _, r := range gotResolv {
+		if r.ProcessName == "target.corp.internal" {
+			foundValidResolv = true
+			break
+		}
+	}
+	if !foundValidResolv {
+		t.Errorf("subsequent search domain was lost due to >64 KiB preceding line")
+	}
+}
+
+// testNetworkParsersT303 tests non-UTF-8 and NUL byte resilience across parsers (T3.0.3).
+func testNetworkParsersT303(t *testing.T) {
+	// 1. parseHostAliases with binary garbage & NUL bytes
+	badHosts := "\x00\xff\xfe\xfd\x00\n10.30.30.3 valid.host\x00\xff\n\x00\x00\n"
+	gotHosts := parseHostAliases(strings.NewReader(badHosts))
+	if len(gotHosts) != 1 {
+		t.Fatalf("expected 1 parsed host from dirty stream, got %d", len(gotHosts))
+	}
+	if gotHosts[0].LocalAddr != "10.30.30.3" {
+		t.Errorf("unexpected LocalAddr: %q", gotHosts[0].LocalAddr)
+	}
+
+	// 2. parseResolvSearchDomains with binary garbage & NUL bytes
+	badResolv := "\x00\xff\xfe\nsearch valid.internal\x00\xff\n"
+	gotResolv := parseResolvSearchDomains(strings.NewReader(badResolv))
+	if len(gotResolv) != 1 {
+		t.Fatalf("expected 1 parsed resolv domain from dirty stream, got %d", len(gotResolv))
+	}
+
+	// 3. parseProxyEnvironment with binary garbage in environment value
+	mockEnv := map[string]string{
+		"http_proxy": "http://\x00\xff\xfe:8080",
+	}
+	gotProxy := parseProxyEnvironment(func(k string) string { return mockEnv[k] })
+	if len(gotProxy) != 1 {
+		t.Fatalf("expected 1 proxy from non-UTF8 env, got %d", len(gotProxy))
+	}
+	if gotProxy[0].ProcessName != "http://\x00\xff\xfe:8080" {
+		t.Errorf("unexpected ProcessName: %q", gotProxy[0].ProcessName)
+	}
+}
+
+// testNetworkClassifierT304 tests classifier boundary tables and benign lookalikes (T3.0.4).
+func testNetworkClassifierT304(t *testing.T) {
+	// 1. isLoopbackOrMulticastIP boundary table
+	ipTests := []struct {
+		ip       string
+		expected bool
+	}{
+		{"127.0.0.1", true},
+		{"::1", true},
+		{"fe00::0", true},
+		{"fe00::1", true},
+		{"ff00::1", true},
+		{"ff02::1", false}, // Existing threshold checks ff00::, not general ff02::
+		// Benign / internal hosts to NOT filter out
+		{"127.0.0.2", false},
+		{"127.1.1.1", false},
+		{"10.0.0.1", false},
+		{"192.168.1.1", false},
+		{"172.16.0.1", false},
+		{"fe80::1", false},
+		{"", false},
+		{"random-string", false},
+	}
+
+	for _, tt := range ipTests {
+		t.Run("ip_"+tt.ip, func(t *testing.T) {
+			if got := isLoopbackOrMulticastIP(tt.ip); got != tt.expected {
+				t.Errorf("isLoopbackOrMulticastIP(%q) = %v, want %v", tt.ip, got, tt.expected)
+			}
+		})
+	}
+
+	// 2. parseResolvSearchDomains classifier boundaries
+	resolvTests := []struct {
+		name    string
+		input   string
+		wantLen int
+	}{
+		{"exact_search_local", "search local\n", 0},
+		{"exact_domain_local", "domain local\n", 0},
+		{"padded_local", "search   local  \n", 0},
+		{"empty_search", "search \n", 0},
+		{"empty_domain", "domain \n", 0},
+		{"nameserver_ignored", "nameserver 1.1.1.1\n", 0},
+		{"options_ignored", "options ndots:5\n", 0},
+		{"valid_search", "search corp.internal\n", 1},
+		{"valid_domain", "domain corp.internal\n", 1},
+		{"local_subdomain", "search local.corp\n", 1},
+		{"domain_with_local_prefix", "domain localnet.internal\n", 1},
+	}
+
+	for _, tt := range resolvTests {
+		t.Run("resolv_boundary_"+tt.name, func(t *testing.T) {
+			got := parseResolvSearchDomains(strings.NewReader(tt.input))
+			if len(got) != tt.wantLen {
+				t.Errorf("parseResolvSearchDomains(%q) len = %d, want %d", tt.input, len(got), tt.wantLen)
+			}
+		})
+	}
+
+	// 3. parseHostAliases field count boundaries
+	hostsFieldTests := []struct {
+		name    string
+		input   string
+		wantLen int
+	}{
+		{"zero_fields", "\n", 0},
+		{"one_field_only", "10.0.0.1\n", 0},
+		{"two_fields", "10.0.0.1 host1.lan\n", 1},
+		{"three_fields", "10.0.0.1 host1.lan host2.lan\n", 1},
+	}
+
+	for _, tt := range hostsFieldTests {
+		t.Run("hosts_fields_"+tt.name, func(t *testing.T) {
+			got := parseHostAliases(strings.NewReader(tt.input))
+			if len(got) != tt.wantLen {
+				t.Errorf("parseHostAliases(%q) len = %d, want %d", tt.input, len(got), tt.wantLen)
+			}
+		})
+	}
+}
+
+// testNetworkEnvT31C7 tests network environment with proxy/credentials in env and negative boundary cases (T3.1.C7).
+func testNetworkEnvT31C7(t *testing.T) {
+	// 1. Positive: proxy with credentials in env
+	credEnv := map[string]string{
+		"http_proxy": "http://admin:SecretPass123!@proxy.corp.internal:8080",
+		"ALL_PROXY":  "socks5://svc_user:Tok#456@socks.corp.lan:1080",
+	}
+	results := parseProxyEnvironment(func(k string) string { return credEnv[k] })
+	if len(results) != 2 {
+		t.Fatalf("expected 2 proxy results with credentials, got %d: %+v", len(results), results)
+	}
+
+	r0 := results[0]
+	if r0.Protocol != "proxy" || r0.LocalAddr != "http_proxy" {
+		t.Errorf("r0 unexpected: %+v", r0)
+	}
+	if r0.ProcessName != "http://admin:SecretPass123!@proxy.corp.internal:8080" {
+		t.Errorf("r0 credential URL mismatch: %q", r0.ProcessName)
+	}
+	if r0.State != "CONFIGURED" || r0.RiskLevel != "INFO" || r0.IsDangerous {
+		t.Errorf("r0 risk fields unexpected: %+v", r0)
+	}
+
+	r1 := results[1]
+	if r1.Protocol != "proxy" || r1.LocalAddr != "ALL_PROXY" {
+		t.Errorf("r1 unexpected: %+v", r1)
+	}
+	if r1.ProcessName != "socks5://svc_user:Tok#456@socks.corp.lan:1080" {
+		t.Errorf("r1 credential URL mismatch: %q", r1.ProcessName)
+	}
+
+	// 2. Negative Boundary: deduplication when lower and uppercase have identical value
+	dupEnv := map[string]string{
+		"http_proxy": "http://10.10.0.1:8080",
+		"HTTP_PROXY": "http://10.10.0.1:8080",
+		"all_proxy":  "socks5://10.10.0.2:1080",
+		"ALL_PROXY":  "socks5://10.10.0.2:1080",
+	}
+	dupResults := parseProxyEnvironment(func(k string) string { return dupEnv[k] })
+	if len(dupResults) != 2 {
+		t.Fatalf("expected 2 deduplicated results, got %d: %+v", len(dupResults), dupResults)
+	}
+
+	// 3. Negative Boundary: empty values and non-proxy variables
+	emptyAndNoiseEnv := map[string]string{
+		"http_proxy":   "",
+		"https_proxy":  "",
+		"PROXY":        "http://noise.lan:8080",
+		"CUSTOM_PROXY": "http://noise2.lan:8080",
+		"USER":         "root",
+		"TOKEN":        "secret",
+	}
+	noiseResults := parseProxyEnvironment(func(k string) string { return emptyAndNoiseEnv[k] })
+	if len(noiseResults) != 0 {
+		t.Fatalf("expected 0 results for empty/noise env, got %d: %+v", len(noiseResults), noiseResults)
+	}
+
+	// 4. Negative Boundary: nil safety
+	if got := parseProxyEnvironment(nil); len(got) != 0 {
+		t.Errorf("parseProxyEnvironment(nil) expected empty, got %d", len(got))
+	}
+	if got := parseHostAliases(nil); len(got) != 0 {
+		t.Errorf("parseHostAliases(nil) expected empty, got %d", len(got))
+	}
+	if got := parseResolvSearchDomains(nil); len(got) != 0 {
+		t.Errorf("parseResolvSearchDomains(nil) expected empty, got %d", len(got))
+	}
+
+	// 5. Missing / non-existent file path handling
+	if got := scanHostsFile("/path/does/not/exist/hosts"); len(got) != 0 {
+		t.Errorf("scanHostsFile(missing) expected empty, got %d", len(got))
+	}
+	if got := scanResolvConf("/path/does/not/exist/resolv.conf"); len(got) != 0 {
+		t.Errorf("scanResolvConf(missing) expected empty, got %d", len(got))
 	}
 }

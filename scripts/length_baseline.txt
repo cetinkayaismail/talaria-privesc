@@ -15,7 +15,6 @@ scanners/git_hooks.go:scanGitHooksInternal 160
 scanners/history.go:auditHistoryLine 100
 scanners/logrotate.go:ScanLogrotate 92
 scanners/modprobe.go:ScanModprobeRules 91
-scanners/network.go:ScanNetworkEnvironment 83
 scanners/network.go:scanNetFile 187
 scanners/pam.go:ScanPAM 157
 scanners/polkit.go:auditRuleBlock 100

@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M12",
- "next_subpart": "M12: - One function per commit, ordered by risk (smallest first): `ScanNetworkEnvironment` → `ScanUnixDom",
+ "next_subpart": "M12.2: ScanUnixDomainSockets (`scanners/sockets.go`, 84L)",
  "status": {
   "M00": "done",
   "M01": "done",
@@ -15,7 +15,7 @@
   "M09": "done",
   "M10": "done",
   "M11": "done",
-  "M12": "todo",
+  "M12": "doing",
   "M13": "todo",
   "M14": "todo"
  },
@@ -31,7 +31,8 @@
   "M08": "fa0af74",
   "M09": "b8f26d1",
   "M10": "0e9a8f9",
-  "M11": "7fdebea"
+  "M11": "7fdebea",
+  "M12": "90f7174"
  },
  "merge": {
   "M00": "8ce3c28",
