@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/user"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -32,10 +33,45 @@ var CriticalFiles = []struct {
 
 // ScanFilePermissions checks for misconfigurations in system files and common writable areas
 func ScanFilePermissions() ([]FilePermissionResult, error) {
-	var results []FilePermissionResult
 	ctx := GetUserContext()
+	var results []FilePermissionResult
 
-	// 1. Check Specific Critical System Files for standard permissions
+	results = append(results, scanCriticalSystemFiles(ctx)...)
+	results = append(results, scanWorldWritableDirs(ctx)...)
+
+	if shadow := checkShadowReadable(); shadow != nil {
+		results = append(results, *shadow)
+	}
+
+	results = append(results, scanWritableConfigDir(
+		"/etc/ld.so.conf.d", 0644, ctx,
+		func(_ string) string {
+			return "Writable ld.so.conf.d entry: inject a malicious shared library path to hijack privileged binary loads"
+		},
+		"0644", "CIS-Linux-5.4.2 / NIST-SI-7",
+	)...)
+
+	results = append(results, scanWritableConfigDir(
+		"/etc/logrotate.d", 0644, ctx,
+		func(p string) string {
+			return fmt.Sprintf("Writable logrotate config: %s — inject 'postrotate' commands to execute as root during log rotation", p)
+		},
+		"0644", "CIS-Linux-4.2.1 / NIST-AU-9",
+	)...)
+
+	results = append(results, scanWritableConfigDir(
+		"/etc/sudoers.d", 0440, ctx,
+		func(p string) string {
+			return fmt.Sprintf("Writable sudoers drop-in: %s — add 'ALL=(ALL) NOPASSWD: ALL' to gain instant root", p)
+		},
+		"0440", "CIS-Linux-5.3.4 / DISA-STIG-V-230534",
+	)...)
+
+	return results, nil
+}
+
+func scanCriticalSystemFiles(ctx *UserContext) []FilePermissionResult {
+	var results []FilePermissionResult
 	for _, cf := range CriticalFiles {
 		res := checkSingleFile(cf.Path, cf.ExpectedPerms, ctx)
 		if res != nil {
@@ -45,8 +81,11 @@ func ScanFilePermissions() ([]FilePermissionResult, error) {
 			results = append(results, *res)
 		}
 	}
+	return results
+}
 
-	// 2. Check World Writable Directories (useful for privescalation running scripts etc)
+func scanWorldWritableDirs(ctx *UserContext) []FilePermissionResult {
+	var results []FilePermissionResult
 	wwPaths := []string{"/tmp", "/var/tmp", "/dev/shm", "/var/run", "/opt"}
 	for _, p := range wwPaths {
 		res := checkSingleFile(p, 0, ctx)
@@ -57,11 +96,13 @@ func ScanFilePermissions() ([]FilePermissionResult, error) {
 			results = append(results, *res)
 		}
 	}
+	return results
+}
 
-	// 3. Direct /etc/shadow readability confirmation
+func checkShadowReadable() *FilePermissionResult {
 	if f, err := os.Open("/etc/shadow"); err == nil {
 		f.Close()
-		results = append(results, FilePermissionResult{
+		return &FilePermissionResult{
 			Path:            "/etc/shadow",
 			Permissions:     "readable",
 			IsWorldReadable: true,
@@ -69,52 +110,37 @@ func ScanFilePermissions() ([]FilePermissionResult, error) {
 			Issue:           "CONFIRMED: /etc/shadow is readable by current user — extract and crack hashes offline",
 			Remediation:     "chmod 0640 /etc/shadow && chown root:shadow /etc/shadow",
 			ComplianceTag:   "CIS-Linux-6.2.2 / DISA-STIG-V-230280",
-		})
-	}
-
-	// 4. /etc/ld.so.conf.d/ directory entries writable
-	if entries, err := os.ReadDir("/etc/ld.so.conf.d"); err == nil {
-		for _, e := range entries {
-			p := "/etc/ld.so.conf.d/" + e.Name()
-			if res := checkSingleFile(p, 0644, ctx); res != nil && res.CanWrite {
-				res.IsDangerous = true
-				res.Issue = "Writable ld.so.conf.d entry: inject a malicious shared library path to hijack privileged binary loads"
-				res.Remediation = "chown root:root " + p + " && chmod 0644 " + p
-				res.ComplianceTag = "CIS-Linux-5.4.2 / NIST-SI-7"
-				results = append(results, *res)
-			}
 		}
 	}
+	return nil
+}
 
-	// 5. /etc/logrotate.d/ entries writable
-	if entries, err := os.ReadDir("/etc/logrotate.d"); err == nil {
-		for _, e := range entries {
-			p := "/etc/logrotate.d/" + e.Name()
-			if res := checkSingleFile(p, 0644, ctx); res != nil && res.CanWrite {
-				res.IsDangerous = true
-				res.Issue = fmt.Sprintf("Writable logrotate config: %s — inject 'postrotate' commands to execute as root during log rotation", p)
-				res.Remediation = "chown root:root " + p + " && chmod 0644 " + p
-				res.ComplianceTag = "CIS-Linux-4.2.1 / NIST-AU-9"
-				results = append(results, *res)
+func scanWritableConfigDir(dir string, expected os.FileMode, ctx *UserContext, formatIssue func(string) string, chmodStr, complianceTag string) []FilePermissionResult {
+	var results []FilePermissionResult
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return results
+	}
+	for _, e := range entries {
+		p := filepath.Join(dir, e.Name())
+		if res := checkSingleFile(p, expected, ctx); res != nil && res.CanWrite {
+			res.IsDangerous = true
+			if formatIssue != nil {
+				res.Issue = formatIssue(p)
 			}
+			res.Remediation = "chown root:root " + p + " && chmod " + chmodStr + " " + p
+			res.ComplianceTag = complianceTag
+			results = append(results, *res)
 		}
 	}
+	return results
+}
 
-	// 6. /etc/sudoers.d/ entries writable (catch drop-in files)
-	if entries, err := os.ReadDir("/etc/sudoers.d"); err == nil {
-		for _, e := range entries {
-			p := "/etc/sudoers.d/" + e.Name()
-			if res := checkSingleFile(p, 0440, ctx); res != nil && res.CanWrite {
-				res.IsDangerous = true
-				res.Issue = fmt.Sprintf("Writable sudoers drop-in: %s — add 'ALL=(ALL) NOPASSWD: ALL' to gain instant root", p)
-				res.Remediation = "chown root:root " + p + " && chmod 0440 " + p
-				res.ComplianceTag = "CIS-Linux-5.3.4 / DISA-STIG-V-230534"
-				results = append(results, *res)
-			}
-		}
+func defaultLookupOwner(uid int) string {
+	if u, err := user.LookupId(strconv.Itoa(uid)); err == nil {
+		return u.Username
 	}
-
-	return results, nil
+	return "unknown"
 }
 
 func checkSingleFile(path string, expected os.FileMode, ctx *UserContext) *FilePermissionResult {
@@ -128,7 +154,17 @@ func checkSingleFile(path string, expected os.FileMode, ctx *UserContext) *FileP
 		return nil
 	}
 
-	mode := info.Mode()
+	return evaluateFileMode(path, info.Mode(), int(stat.Uid), int(stat.Gid), expected, ctx, defaultLookupOwner)
+}
+
+func evaluateFileMode(
+	path string,
+	mode os.FileMode,
+	uid, gid int,
+	expected os.FileMode,
+	ctx *UserContext,
+	lookupOwner func(int) string,
+) *FilePermissionResult {
 	perms := mode.Perm()
 	isSticky := (mode & os.ModeSticky) != 0
 
@@ -138,7 +174,7 @@ func checkSingleFile(path string, expected os.FileMode, ctx *UserContext) *FileP
 
 	canWrite := false
 	if ctx != nil {
-		canWrite = ctx.CanWrite(int(stat.Uid), int(stat.Gid), uint32(mode))
+		canWrite = ctx.CanWrite(uid, gid, uint32(mode))
 	}
 
 	isDangerous := false
@@ -168,8 +204,10 @@ func checkSingleFile(path string, expected os.FileMode, ctx *UserContext) *FileP
 
 	if isDangerous || canWrite || isWorldWritable || isGroupWritable {
 		ownerName := "unknown"
-		if u, err := user.LookupId(strconv.Itoa(int(stat.Uid))); err == nil {
-			ownerName = u.Username
+		if lookupOwner != nil {
+			ownerName = lookupOwner(uid)
+		} else {
+			ownerName = defaultLookupOwner(uid)
 		}
 
 		if remediation == "" && expected > 0 {
@@ -180,7 +218,7 @@ func checkSingleFile(path string, expected os.FileMode, ctx *UserContext) *FileP
 			Path:            path,
 			Permissions:     fmt.Sprintf("%04o", perms),
 			Owner:           ownerName,
-			OwnerUID:        int(stat.Uid),
+			OwnerUID:        uid,
 			IsWorldWritable: isWorldWritable,
 			IsGroupWritable: isGroupWritable,
 			IsWorldReadable: isWorldReadable,

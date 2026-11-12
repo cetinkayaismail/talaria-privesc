@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #226 — M12.3 (Batch C, 3/12): Decompose `ScanFilePermissions` (`scanners/filepermissions.go`, `scanners/filepermissions_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Third Batch C decomposition in **Milestone M12** (`T3.0.1–T3.0.7`, `T3.1.C7`, `R13/R14/R15`) — shrinks `ScanFilePermissions` from 85 lines to 37 lines (and `checkSingleFile` from 77 lines to 14 lines + `evaluateFileMode` 62 lines) and removes `scanners/filepermissions.go:ScanFilePermissions 85` from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M12.3 — `ScanFilePermissions` Decomposition (`scanners/filepermissions.go`, `scanners/filepermissions_test.go`, `scripts/length_baseline.txt`):** Extracted pure classifier `evaluateFileMode` (62L) and single-responsibility helpers `defaultLookupOwner` (6L), `scanCriticalSystemFiles` (15L), `scanWorldWritableDirs` (16L), `checkShadowReadable` (15L), and `scanWritableConfigDir` (19L), reducing `ScanFilePermissions` from 85L to 37L. Added unit tests covering `T3.0.1` (empty paths), `T3.0.2` (`> 64 KiB` long paths), `T3.0.3` (non-UTF8/NUL bytes), and `T3.0.4` / `T3.1.C7` (mode bit boundaries `0777`, `1777` sticky bit clearing `IsWorldWritable`, `0660` group-writable with/without group membership, `/etc/shadow` `0644` vs `/etc/sudoers` `0444`, safe `0600` returning `nil`, and writable config drop-in scanning). Removed `scanners/filepermissions.go:ScanFilePermissions 85` from `scripts/length_baseline.txt` while keeping `scanners/testdata/char_filepermissions.json` byte-identical.
+
+**Files changed:** `scanners/filepermissions.go`, `scanners/filepermissions_test.go`, `scripts/length_baseline.txt`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #225 — M12.2 (Batch C, 2/12): Decompose `ScanUnixDomainSockets` (`scanners/sockets.go`, `scanners/sockets_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Second Batch C decomposition in **Milestone M12** (`T3.0.1–T3.0.7`, `T3.1.C7`, `R13/R14/R15`) — shrinks `ScanUnixDomainSockets` from 84 lines to 40 lines via pure classifier and deduplication helpers and removes `scanners/sockets.go:ScanUnixDomainSockets 84` from `scripts/length_baseline.txt` with zero golden or behavioral changes
 

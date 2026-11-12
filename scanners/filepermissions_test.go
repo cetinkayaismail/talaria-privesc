@@ -29,6 +29,13 @@ func TestFilePermissions(t *testing.T) {
 	t.Run("T0.5.8_HostSmokeTest", testFilePermHostSmokeTest)
 	t.Run("T0.5.9_DACCombinations", testFilePermDACCombinations)
 	t.Run("T0.5.10_ResultLevelGolden", testFilePermResultLevelGolden)
+	t.Run("T3.0.1_EvaluateFileMode_EmptyPath", testEvaluateFileModeEmptyPath)
+	t.Run("T3.0.2_EvaluateFileMode_LongPathRegression", testEvaluateFileModeLongPath)
+	t.Run("T3.0.3_EvaluateFileMode_SpecialBytes", testEvaluateFileModeSpecialBytes)
+	t.Run("T3.0.4_T3.1.C7_EvaluateFileMode_BoundaryModeBits", testEvaluateFileModeBoundaryTable)
+	t.Run("T3.1.C3_ScanWritableConfigDir", testScanWritableConfigDir)
+	t.Run("T3.1.C7_ScanWorldWritableDirs", testScanWorldWritableDirs)
+	t.Run("T3.1.C7_CheckShadowReadable", testCheckShadowReadable)
 }
 
 func createPermFile(t *testing.T, dir, name string, mode os.FileMode) string {
@@ -554,3 +561,339 @@ func testFilePermResultLevelGolden(t *testing.T) {
 		t.Fatalf("golden mismatch for %s:\n--- GOT ---\n%s\n--- WANT ---\n%s", goldenPath, gotStr, wantStr)
 	}
 }
+
+func testEvaluateFileModeEmptyPath(t *testing.T) {
+	ctx := &UserContext{UID: 1000, GID: 1000}
+	resSafe := evaluateFileMode("", 0600, 0, 0, 0644, ctx, nil)
+	if resSafe != nil {
+		t.Errorf("expected nil for 0600 empty path, got %+v", resSafe)
+	}
+
+	resWW := evaluateFileMode("", 0666, 0, 0, 0644, ctx, func(int) string { return "custom_root" })
+	if resWW == nil {
+		t.Fatalf("expected non-nil for 0666 empty path")
+	}
+	if !resWW.IsWorldWritable {
+		t.Errorf("expected IsWorldWritable == true")
+	}
+	if resWW.Owner != "custom_root" {
+		t.Errorf("expected Owner == 'custom_root', got %q", resWW.Owner)
+	}
+}
+
+func testEvaluateFileModeLongPath(t *testing.T) {
+	ctx := &UserContext{UID: 1000, GID: 1000}
+	longPath := "/etc/" + strings.Repeat("a", 70000)
+	res := evaluateFileMode(longPath, 0666, 0, 0, 0644, ctx, func(int) string { return "root" })
+	if res == nil {
+		t.Fatalf("expected non-nil for long path")
+	}
+	if res.Path != longPath {
+		t.Errorf("path was corrupted or truncated: length %d, want %d", len(res.Path), len(longPath))
+	}
+	if !res.IsDangerous {
+		t.Errorf("expected IsDangerous == true for /etc/ prefixed path")
+	}
+	if res.Issue != "Critical system file is world-writable!" {
+		t.Errorf("unexpected Issue: %q", res.Issue)
+	}
+}
+
+func testEvaluateFileModeSpecialBytes(t *testing.T) {
+	ctx := &UserContext{UID: 1000, GID: 1000}
+	specialPath := "/etc/foo\x00\xff\xfe\x01bar.conf"
+	res := evaluateFileMode(specialPath, 0666, 0, 0, 0644, ctx, func(int) string { return "custom" })
+	if res == nil {
+		t.Fatalf("expected non-nil for special bytes path")
+	}
+	if res.Path != specialPath {
+		t.Errorf("expected Path == %q, got %q", specialPath, res.Path)
+	}
+	if res.Owner != "custom" {
+		t.Errorf("expected Owner == 'custom', got %q", res.Owner)
+	}
+}
+
+func testEvaluateFileModeBoundaryTable(t *testing.T) {
+	ctxNonRoot := &UserContext{
+		UID:  1000,
+		GID:  1000,
+		GIDs: map[int]bool{1000: true, 1002: true},
+	}
+	ctxNonGroup := &UserContext{
+		UID:  2000,
+		GID:  2000,
+		GIDs: map[int]bool{2000: true},
+	}
+
+	tests := []struct {
+		name            string
+		path            string
+		mode            os.FileMode
+		uid             int
+		gid             int
+		expected        os.FileMode
+		ctx             *UserContext
+		wantNil         bool
+		wantDangerous   bool
+		wantWorldWrite  bool
+		wantGroupWrite  bool
+		wantWorldRead   bool
+		wantCanWrite    bool
+		wantIssue       string
+		wantRemediation string
+		wantCompliance  string
+	}{
+		{
+			name:            "0777 world-writable critical /etc/passwd",
+			path:            "/etc/passwd",
+			mode:            0777,
+			uid:             0,
+			gid:             0,
+			expected:        0644,
+			ctx:             ctxNonRoot,
+			wantDangerous:   true,
+			wantWorldWrite:  true,
+			wantGroupWrite:  true,
+			wantWorldRead:   true,
+			wantCanWrite:    true,
+			wantIssue:       "Critical system file is world-writable!",
+			wantRemediation: "chmod o-w /etc/passwd && chown root:root /etc/passwd",
+			wantCompliance:  "CIS-Linux-6.2.1 / NIST-CM-6",
+		},
+		{
+			name:            "0777 world-writable non-/etc path /tmp/test",
+			path:            "/tmp/test",
+			mode:            0777,
+			uid:             0,
+			gid:             0,
+			expected:        0755,
+			ctx:             ctxNonRoot,
+			wantDangerous:   false,
+			wantWorldWrite:  true,
+			wantGroupWrite:  true,
+			wantWorldRead:   true,
+			wantCanWrite:    true,
+			wantIssue:       "",
+			wantRemediation: "chmod 0755 /tmp/test && chown root:root /tmp/test",
+			wantCompliance:  "CIS-Linux-6.2.1 / NIST-CM-6",
+		},
+		{
+			name:            "1777 sticky bit clears IsWorldWritable",
+			path:            "/tmp",
+			mode:            os.ModeSticky | 0777,
+			uid:             0,
+			gid:             0,
+			expected:        0755,
+			ctx:             ctxNonRoot,
+			wantDangerous:   false,
+			wantWorldWrite:  false,
+			wantGroupWrite:  true,
+			wantWorldRead:   true,
+			wantCanWrite:    true,
+			wantIssue:       "",
+			wantRemediation: "chmod 0755 /tmp && chown root:root /tmp",
+			wantCompliance:  "CIS-Linux-6.2.1 / NIST-CM-6",
+		},
+		{
+			name:            "0660 group-writable with group membership",
+			path:            "/var/data.conf",
+			mode:            0660,
+			uid:             0,
+			gid:             1002,
+			expected:        0640,
+			ctx:             ctxNonRoot,
+			wantDangerous:   false,
+			wantWorldWrite:  false,
+			wantGroupWrite:  true,
+			wantWorldRead:   false,
+			wantCanWrite:    true,
+			wantRemediation: "chmod 0640 /var/data.conf && chown root:root /var/data.conf",
+			wantCompliance:  "CIS-Linux-6.2.1 / NIST-CM-6",
+		},
+		{
+			name:            "0660 group-writable without group membership",
+			path:            "/var/data.conf",
+			mode:            0660,
+			uid:             0,
+			gid:             1002,
+			expected:        0640,
+			ctx:             ctxNonGroup,
+			wantDangerous:   false,
+			wantWorldWrite:  false,
+			wantGroupWrite:  true,
+			wantWorldRead:   false,
+			wantCanWrite:    false,
+			wantRemediation: "chmod 0640 /var/data.conf && chown root:root /var/data.conf",
+			wantCompliance:  "CIS-Linux-6.2.1 / NIST-CM-6",
+		},
+		{
+			name:            "/etc/shadow 0644 world-readable",
+			path:            "/etc/shadow",
+			mode:            0644,
+			uid:             0,
+			gid:             0,
+			expected:        0600,
+			ctx:             ctxNonRoot,
+			wantDangerous:   true,
+			wantWorldWrite:  false,
+			wantGroupWrite:  false,
+			wantWorldRead:   true,
+			wantCanWrite:    false,
+			wantIssue:       "Sensitive file is world-readable!",
+			wantRemediation: "chmod 0640 /etc/shadow && chown root:shadow /etc/shadow",
+			wantCompliance:  "CIS-Linux-6.2.2 / DISA-STIG-V-230280",
+		},
+		{
+			name:            "/etc/sudoers 0444 world-readable",
+			path:            "/etc/sudoers",
+			mode:            0444,
+			uid:             0,
+			gid:             0,
+			expected:        0440,
+			ctx:             ctxNonRoot,
+			wantDangerous:   true,
+			wantWorldWrite:  false,
+			wantGroupWrite:  false,
+			wantWorldRead:   true,
+			wantCanWrite:    false,
+			wantIssue:       "Sensitive file is world-readable!",
+			wantRemediation: "chmod 0440 /etc/sudoers && chown root:root /etc/sudoers",
+			wantCompliance:  "CIS-Linux-5.3.4 / DISA-STIG-V-230534",
+		},
+		{
+			name:     "safe 0600 root-owned file returns nil for non-root user",
+			path:     "/root/safe.txt",
+			mode:     0600,
+			uid:      0,
+			gid:      0,
+			expected: 0600,
+			ctx:      ctxNonRoot,
+			wantNil:  true,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			res := evaluateFileMode(tc.path, tc.mode, tc.uid, tc.gid, tc.expected, tc.ctx, nil)
+			if tc.wantNil {
+				if res != nil {
+					t.Fatalf("expected nil result, got %+v", res)
+				}
+				return
+			}
+			if res == nil {
+				t.Fatalf("expected non-nil result")
+			}
+			if res.IsDangerous != tc.wantDangerous {
+				t.Errorf("IsDangerous: got %v, want %v", res.IsDangerous, tc.wantDangerous)
+			}
+			if res.IsWorldWritable != tc.wantWorldWrite {
+				t.Errorf("IsWorldWritable: got %v, want %v", res.IsWorldWritable, tc.wantWorldWrite)
+			}
+			if res.IsGroupWritable != tc.wantGroupWrite {
+				t.Errorf("IsGroupWritable: got %v, want %v", res.IsGroupWritable, tc.wantGroupWrite)
+			}
+			if res.IsWorldReadable != tc.wantWorldRead {
+				t.Errorf("IsWorldReadable: got %v, want %v", res.IsWorldReadable, tc.wantWorldRead)
+			}
+			if res.CanWrite != tc.wantCanWrite {
+				t.Errorf("CanWrite: got %v, want %v", res.CanWrite, tc.wantCanWrite)
+			}
+			if tc.wantIssue != "" && res.Issue != tc.wantIssue {
+				t.Errorf("Issue: got %q, want %q", res.Issue, tc.wantIssue)
+			}
+			if tc.wantRemediation != "" && res.Remediation != tc.wantRemediation {
+				t.Errorf("Remediation: got %q, want %q", res.Remediation, tc.wantRemediation)
+			}
+			if tc.wantCompliance != "" && res.ComplianceTag != tc.wantCompliance {
+				t.Errorf("ComplianceTag: got %q, want %q", res.ComplianceTag, tc.wantCompliance)
+			}
+		})
+	}
+}
+
+func testScanWritableConfigDir(t *testing.T) {
+	tmpDir := t.TempDir()
+	wFile := filepath.Join(tmpDir, "writable.conf")
+	if err := os.WriteFile(wFile, []byte("data"), 0666); err != nil {
+		t.Fatalf("failed to write writable.conf: %v", err)
+	}
+	if err := os.Chmod(wFile, 0666); err != nil {
+		t.Fatalf("failed to chmod writable.conf: %v", err)
+	}
+
+	roFile := filepath.Join(tmpDir, "readonly.conf")
+	if err := os.WriteFile(roFile, []byte("data"), 0444); err != nil {
+		t.Fatalf("failed to write readonly.conf: %v", err)
+	}
+	if err := os.Chmod(roFile, 0444); err != nil {
+		t.Fatalf("failed to chmod readonly.conf: %v", err)
+	}
+
+	ctx := &UserContext{UID: os.Getuid() + 9999, GID: os.Getgid() + 9999}
+
+	results := scanWritableConfigDir(
+		tmpDir, 0644, ctx,
+		func(p string) string { return "Writable drop-in: " + p },
+		"0644", "CIS-Linux-5.4.2 / NIST-SI-7",
+	)
+
+	if len(results) != 1 {
+		t.Fatalf("expected 1 result for writable file, got %d", len(results))
+	}
+	r := results[0]
+	if r.Path != wFile {
+		t.Errorf("expected Path == %q, got %q", wFile, r.Path)
+	}
+	if !r.IsDangerous {
+		t.Errorf("expected IsDangerous == true")
+	}
+	wantIssue := "Writable drop-in: " + wFile
+	if r.Issue != wantIssue {
+		t.Errorf("Issue == %q, want %q", r.Issue, wantIssue)
+	}
+	wantRem := "chown root:root " + wFile + " && chmod 0644 " + wFile
+	if r.Remediation != wantRem {
+		t.Errorf("Remediation == %q, want %q", r.Remediation, wantRem)
+	}
+	if r.ComplianceTag != "CIS-Linux-5.4.2 / NIST-SI-7" {
+		t.Errorf("ComplianceTag == %q", r.ComplianceTag)
+	}
+
+	// Non-existent directory returns empty slice
+	nonExistent := filepath.Join(tmpDir, "does_not_exist")
+	emptyResults := scanWritableConfigDir(nonExistent, 0644, ctx, nil, "0644", "TAG")
+	if len(emptyResults) != 0 {
+		t.Errorf("expected 0 results for non-existent directory, got %d", len(emptyResults))
+	}
+}
+
+func testScanWorldWritableDirs(t *testing.T) {
+	ctx := &UserContext{UID: os.Getuid() + 9999, GID: os.Getgid() + 9999}
+	results := scanWorldWritableDirs(ctx)
+	for _, r := range results {
+		if !r.IsWorldWritable {
+			t.Errorf("scanWorldWritableDirs returned non-world-writable entry: %+v", r)
+		}
+		if r.Issue != "World-writable directory detected" {
+			t.Errorf("unexpected Issue: %q", r.Issue)
+		}
+		if r.ComplianceTag != "CIS-Linux-1.1.2 / NIST-CM-6" {
+			t.Errorf("unexpected ComplianceTag: %q", r.ComplianceTag)
+		}
+	}
+}
+
+func testCheckShadowReadable(t *testing.T) {
+	res := checkShadowReadable()
+	if res != nil {
+		if res.Path != "/etc/shadow" {
+			t.Errorf("expected Path == '/etc/shadow', got %q", res.Path)
+		}
+		if !res.IsWorldReadable || !res.IsDangerous {
+			t.Errorf("expected readable and dangerous shadow result: %+v", res)
+		}
+	}
+}
+

@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M12",
- "next_subpart": "M12.3: ScanFilePermissions (`scanners/filepermissions.go`, 85L)",
+ "next_subpart": "M12.4: ScanProcEnvAuditor (`scanners/proc_env.go`, 87L)",
  "status": {
   "M00": "done",
   "M01": "done",
