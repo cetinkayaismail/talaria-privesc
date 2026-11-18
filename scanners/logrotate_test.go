@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"syscall"
 	"testing"
@@ -593,5 +594,283 @@ func testLogrotateResultLevelGolden(t *testing.T) {
 	wantStr := strings.TrimSpace(string(wantBytes))
 	if gotStr != wantStr {
 		t.Fatalf("result golden mismatch for %s:\n--- GOT ---\n%s\n--- WANT ---\n%s", goldenPath, gotStr, wantStr)
+	}
+}
+
+// TestLogrotateDecomposedHelpers verifies the decomposed pure parsers, classifiers, and audit helpers (M12.9).
+func TestLogrotateDecomposedHelpers(t *testing.T) {
+	t.Run("T3.0.1_ParsePostrotateScripts_EmptyCommentsCRLFWhitespaceBOM", testLogrotateParserT301)
+	t.Run("T3.0.2_ParsePostrotateScripts_LongLine64KiB", testLogrotateParserLongLineT302)
+	t.Run("T3.0.3_ParsePostrotateScripts_NonUTF8AndNUL", testLogrotateParserNonUTF8T303)
+	t.Run("T3.0.4_BuildResultClassifiers_Table", testLogrotateResultBuildersT304)
+	t.Run("T3.0.4_T3.1.C3_FileWritableAndFindScripts_Table", testLogrotateWritableHelpersT304)
+	t.Run("T3.0.4_T3.1.C3_AuditLogrotateConfig_Table", testLogrotateAuditConfigT31C3)
+}
+
+func testLogrotateParserT301(t *testing.T) {
+	cases := []struct {
+		name  string
+		input string
+		want  []string
+	}{
+		{
+			name:  "empty input",
+			input: "",
+			want:  nil,
+		},
+		{
+			name:  "comments and blank lines only",
+			input: "# comment\n   \n\t\n# postrotate\n# /usr/bin/ignored.sh\n",
+			want:  nil,
+		},
+		{
+			name:  "CRLF line endings",
+			input: "postrotate\r\n  /usr/local/bin/rotate-crlf.sh\r\nendscript\r\n",
+			want:  []string{"/usr/local/bin/rotate-crlf.sh"},
+		},
+		{
+			name:  "tabs vs spaces and args",
+			input: "\tpostrotate\n\t\t/usr/local/bin/tabbed.sh --reload\n    /usr/local/bin/spaced.sh\n\tendscript\n",
+			want:  []string{"/usr/local/bin/tabbed.sh", "/usr/local/bin/spaced.sh"},
+		},
+		{
+			name:  "UTF-8 BOM before comment then action block",
+			input: "\xef\xbb\xbf# UTF-8 BOM header\npostrotate\n  /usr/local/bin/after-bom.sh\nendscript\n",
+			want:  []string{"/usr/local/bin/after-bom.sh"},
+		},
+		{
+			name:  "UTF-8 BOM directly on first keyword does not panic",
+			input: "\xef\xbb\xbfpostrotate\n  /usr/local/bin/bom-keyword.sh\nendscript\n",
+			want:  nil,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := parsePostrotateScripts(strings.NewReader(tc.input))
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("parsePostrotateScripts() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func testLogrotateParserLongLineT302(t *testing.T) {
+	longComment := "# " + strings.Repeat("A", 70000) + "\n"
+	longInside := "  /usr/local/bin/huge.sh " + strings.Repeat("arg ", 18000) + "\n"
+	input := longComment + "postrotate\n" + longInside + "  /usr/local/bin/after-huge.sh\nendscript\n"
+
+	got := parsePostrotateScripts(strings.NewReader(input))
+	want := []string{"/usr/local/bin/huge.sh", "/usr/local/bin/after-huge.sh"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("parsePostrotateScripts(>64KiB) = %v, want %v", got, want)
+	}
+}
+
+func testLogrotateParserNonUTF8T303(t *testing.T) {
+	input := "\xff\xfe\x00\x00\npostrotate\n  /usr/local/bin/valid\x00arg.sh\n  /usr/local/bin/clean.sh\nendscript\n\xff\x00"
+	got := parsePostrotateScripts(strings.NewReader(input))
+	want := []string{"/usr/local/bin/valid\x00arg.sh", "/usr/local/bin/clean.sh"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("parsePostrotateScripts(non-UTF8/NUL) = %v, want %v", got, want)
+	}
+}
+
+func testLogrotateResultBuildersT304(t *testing.T) {
+	writableCases := []struct {
+		name            string
+		cfgPath         string
+		postrotatePaths []string
+		want            LogrotateResult
+	}{
+		{
+			name:            "writable config without scripts",
+			cfgPath:         "/etc/logrotate.d/app",
+			postrotatePaths: nil,
+			want: LogrotateResult{
+				ConfigPath:      "/etc/logrotate.d/app",
+				IsWritable:      true,
+				PostrotatePaths: nil,
+				RiskLevel:       "CRITICAL",
+				Reason:          "Logrotate config '/etc/logrotate.d/app' is writable. Injecting 'postrotate' commands causes them to execute as root during the next log rotation.",
+				Remediation:     "chown root:root /etc/logrotate.d/app && chmod 0644 /etc/logrotate.d/app",
+				ComplianceTag:   "CIS-Linux-4.2.1 / NIST-AU-9",
+			},
+		},
+		{
+			name:            "writable config with scripts",
+			cfgPath:         "/etc/logrotate.d/web",
+			postrotatePaths: []string{"/usr/local/bin/a.sh", "/usr/local/bin/b.sh"},
+			want: LogrotateResult{
+				ConfigPath:      "/etc/logrotate.d/web",
+				IsWritable:      true,
+				PostrotatePaths: []string{"/usr/local/bin/a.sh", "/usr/local/bin/b.sh"},
+				RiskLevel:       "CRITICAL",
+				Reason:          "Logrotate config '/etc/logrotate.d/web' is writable. Injecting 'postrotate' commands causes them to execute as root during the next log rotation. Existing postrotate scripts: /usr/local/bin/a.sh, /usr/local/bin/b.sh",
+				Remediation:     "chown root:root /etc/logrotate.d/web && chmod 0644 /etc/logrotate.d/web",
+				ComplianceTag:   "CIS-Linux-4.2.1 / NIST-AU-9",
+			},
+		},
+	}
+
+	for _, tc := range writableCases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := buildWritableConfigResult(tc.cfgPath, tc.postrotatePaths)
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("buildWritableConfigResult() = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+
+	scriptCases := []struct {
+		name            string
+		cfgPath         string
+		postrotatePaths []string
+		writableScripts []string
+		want            LogrotateResult
+	}{
+		{
+			name:            "single writable script",
+			cfgPath:         "/etc/logrotate.d/svc",
+			postrotatePaths: []string{"/usr/local/bin/hook.sh", "/usr/local/bin/safe.sh"},
+			writableScripts: []string{"/usr/local/bin/hook.sh"},
+			want: LogrotateResult{
+				ConfigPath:      "/etc/logrotate.d/svc",
+				IsWritable:      false,
+				PostrotatePaths: []string{"/usr/local/bin/hook.sh", "/usr/local/bin/safe.sh"},
+				RiskLevel:       "HIGH",
+				Reason:          "Logrotate config '/etc/logrotate.d/svc' references writable postrotate script(s): /usr/local/bin/hook.sh — modifying them causes code execution as root during log rotation.",
+				Remediation:     "chown root:root /usr/local/bin/hook.sh && chmod 0755 /usr/local/bin/hook.sh",
+				ComplianceTag:   "CIS-Linux-4.2.1 / NIST-SI-7",
+			},
+		},
+		{
+			name:            "multiple writable scripts",
+			cfgPath:         "/etc/logrotate.d/multi",
+			postrotatePaths: []string{"/tmp/s1.sh", "/tmp/s2.sh"},
+			writableScripts: []string{"/tmp/s1.sh", "/tmp/s2.sh"},
+			want: LogrotateResult{
+				ConfigPath:      "/etc/logrotate.d/multi",
+				IsWritable:      false,
+				PostrotatePaths: []string{"/tmp/s1.sh", "/tmp/s2.sh"},
+				RiskLevel:       "HIGH",
+				Reason:          "Logrotate config '/etc/logrotate.d/multi' references writable postrotate script(s): /tmp/s1.sh, /tmp/s2.sh — modifying them causes code execution as root during log rotation.",
+				Remediation:     "chown root:root /tmp/s1.sh /tmp/s2.sh && chmod 0755 /tmp/s1.sh /tmp/s2.sh",
+				ComplianceTag:   "CIS-Linux-4.2.1 / NIST-SI-7",
+			},
+		},
+	}
+
+	for _, tc := range scriptCases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := buildWritableScriptResult(tc.cfgPath, tc.postrotatePaths, tc.writableScripts)
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("buildWritableScriptResult() = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func testLogrotateWritableHelpersT304(t *testing.T) {
+	tmpDir := t.TempDir()
+	mockCtx := &UserContext{UID: 9999, GID: 9999, GIDs: map[int]bool{9999: true}}
+
+	writablePath := filepath.Join(tmpDir, "writable.sh")
+	readOnlyPath := filepath.Join(tmpDir, "readonly.sh")
+	missingPath := filepath.Join(tmpDir, "missing.sh")
+	createGoldenFile(t, writablePath, "#!/bin/sh\n", 0777)
+	createGoldenFile(t, readOnlyPath, "#!/bin/sh\n", 0755)
+
+	writableCases := []struct {
+		name string
+		ctx  *UserContext
+		path string
+		want bool
+	}{
+		{name: "nil context", ctx: nil, path: writablePath, want: false},
+		{name: "missing file", ctx: mockCtx, path: missingPath, want: false},
+		{name: "world writable", ctx: mockCtx, path: writablePath, want: true},
+		{name: "read only for non-owner", ctx: mockCtx, path: readOnlyPath, want: false},
+	}
+
+	for _, tc := range writableCases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := isFileWritable(tc.ctx, tc.path); got != tc.want {
+				t.Errorf("isFileWritable(%q) = %v, want %v", tc.path, got, tc.want)
+			}
+		})
+	}
+
+	gotWritable := findWritableScripts(mockCtx, []string{readOnlyPath, missingPath, writablePath})
+	wantWritable := []string{writablePath}
+	if !reflect.DeepEqual(gotWritable, wantWritable) {
+		t.Errorf("findWritableScripts() = %v, want %v", gotWritable, wantWritable)
+	}
+
+	if gotNone := findWritableScripts(mockCtx, []string{readOnlyPath, missingPath}); len(gotNone) != 0 {
+		t.Errorf("expected empty slice when no scripts are writable, got %v", gotNone)
+	}
+}
+
+func testLogrotateAuditConfigT31C3(t *testing.T) {
+	tmpDir := t.TempDir()
+	mockCtx := &UserContext{UID: 9999, GID: 9999, GIDs: map[int]bool{9999: true}}
+
+	writableScript := filepath.Join(tmpDir, "vuln.sh")
+	safeScript := filepath.Join(tmpDir, "safe.sh")
+	missingScript := filepath.Join(tmpDir, "missing.sh")
+	createGoldenFile(t, writableScript, "#!/bin/sh\n", 0777)
+	createGoldenFile(t, safeScript, "#!/bin/sh\n", 0755)
+
+	writableCfg := filepath.Join(tmpDir, "writable.conf")
+	createGoldenFile(t, writableCfg, "/var/log/a.log {\n  daily\n}\n", 0666)
+
+	writableCfgWithScript := filepath.Join(tmpDir, "writable_with_script.conf")
+	createGoldenFile(t, writableCfgWithScript, fmt.Sprintf("postrotate\n  %s\nendscript\n", safeScript), 0666)
+
+	roWithWritableScript := filepath.Join(tmpDir, "ro_vuln_script.conf")
+	createGoldenFile(t, roWithWritableScript, fmt.Sprintf("postrotate\n  %s\nendscript\n", writableScript), 0644)
+
+	roWithSafeScript := filepath.Join(tmpDir, "ro_safe_script.conf")
+	createGoldenFile(t, roWithSafeScript, fmt.Sprintf("postrotate\n  %s\nendscript\n", safeScript), 0644)
+
+	roWithMissingScript := filepath.Join(tmpDir, "ro_missing_script.conf")
+	createGoldenFile(t, roWithMissingScript, fmt.Sprintf("postrotate\n  %s\nendscript\n", missingScript), 0644)
+
+	roWithInlineSnippet := filepath.Join(tmpDir, "ro_inline_snippet.conf")
+	createGoldenFile(t, roWithInlineSnippet, "postrotate\n  /usr/bin/kill -HUP $(cat /run/app.pid)\n  systemctl reload app\nendscript\n", 0644)
+
+	cases := []struct {
+		name      string
+		cfgPath   string
+		wantOK    bool
+		wantRisk  string
+		wantWrite bool
+	}{
+		{name: "writable config without script -> CRITICAL", cfgPath: writableCfg, wantOK: true, wantRisk: "CRITICAL", wantWrite: true},
+		{name: "writable config with safe script -> CRITICAL", cfgPath: writableCfgWithScript, wantOK: true, wantRisk: "CRITICAL", wantWrite: true},
+		{name: "read-only config with writable script -> HIGH", cfgPath: roWithWritableScript, wantOK: true, wantRisk: "HIGH", wantWrite: false},
+		{name: "read-only config with safe script -> benign negative", cfgPath: roWithSafeScript, wantOK: false},
+		{name: "read-only config with missing script -> benign negative", cfgPath: roWithMissingScript, wantOK: false},
+		{name: "read-only config with inline snippet -> skipped", cfgPath: roWithInlineSnippet, wantOK: false},
+		{name: "missing config -> benign negative", cfgPath: filepath.Join(tmpDir, "absent.conf"), wantOK: false},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := auditLogrotateConfig(mockCtx, tc.cfgPath)
+			if ok != tc.wantOK {
+				t.Fatalf("auditLogrotateConfig(%q) ok = %v, want %v (res=%+v)", tc.cfgPath, ok, tc.wantOK, got)
+			}
+			if !ok {
+				return
+			}
+			if got.RiskLevel != tc.wantRisk {
+				t.Errorf("RiskLevel = %q, want %q", got.RiskLevel, tc.wantRisk)
+			}
+			if got.IsWritable != tc.wantWrite {
+				t.Errorf("IsWritable = %v, want %v", got.IsWritable, tc.wantWrite)
+			}
+		})
 	}
 }

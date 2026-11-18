@@ -2,6 +2,7 @@ package scanners
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"syscall"
@@ -17,7 +18,17 @@ func ScanLogrotate() ([]LogrotateResult, error) {
 	ctx := GetUserContext()
 	var results []LogrotateResult
 
-	// Collect all config files: top-level conf + every file under logrotate.d/
+	for _, cfgPath := range collectLogrotateConfigs() {
+		if res, ok := auditLogrotateConfig(ctx, cfgPath); ok {
+			results = append(results, res)
+		}
+	}
+
+	return results, nil
+}
+
+// collectLogrotateConfigs collects /etc/logrotate.conf and non-directory files under /etc/logrotate.d.
+func collectLogrotateConfigs() []string {
 	configFiles := []string{}
 	if _, err := os.Stat("/etc/logrotate.conf"); err == nil {
 		configFiles = append(configFiles, "/etc/logrotate.conf")
@@ -30,83 +41,105 @@ func ScanLogrotate() ([]LogrotateResult, error) {
 			}
 		}
 	}
-
-	for _, cfgPath := range configFiles {
-		info, err := os.Stat(cfgPath)
-		if err != nil {
-			continue
-		}
-		stat, ok := info.Sys().(*syscall.Stat_t)
-		if !ok {
-			continue
-		}
-
-		isWritable := ctx.CanWrite(int(stat.Uid), int(stat.Gid), stat.Mode)
-		postrotatePaths := extractPostrotateScripts(cfgPath)
-
-		// Only report if this config is writable OR has a writable postrotate script.
-		// A writable logrotate config is always dangerous because logrotate runs as root.
-		if !isWritable && len(postrotatePaths) == 0 {
-			continue
-		}
-
-		// Build a result for writable configs
-		if isWritable {
-			reason := fmt.Sprintf(
-				"Logrotate config '%s' is writable. Injecting 'postrotate' commands causes them to execute as root during the next log rotation.",
-				cfgPath,
-			)
-			if len(postrotatePaths) > 0 {
-				reason += fmt.Sprintf(" Existing postrotate scripts: %s", strings.Join(postrotatePaths, ", "))
-			}
-			results = append(results, LogrotateResult{
-				ConfigPath:      cfgPath,
-				IsWritable:      true,
-				PostrotatePaths: postrotatePaths,
-				RiskLevel:       "CRITICAL",
-				Reason:          reason,
-				Remediation:     fmt.Sprintf("chown root:root %s && chmod 0644 %s", cfgPath, cfgPath),
-				ComplianceTag:   "CIS-Linux-4.2.1 / NIST-AU-9",
-			})
-			continue
-		}
-
-		// Config is NOT writable but has postrotate scripts — check if any script is writable
-		var writableScripts []string
-		for _, scriptPath := range postrotatePaths {
-			si, err := os.Stat(scriptPath)
-			if err != nil {
-				continue
-			}
-			ss, ok := si.Sys().(*syscall.Stat_t)
-			if !ok {
-				continue
-			}
-			if ctx.CanWrite(int(ss.Uid), int(ss.Gid), ss.Mode) {
-				writableScripts = append(writableScripts, scriptPath)
-			}
-		}
-		if len(writableScripts) == 0 {
-			continue
-		}
-		results = append(results, LogrotateResult{
-			ConfigPath:      cfgPath,
-			IsWritable:      false,
-			PostrotatePaths: postrotatePaths,
-			RiskLevel:       "HIGH",
-			Reason: fmt.Sprintf(
-				"Logrotate config '%s' references writable postrotate script(s): %s — modifying them causes code execution as root during log rotation.",
-				cfgPath, strings.Join(writableScripts, ", "),
-			),
-			Remediation:   fmt.Sprintf("chown root:root %s && chmod 0755 %s", strings.Join(writableScripts, " "), strings.Join(writableScripts, " ")),
-			ComplianceTag: "CIS-Linux-4.2.1 / NIST-SI-7",
-		})
-	}
-
-	return results, nil
+	return configFiles
 }
 
-// extractPostrotateScripts parses a single logrotate config file and returns
+// auditLogrotateConfig evaluates a single logrotate config file and any referenced action scripts.
+func auditLogrotateConfig(ctx *UserContext, cfgPath string) (LogrotateResult, bool) {
+	isWritable := isFileWritable(ctx, cfgPath)
+	postrotatePaths := extractPostrotateScripts(cfgPath)
+
+	// Only report if this config is writable OR has a writable postrotate script.
+	// A writable logrotate config is always dangerous because logrotate runs as root.
+	if !isWritable && len(postrotatePaths) == 0 {
+		return LogrotateResult{}, false
+	}
+
+	if isWritable {
+		return buildWritableConfigResult(cfgPath, postrotatePaths), true
+	}
+
+	writableScripts := findWritableScripts(ctx, postrotatePaths)
+	if len(writableScripts) == 0 {
+		return LogrotateResult{}, false
+	}
+	return buildWritableScriptResult(cfgPath, postrotatePaths, writableScripts), true
+}
+
+// isFileWritable checks whether path exists and is writable by ctx according to POSIX DAC permissions.
+func isFileWritable(ctx *UserContext, path string) bool {
+	if ctx == nil {
+		return false
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return false
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return false
+	}
+	return ctx.CanWrite(int(stat.Uid), int(stat.Gid), stat.Mode)
+}
+
+// findWritableScripts returns the subset of script paths that are writable by ctx.
+func findWritableScripts(ctx *UserContext, paths []string) []string {
+	var writable []string
+	for _, scriptPath := range paths {
+		if isFileWritable(ctx, scriptPath) {
+			writable = append(writable, scriptPath)
+		}
+	}
+	return writable
+}
+
+// buildWritableConfigResult constructs a CRITICAL finding for a writable logrotate configuration file.
+func buildWritableConfigResult(cfgPath string, postrotatePaths []string) LogrotateResult {
+	reason := fmt.Sprintf(
+		"Logrotate config '%s' is writable. Injecting 'postrotate' commands causes them to execute as root during the next log rotation.",
+		cfgPath,
+	)
+	if len(postrotatePaths) > 0 {
+		reason += fmt.Sprintf(" Existing postrotate scripts: %s", strings.Join(postrotatePaths, ", "))
+	}
+	return LogrotateResult{
+		ConfigPath:      cfgPath,
+		IsWritable:      true,
+		PostrotatePaths: postrotatePaths,
+		RiskLevel:       "CRITICAL",
+		Reason:          reason,
+		Remediation:     fmt.Sprintf("chown root:root %s && chmod 0644 %s", cfgPath, cfgPath),
+		ComplianceTag:   "CIS-Linux-4.2.1 / NIST-AU-9",
+	}
+}
+
+// buildWritableScriptResult constructs a HIGH finding for a read-only config referencing writable scripts.
+func buildWritableScriptResult(cfgPath string, postrotatePaths, writableScripts []string) LogrotateResult {
+	return LogrotateResult{
+		ConfigPath:      cfgPath,
+		IsWritable:      false,
+		PostrotatePaths: postrotatePaths,
+		RiskLevel:       "HIGH",
+		Reason: fmt.Sprintf(
+			"Logrotate config '%s' references writable postrotate script(s): %s — modifying them causes code execution as root during log rotation.",
+			cfgPath, strings.Join(writableScripts, ", "),
+		),
+		Remediation:   fmt.Sprintf("chown root:root %s && chmod 0755 %s", strings.Join(writableScripts, " "), strings.Join(writableScripts, " ")),
+		ComplianceTag: "CIS-Linux-4.2.1 / NIST-SI-7",
+	}
+}
+
+// extractPostrotateScripts opens cfgPath and extracts external script paths inside action blocks.
+func extractPostrotateScripts(cfgPath string) []string {
+	f, err := os.Open(cfgPath)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	return parsePostrotateScripts(f)
+}
+
+// parsePostrotateScripts parses a single logrotate config stream and returns
 // any external script paths found inside postrotate/prerotate ... endscript blocks.
 //
 // Logrotate syntax for inline scripts:
@@ -118,16 +151,10 @@ func ScanLogrotate() ([]LogrotateResult, error) {
 // We only extract lines that look like an absolute path (starts with '/') and
 // are not shell builtins or variable expansions. Inline shell snippets like
 // "kill -HUP $(cat /run/foo.pid)" are skipped since they are not writable files.
-func extractPostrotateScripts(cfgPath string) []string {
-	f, err := os.Open(cfgPath)
-	if err != nil {
-		return nil
-	}
-	defer f.Close()
-
+func parsePostrotateScripts(r io.Reader) []string {
 	var scripts []string
 	inBlock := false
-	scanner := newLineScanner(f)
+	scanner := newLineScanner(r)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if line == "" || strings.HasPrefix(line, "#") {
