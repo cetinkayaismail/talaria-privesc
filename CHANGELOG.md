@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #231 — M12.8 (Batch C, 8/12): Decompose `ScanPythonHijack` (`scanners/python_hijack.go`, `scanners/python_hijack_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Eighth Batch C decomposition in **Milestone M12** (`T3.0.1–T3.0.7`, `T3.1.C4`, `R13/R14/R15`) — shrinks `ScanPythonHijack` from 91 lines to 12 lines (and `discoverRootPythonScripts` from 75 lines to 40 lines) via pure parser/classifier extraction and removes `scanners/python_hijack.go:ScanPythonHijack 91` from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M12.8 — `ScanPythonHijack` Decomposition (`scanners/python_hijack.go`, `scanners/python_hijack_test.go`, `scripts/length_baseline.txt`):** Extracted pure parsers `parseFirstImport` (19L), `parseCronPythonScripts` (24L), and `parseServicePythonScripts` (24L) plus audit helpers `auditPythonSearchPaths` (23L), `buildSearchPathFinding` (12L), `auditPythonScriptDirs` (27L), and `buildScriptDirFinding` (17L), reducing `ScanPythonHijack` from 91L to 12L and `discoverRootPythonScripts` from 75L to 40L. Added unit tests covering `T3.0.1` (nil/empty/comment/blank/CRLF/tabs/BOM), `T3.0.2` (`> 64 KiB` long lines), `T3.0.3` (non-UTF8/NUL bytes), and `T3.0.4` / `T3.1.C4` (module shadowing and import extraction skipping `__future__`/`sys`, fallback to `"os"`, writable `site-packages` search paths, writable script parent directories, benign read-only negative controls, and deduplication). Removed `scanners/python_hijack.go:ScanPythonHijack 91` from `scripts/length_baseline.txt` while keeping `scanners/testdata/char_python_hijack.json` byte-identical.
+
+**Files changed:** `scanners/python_hijack.go`, `scanners/python_hijack_test.go`, `scripts/length_baseline.txt`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #230 — M12.7 (Batch C, 7/12): Decompose `ScanModprobeRules` (`scanners/modprobe.go`, `scanners/modprobe_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Seventh Batch C decomposition in **Milestone M12** (`T3.0.1–T3.0.7`, `T3.1.C3`, `R13/R14/R15`) — shrinks `ScanModprobeRules` from 91 lines to 37 lines via pure `install` directive parser and entry scanner extraction and removes `scanners/modprobe.go:ScanModprobeRules 91` from `scripts/length_baseline.txt` with zero golden or behavioral changes
 

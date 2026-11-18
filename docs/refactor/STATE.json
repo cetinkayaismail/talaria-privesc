@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M12",
- "next_subpart": "M12.8: ScanPythonHijack (`scanners/python_hijack.go`, 91L)",
+ "next_subpart": "M12.9: ScanLogrotate (`scanners/logrotate.go`, 92L)",
  "status": {
   "M00": "done",
   "M01": "done",
