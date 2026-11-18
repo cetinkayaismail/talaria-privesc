@@ -54,6 +54,10 @@ func TestSudo(t *testing.T) {
 	t.Run("T0.5.5_LineLongerThan64KiB", testSudoLineLongerThan64KiB)
 	t.Run("T0.5.6_MissingSudo_And_Timeout", testSudoMissingAndTimeout)
 	t.Run("T0.5.10_ResultLevelJSON", testSudoResultLevelJSON)
+	t.Run("T3.0.1_ParserEdgeInputs", testSudoParserEdgeInputs)
+	t.Run("T3.0.2_ParserLineLongerThan64KiB", testSudoParserLineLongerThan64KiB)
+	t.Run("T3.0.3_ParserNonUTF8AndNUL", testSudoParserNonUTF8AndNUL)
+	t.Run("T3.0.4_T3.1.C1_HelpersAndTable", testSudoHelpersAndTable)
 }
 
 // testSudoPositiveScenarioA tests standard non-interactive sudo listing (sudo -n -l)
@@ -538,4 +542,195 @@ func testSudoResultLevelJSON(t *testing.T) {
 	if gotStr != expectedStr {
 		t.Errorf("result JSON mismatch against %s:\nGOT:\n%s\nEXPECTED:\n%s", goldenPath, gotStr, expectedStr)
 	}
+}
+
+// testSudoParserEdgeInputs covers T3.0.1: empty, comment-only, blank lines,
+// CRLF, tabs vs spaces, and leading UTF-8 BOM.
+func testSudoParserEdgeInputs(t *testing.T) {
+	cases := []struct {
+		name      string
+		input     string
+		wantCount int
+		wantCmd   string
+		wantRunAs string
+		wantRisk  string
+	}{
+		{name: "Empty", input: "", wantCount: 0},
+		{name: "CommentOnly", input: "# sudoers comment\n# another comment\n", wantCount: 0},
+		{name: "BlankLines", input: "\n   \n\t\t\n", wantCount: 0},
+		{name: "CRLF", input: "Matching Defaults:\r\n    env_reset\r\n    (root) NOPASSWD: /usr/bin/ls\r\n", wantCount: 1, wantCmd: "/usr/bin/ls", wantRunAs: "root", wantRisk: "HIGH"},
+		{name: "TabsVsSpaces", input: "\t(operator)\t/usr/bin/ls\n", wantCount: 1, wantCmd: "/usr/bin/ls", wantRunAs: "operator", wantRisk: "LOW"},
+		{name: "LeadingUTF8BOMOnHeader", input: "\xef\xbb\xbfMatching Defaults:\n    (root) /usr/bin/ls\n", wantCount: 1, wantCmd: "/usr/bin/ls", wantRunAs: "root", wantRisk: "LOW"},
+		{name: "LeadingUTF8BOMOnCommand", input: "\xef\xbb\xbf(root) /usr/bin/ls\n", wantCount: 0},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := parseSudoListOutput(strings.NewReader(tc.input))
+			if len(got) != tc.wantCount {
+				t.Fatalf("len(results) = %d, want %d (%+v)", len(got), tc.wantCount, got)
+			}
+			if tc.wantCount > 0 {
+				if got[0].Command != tc.wantCmd || got[0].RunAs != tc.wantRunAs || got[0].RiskLevel != tc.wantRisk {
+					t.Errorf("got %+v, want cmd=%q runAs=%q risk=%q", got[0], tc.wantCmd, tc.wantRunAs, tc.wantRisk)
+				}
+			}
+		})
+	}
+}
+
+// testSudoParserLineLongerThan64KiB covers T3.0.2: lines > 64 KiB are not truncated.
+func testSudoParserLineLongerThan64KiB(t *testing.T) {
+	longArg := strings.Repeat("x", 70000)
+	longCmd := "/usr/bin/ls " + longArg
+	input := fmt.Sprintf("# %s\n    (root) %s\n", strings.Repeat("h", 70000), longCmd)
+
+	got := parseSudoListOutput(strings.NewReader(input))
+	if len(got) != 1 {
+		t.Fatalf("len(results) = %d, want 1", len(got))
+	}
+	if got[0].Command != longCmd {
+		t.Errorf("Command length = %d, want %d (truncated)", len(got[0].Command), len(longCmd))
+	}
+}
+
+// testSudoParserNonUTF8AndNUL covers T3.0.3: non-UTF8 and NUL bytes do not panic.
+func testSudoParserNonUTF8AndNUL(t *testing.T) {
+	input := "\xff\xfe\x00env_keep += \"LD_PRELOAD\"\n    (root) \xff\x00/usr/bin/ls\x00\n"
+	got := parseSudoListOutput(strings.NewReader(input))
+	if len(got) != 1 {
+		t.Fatalf("len(results) = %d, want 1", len(got))
+	}
+	if !got[0].HasLDPreload || got[0].RiskLevel != "CRITICAL" {
+		t.Errorf("unexpected result for non-UTF8/NUL input: %+v", got[0])
+	}
+}
+
+// testSudoHelpersAndTable covers T3.0.4 & T3.1.C1 across extracted helpers and error paths.
+func testSudoHelpersAndTable(t *testing.T) {
+	t.Run("hasLDPreloadEnvKeep", func(t *testing.T) {
+		cases := []struct {
+			name  string
+			lines []string
+			want  bool
+		}{
+			{"LD_PRELOAD", []string{`env_reset, env_keep += "LD_PRELOAD"`}, true},
+			{"LD_LIBRARY_PATH", []string{`env_keep += "LD_LIBRARY_PATH"`}, true},
+			{"LD_AUDIT", []string{`env_keep += "LD_AUDIT"`}, true},
+			{"LD_DEBUG", []string{`env_keep += "LD_DEBUG"`}, true},
+			{"BenignEnvKeep", []string{`env_reset, env_keep += "LANG PATH HOME"`}, false},
+			{"NoEnvKeepKeyword", []string{`LD_PRELOAD=/tmp/evil.so`}, false},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				if got := hasLDPreloadEnvKeep(tc.lines); got != tc.want {
+					t.Errorf("hasLDPreloadEnvKeep(%v) = %v, want %v", tc.lines, got, tc.want)
+				}
+			})
+		}
+	})
+
+	t.Run("parseSudoCommandLine", func(t *testing.T) {
+		cases := []struct {
+			name     string
+			line     string
+			wantOK   bool
+			wantRun  string
+			wantCmd  string
+			wantNoPW bool
+			wantSet  bool
+		}{
+			{"NopasswdAll", "    (root) NOPASSWD: ALL", true, "root", "ALL", true, false},
+			{"Setenv", "    (root) SETENV: /opt/app/run.sh", true, "root", "/opt/app/run.sh", false, true},
+			{"Wildcard", "    (root) NOPASSWD: /usr/bin/cat /var/log/*", true, "root", "/usr/bin/cat /var/log/*", true, false},
+			{"Negation", "    (root) NOPASSWD: !/usr/bin/su", true, "root", "!/usr/bin/su", true, false},
+			{"CmndAliasDef", "Cmnd_Alias SHELLS = /bin/sh, /bin/bash", false, "", "", false, false},
+			{"HeaderLine", "User alice may run the following commands on host:", false, "", "", false, false},
+			{"BenignReadOnly", "    (backup) /usr/bin/ls", true, "backup", "/usr/bin/ls", false, false},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				runAs, cmd, noPW, setEnv, ok := parseSudoCommandLine(tc.line)
+				if ok != tc.wantOK || runAs != tc.wantRun || cmd != tc.wantCmd || noPW != tc.wantNoPW || setEnv != tc.wantSet {
+					t.Errorf("got (%q, %q, %v, %v, %v), want (%q, %q, %v, %v, %v)",
+						runAs, cmd, noPW, setEnv, ok, tc.wantRun, tc.wantCmd, tc.wantNoPW, tc.wantSet, tc.wantOK)
+				}
+			})
+		}
+	})
+
+	t.Run("classifySudoPrivilege", func(t *testing.T) {
+		cases := []struct {
+			name      string
+			runAs     string
+			cmd       string
+			noPW      bool
+			setEnv    bool
+			ldPreload bool
+			wantRisk  string
+			wantDang  bool
+		}{
+			{"NopasswdAll", "root", "ALL", true, false, false, "CRITICAL", true},
+			{"LDPreloadEnvKeep", "root", "/usr/bin/ls", false, false, true, "CRITICAL", false},
+			{"SetEnv", "root", "/usr/bin/ls", false, true, false, "CRITICAL", true},
+			{"WildcardCat", "root", "/usr/bin/cat /var/log/*", true, false, false, "CRITICAL", true},
+			{"NegationNopasswd", "root", "!/usr/bin/su", true, false, false, "HIGH", false},
+			{"BenignNopasswd", "root", "/usr/bin/ls", true, false, false, "HIGH", false},
+			{"BenignPassword", "root", "/usr/bin/ls", false, false, false, "LOW", false},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				got := classifySudoPrivilege(tc.runAs, tc.cmd, tc.noPW, tc.setEnv, tc.ldPreload)
+				if got.RiskLevel != tc.wantRisk || got.IsDangerous != tc.wantDang {
+					t.Errorf("got RiskLevel=%q IsDangerous=%v, want RiskLevel=%q IsDangerous=%v",
+						got.RiskLevel, got.IsDangerous, tc.wantRisk, tc.wantDang)
+				}
+			})
+		}
+	})
+
+	t.Run("parseSudoListOutput_Scenarios", func(t *testing.T) {
+		input := strings.Join([]string{
+			"Matching Defaults entries for user on host:",
+			`    env_reset, env_keep += "LANG PATH HOME"`,
+			"Cmnd_Alias READONLY = /usr/bin/ls, /usr/bin/stat",
+			"User user may run the following commands on host:",
+			"    (root) NOPASSWD: ALL",
+			"    (root) SETENV: /usr/bin/ls",
+			"    (root) NOPASSWD: /usr/bin/cat /var/log/*",
+			"    (root) NOPASSWD: !/usr/bin/su",
+			"    (root) /usr/bin/ls",
+		}, "\n")
+
+		got := parseSudoListOutput(strings.NewReader(input))
+		if len(got) != 5 {
+			t.Fatalf("len(results) = %d, want 5: %+v", len(got), got)
+		}
+		if got[0].HasLDPreload {
+			t.Errorf("benign env_keep should not set HasLDPreload")
+		}
+		if got[0].Command != "ALL" || got[0].RiskLevel != "CRITICAL" {
+			t.Errorf("entry 0 mismatch: %+v", got[0])
+		}
+		if !got[1].HasSetEnv || got[1].RiskLevel != "CRITICAL" {
+			t.Errorf("entry 1 mismatch: %+v", got[1])
+		}
+		if got[2].Command != "/usr/bin/cat /var/log/*" || got[2].RiskLevel != "CRITICAL" {
+			t.Errorf("entry 2 mismatch: %+v", got[2])
+		}
+		if got[3].Command != "!/usr/bin/su" || got[3].RiskLevel != "HIGH" {
+			t.Errorf("entry 3 mismatch: %+v", got[3])
+		}
+		if got[4].Command != "/usr/bin/ls" || got[4].RiskLevel != "LOW" {
+			t.Errorf("entry 4 mismatch: %+v", got[4])
+		}
+	})
+
+	t.Run("execSudoList_Unavailable", func(t *testing.T) {
+		t.Setenv("PATH", t.TempDir())
+		out, err := execSudoList(time.Second, "")
+		if err == nil {
+			t.Fatalf("expected error when sudo is unavailable, got out=%q", string(out))
+		}
+	})
 }

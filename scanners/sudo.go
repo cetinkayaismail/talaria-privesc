@@ -1,7 +1,9 @@
 package scanners
 
 import (
+	"bytes"
 	"context"
+	"io"
 	"os/exec"
 	"path/filepath" // Added missing import
 	"strings"
@@ -33,13 +35,21 @@ type SudoPrivilegeResult = models.SudoPrivilegeResult
 // LDPreloadEnvVars: If any of these appear in env_keep, a NOPASSWD sudo becomes instant root
 var LDPreloadEnvVars = []string{"LD_PRELOAD", "LD_LIBRARY_PATH", "LD_AUDIT", "LD_DEBUG"}
 
+// ScanSudoPrivileges runs `sudo -l` and classifies the current user's sudo privileges.
 func ScanSudoPrivileges(timeout time.Duration, password string) ([]SudoPrivilegeResult, error) {
-	var results []SudoPrivilegeResult
+	output, err := execSudoList(timeout, password)
+	if err != nil {
+		return nil, err
+	}
+	return parseSudoListOutput(bytes.NewReader(output)), nil
+}
+
+// execSudoList executes `sudo -l` (non-interactively or via stdin password) with the given timeout.
+func execSudoList(timeout time.Duration, password string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
 	var cmd *exec.Cmd
-
 	// -n is Non-interactive, -l is List
 	if password != "" {
 		cmd = exec.CommandContext(ctx, "sudo", "-S", "-l")
@@ -47,89 +57,109 @@ func ScanSudoPrivileges(timeout time.Duration, password string) ([]SudoPrivilege
 	} else {
 		cmd = exec.CommandContext(ctx, "sudo", "-n", "-l")
 	}
+	return cmd.CombinedOutput()
+}
 
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		return nil, err
+// parseSudoListOutput parses the output of `sudo -l` into classified privilege results.
+func parseSudoListOutput(r io.Reader) []SudoPrivilegeResult {
+	var lines []string
+	scanner := newLineScanner(r)
+	for scanner.Scan() {
+		lines = append(lines, scanner.Text())
 	}
 
-	lines := strings.Split(string(output), "\n")
-	hasLDPreloadInEnvKeep := false
-
-	// Check env_keep for LD_PRELOAD
+	hasLDPreload := hasLDPreloadEnvKeep(lines)
+	var results []SudoPrivilegeResult
 	for _, line := range lines {
-		if strings.Contains(line, "env_keep") {
-			for _, v := range LDPreloadEnvVars {
-				if strings.Contains(line, v) {
-					hasLDPreloadInEnvKeep = true
-					break
-				}
+		runAs, cmdEntry, noPassword, hasSetEnv, ok := parseSudoCommandLine(line)
+		if !ok {
+			continue
+		}
+		results = append(results, classifySudoPrivilege(runAs, cmdEntry, noPassword, hasSetEnv, hasLDPreload))
+	}
+	return results
+}
+
+// hasLDPreloadEnvKeep reports whether any Defaults line preserves an LD_* variable in env_keep.
+func hasLDPreloadEnvKeep(lines []string) bool {
+	for _, line := range lines {
+		if !strings.Contains(line, "env_keep") {
+			continue
+		}
+		for _, v := range LDPreloadEnvVars {
+			if strings.Contains(line, v) {
+				return true
 			}
 		}
 	}
+	return false
+}
 
-	// Parse command entries
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "(") || strings.Contains(line, "NOPASSWD:") || strings.Contains(line, "ALL") {
-			noPassword := strings.Contains(line, "NOPASSWD:")
-			hasSetEnv := strings.Contains(line, "SETENV:")
-			isDangerous := false
-			runAs := "root"
+// parseSudoCommandLine parses a single `sudo -l` privilege line into its runAs, command, and flags.
+func parseSudoCommandLine(line string) (runAs, cmdEntry string, noPassword, hasSetEnv, ok bool) {
+	line = strings.TrimSpace(line)
+	if !strings.HasPrefix(line, "(") && !strings.Contains(line, "NOPASSWD:") && !strings.Contains(line, "ALL") {
+		return "", "", false, false, false
+	}
 
-			// Extract (runAs) if present
-			if strings.HasPrefix(line, "(") {
-				endIdx := strings.Index(line, ")")
-				if endIdx != -1 {
-					runAs = line[1:endIdx]
-				}
-			}
+	noPassword = strings.Contains(line, "NOPASSWD:")
+	hasSetEnv = strings.Contains(line, "SETENV:")
+	runAs = "root"
 
-			// Clean the command entry
-			cmdEntry := line
-			if idx := strings.Index(line, ")"); idx != -1 {
-				cmdEntry = strings.TrimSpace(line[idx+1:])
-			}
-			cmdEntry = strings.TrimPrefix(cmdEntry, "NOPASSWD:")
-			cmdEntry = strings.TrimPrefix(cmdEntry, "SETENV:")
-			cmdEntry = strings.TrimSpace(cmdEntry)
-
-			isDangerous = checkSudoDanger(cmdEntry)
-
-			riskLevel := "LOW"
-			reason := "Normal sudo privilege"
-			remediation := ""
-			complianceTag := "CIS-Linux-5.3.4 / DISA-STIG-V-230534"
-
-			if hasLDPreloadInEnvKeep {
-				riskLevel = "CRITICAL"
-				reason = "LD_PRELOAD in env_keep allows arbitrary code execution via shared library injection"
-				remediation = "visudo -f /etc/sudoers (remove LD_PRELOAD from env_keep)"
-			} else if isDangerous || hasSetEnv {
-				riskLevel = "CRITICAL"
-				reason = "Direct shell escape or SETENV privilege"
-				remediation = "visudo -f /etc/sudoers (remove NOPASSWD/SETENV and restrict command arguments)"
-			} else if noPassword {
-				riskLevel = "HIGH"
-				reason = "NOPASSWD entry without dangerous command — context-dependent"
-				remediation = "visudo -f /etc/sudoers (require password authentication for privileged commands)"
-			}
-
-			results = append(results, SudoPrivilegeResult{
-				Command:       cmdEntry,
-				RunAs:         runAs,
-				NoPassword:    noPassword,
-				IsDangerous:   isDangerous || hasSetEnv,
-				HasSetEnv:     hasSetEnv,
-				HasLDPreload:  hasLDPreloadInEnvKeep,
-				RiskLevel:     riskLevel,
-				Reason:        reason,
-				Remediation:   remediation,
-				ComplianceTag: complianceTag,
-			})
+	// Extract (runAs) if present
+	if strings.HasPrefix(line, "(") {
+		if endIdx := strings.Index(line, ")"); endIdx != -1 {
+			runAs = line[1:endIdx]
 		}
 	}
-	return results, nil
+
+	// Clean the command entry
+	cmdEntry = line
+	if idx := strings.Index(line, ")"); idx != -1 {
+		cmdEntry = strings.TrimSpace(line[idx+1:])
+	}
+	cmdEntry = strings.TrimPrefix(cmdEntry, "NOPASSWD:")
+	cmdEntry = strings.TrimPrefix(cmdEntry, "SETENV:")
+	cmdEntry = strings.TrimSpace(cmdEntry)
+
+	return runAs, cmdEntry, noPassword, hasSetEnv, true
+}
+
+// classifySudoPrivilege evaluates the risk level and metadata for a parsed sudo privilege entry.
+func classifySudoPrivilege(runAs, cmdEntry string, noPassword, hasSetEnv, hasLDPreload bool) SudoPrivilegeResult {
+	isDangerous := checkSudoDanger(cmdEntry)
+
+	riskLevel := "LOW"
+	reason := "Normal sudo privilege"
+	remediation := ""
+	complianceTag := "CIS-Linux-5.3.4 / DISA-STIG-V-230534"
+
+	if hasLDPreload {
+		riskLevel = "CRITICAL"
+		reason = "LD_PRELOAD in env_keep allows arbitrary code execution via shared library injection"
+		remediation = "visudo -f /etc/sudoers (remove LD_PRELOAD from env_keep)"
+	} else if isDangerous || hasSetEnv {
+		riskLevel = "CRITICAL"
+		reason = "Direct shell escape or SETENV privilege"
+		remediation = "visudo -f /etc/sudoers (remove NOPASSWD/SETENV and restrict command arguments)"
+	} else if noPassword {
+		riskLevel = "HIGH"
+		reason = "NOPASSWD entry without dangerous command — context-dependent"
+		remediation = "visudo -f /etc/sudoers (require password authentication for privileged commands)"
+	}
+
+	return SudoPrivilegeResult{
+		Command:       cmdEntry,
+		RunAs:         runAs,
+		NoPassword:    noPassword,
+		IsDangerous:   isDangerous || hasSetEnv,
+		HasSetEnv:     hasSetEnv,
+		HasLDPreload:  hasLDPreload,
+		RiskLevel:     riskLevel,
+		Reason:        reason,
+		Remediation:   remediation,
+		ComplianceTag: complianceTag,
+	}
 }
 
 func checkSudoDanger(command string) bool {

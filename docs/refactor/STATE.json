@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M12",
- "next_subpart": "M12.12: ScanSudoPrivileges (`scanners/sudo.go`, 98L)",
+ "next_subpart": "M12 complete — ready for milestone audit and done M12",
  "status": {
   "M00": "done",
   "M01": "done",

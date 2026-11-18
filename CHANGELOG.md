@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #235 — M12.12 (Batch C, 12/12): Decompose `ScanSudoPrivileges` (`scanners/sudo.go`, `scanners/sudo_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Twelfth and final Batch C decomposition in **Milestone M12** (`T3.0.1–T3.0.7`, `T3.1.C1`, `R13/R14/R15`) — shrinks `ScanSudoPrivileges` from 98 lines to 7 lines via pure `sudo -l` `io.Reader` parser and privilege classifier extraction and removes `scanners/sudo.go:ScanSudoPrivileges 98` from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M12.12 — `ScanSudoPrivileges` Decomposition (`scanners/sudo.go`, `scanners/sudo_test.go`, `scripts/length_baseline.txt`):** Extracted `execSudoList` (14L), pure parser `parseSudoListOutput` (18L) backed by `newLineScanner`, `hasLDPreloadEnvKeep` (13L), `parseSudoCommandLine` (28L), and pure classifier `classifySudoPrivilege` (35L), reducing `ScanSudoPrivileges` from 98L to 7L while preserving `checkSudoDanger` (41L) and byte-identical output. Added unit tests covering `T3.0.1` (empty/comment/blank/CRLF/tabs/BOM), `T3.0.2` (`> 64 KiB` long lines), `T3.0.3` (non-UTF8/NUL bytes), and `T3.0.4` / `T3.1.C1` (`NOPASSWD: ALL`, `LD_PRELOAD` in `env_keep`, benign `env_keep`, `SETENV:`, wildcard commands, `!` negation, `Cmnd_Alias`, benign `/usr/bin/ls`, and `execSudoList` failure path). Removed `scanners/sudo.go:ScanSudoPrivileges 98` from `scripts/length_baseline.txt`.
+
+**Files changed:** `scanners/sudo.go`, `scanners/sudo_test.go`, `scripts/length_baseline.txt`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #234 — M12.11 (Batch C, 11/12): Decompose `ScanVirtualEnvsAndWrappers` (`scanners/venv_wrap.go`, `scanners/venv_wrap_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Eleventh Batch C decomposition in **Milestone M12** (`T3.0.4`, `T3.1.C2`, `R13/R14/R15`) — shrinks `ScanVirtualEnvsAndWrappers` from 93 lines to 20 lines via focused wrapper/venv audit helpers and shared `buildVenvWrapResult` builder and removes `scanners/venv_wrap.go:ScanVirtualEnvsAndWrappers 93` from `scripts/length_baseline.txt` with zero golden or behavioral changes
 
