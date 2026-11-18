@@ -600,3 +600,172 @@ func testVenvWrapGoldenJSON(t *testing.T) {
 		t.Fatalf("golden mismatch for %s:\n--- GOT ---\n%s\n--- WANT ---\n%s", goldenPath, gotStr, wantStr)
 	}
 }
+
+// TestVirtualEnvsAndWrappers_T3_0_4_BuildResult validates buildVenvWrapResult across all target types (T3.0.4).
+func TestVirtualEnvsAndWrappers_T3_0_4_BuildResult(t *testing.T) {
+	tests := []struct {
+		name            string
+		targetType      string
+		path            string
+		wantReason      string
+		wantExploitHint string
+		wantRemediation string
+	}{
+		{
+			name:            "WrapperScript",
+			targetType:      "WrapperScript",
+			path:            "/usr/local/bin/deploy.sh",
+			wantReason:      "Wrapper executable '/usr/local/bin/deploy.sh' is writable by current user — if executed by root or admin users, grants code execution",
+			wantExploitHint: "echo 'cp /bin/bash /tmp/rootbash && chmod +s /tmp/rootbash' >> /usr/local/bin/deploy.sh",
+			wantRemediation: "chown root:root /usr/local/bin/deploy.sh && chmod 0755 /usr/local/bin/deploy.sh",
+		},
+		{
+			name:            "VirtualEnv",
+			targetType:      "VirtualEnv",
+			path:            "/opt/app/bin/activate",
+			wantReason:      "Virtualenv activation script '/opt/app/bin/activate' is writable by current user",
+			wantExploitHint: "echo '/tmp/payload.sh' >> /opt/app/bin/activate",
+			wantRemediation: "chown root:root /opt/app/bin/activate && chmod 0644 /opt/app/bin/activate",
+		},
+		{
+			name:            "SitePackages",
+			targetType:      "SitePackages",
+			path:            "/opt/app/lib/python3.11/site-packages",
+			wantReason:      "Python site-packages directory '/opt/app/lib/python3.11/site-packages' is writable — poisoning packages executed by root services yields root execution",
+			wantExploitHint: "Inject malicious payload into any module under /opt/app/lib/python3.11/site-packages",
+			wantRemediation: "chown -R root:root /opt/app/lib/python3.11/site-packages && chmod -R 0755 /opt/app/lib/python3.11/site-packages",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := buildVenvWrapResult(tc.targetType, tc.path)
+			if got.Path != tc.path || got.TargetType != tc.targetType || got.RiskLevel != "CRITICAL" || !got.IsDangerous {
+				t.Fatalf("unexpected base fields: %+v", got)
+			}
+			if got.ComplianceTag != "CIS-Linux-5.4.4 / NIST-SI-7" {
+				t.Errorf("unexpected ComplianceTag: %q", got.ComplianceTag)
+			}
+			if got.Reason != tc.wantReason {
+				t.Errorf("Reason mismatch:\n got: %q\nwant: %q", got.Reason, tc.wantReason)
+			}
+			if got.ExploitHint != tc.wantExploitHint {
+				t.Errorf("ExploitHint mismatch:\n got: %q\nwant: %q", got.ExploitHint, tc.wantExploitHint)
+			}
+			if got.Remediation != tc.wantRemediation {
+				t.Errorf("Remediation mismatch:\n got: %q\nwant: %q", got.Remediation, tc.wantRemediation)
+			}
+		})
+	}
+}
+
+// TestVirtualEnvsAndWrappers_T3_1_C2_Helpers directly tests decomposed venv/wrapper audit helpers (T3.1.C2).
+func TestVirtualEnvsAndWrappers_T3_1_C2_Helpers(t *testing.T) {
+	userCtx := &UserContext{
+		UID:      9999,
+		GID:      9999,
+		Username: "talariatest",
+		GIDs:     map[int]bool{9999: true},
+	}
+
+	t.Run("auditWrapperDir", func(t *testing.T) {
+		dir := t.TempDir()
+		writableScript := filepath.Join(dir, "writable.sh")
+		createVenvWrapFile(t, writableScript, "#!/bin/sh\n", 0777)
+		createVenvWrapFile(t, filepath.Join(dir, "readonly.sh"), "#!/bin/sh\n", 0555)
+		createVenvWrapDir(t, filepath.Join(dir, "subdir"), 0777)
+
+		got := auditWrapperDir(dir, userCtx)
+		if len(got) != 1 || got[0].TargetType != "WrapperScript" || got[0].Path != writableScript {
+			t.Fatalf("expected 1 WrapperScript finding for %s, got %+v", writableScript, got)
+		}
+
+		if missing := auditWrapperDir(filepath.Join(dir, "missing"), userCtx); len(missing) != 0 {
+			t.Errorf("expected 0 findings for missing wrapper dir, got %+v", missing)
+		}
+		if roCtx := auditWrapperDir(dir, nil); len(roCtx) != 0 {
+			t.Errorf("expected 0 findings for nil userCtx, got %+v", roCtx)
+		}
+	})
+
+	t.Run("auditVenvSitePackages", func(t *testing.T) {
+		venvDir := t.TempDir()
+		writableSP := filepath.Join(venvDir, "lib", "python3.11", "site-packages")
+		createVenvWrapDir(t, writableSP, 0777)
+		createVenvWrapDir(t, filepath.Join(venvDir, "lib", "python3.10", "site-packages"), 0555)
+		createVenvWrapDir(t, filepath.Join(venvDir, "lib", "ruby3.2", "site-packages"), 0777)
+
+		got := auditVenvSitePackages(venvDir, userCtx)
+		if len(got) != 1 || got[0].TargetType != "SitePackages" || got[0].Path != writableSP {
+			t.Fatalf("expected 1 SitePackages finding for %s, got %+v", writableSP, got)
+		}
+
+		if missing := auditVenvSitePackages(filepath.Join(venvDir, "missing"), userCtx); len(missing) != 0 {
+			t.Errorf("expected 0 findings for missing lib dir, got %+v", missing)
+		}
+	})
+
+	t.Run("auditVenvPath", func(t *testing.T) {
+		root := t.TempDir()
+
+		// Writable activate + writable site-packages
+		vulnVenv := filepath.Join(root, "vuln")
+		actPath := filepath.Join(vulnVenv, "bin", "activate")
+		spPath := filepath.Join(vulnVenv, "lib", "python3.11", "site-packages")
+		createVenvWrapFile(t, actPath, "#!/bin/sh\n", 0666)
+		createVenvWrapDir(t, spPath, 0777)
+
+		got := auditVenvPath(vulnVenv, userCtx)
+		if len(got) != 2 || got[0].TargetType != "VirtualEnv" || got[0].Path != actPath || got[1].TargetType != "SitePackages" || got[1].Path != spPath {
+			t.Fatalf("expected [VirtualEnv, SitePackages], got %+v", got)
+		}
+
+		// Non-venv directory (no bin/activate) with writable site-packages -> skipped
+		nonVenv := filepath.Join(root, "non_venv")
+		createVenvWrapDir(t, filepath.Join(nonVenv, "lib", "python3.11", "site-packages"), 0777)
+		if gotNon := auditVenvPath(nonVenv, userCtx); len(gotNon) != 0 {
+			t.Errorf("expected 0 findings for non-venv dir without bin/activate, got %+v", gotNon)
+		}
+
+		// Benign read-only negative control
+		benignVenv := filepath.Join(root, "benign")
+		createVenvWrapFile(t, filepath.Join(benignVenv, "bin", "activate"), "#!/bin/sh\n", 0444)
+		createVenvWrapDir(t, filepath.Join(benignVenv, "lib", "python3.11", "site-packages"), 0555)
+		if gotBenign := auditVenvPath(benignVenv, userCtx); len(gotBenign) != 0 {
+			t.Errorf("expected 0 findings for read-only venv, got %+v", gotBenign)
+		}
+
+		// Missing path
+		if gotMissing := auditVenvPath(filepath.Join(root, "missing"), userCtx); len(gotMissing) != 0 {
+			t.Errorf("expected 0 findings for missing venv path, got %+v", gotMissing)
+		}
+	})
+
+	t.Run("auditVenvBaseDir", func(t *testing.T) {
+		base := t.TempDir()
+
+		// Writable bin/activate only
+		app1 := filepath.Join(base, "app1")
+		act1 := filepath.Join(app1, "bin", "activate")
+		createVenvWrapFile(t, act1, "#!/bin/sh\n", 0666)
+		createVenvWrapDir(t, filepath.Join(app1, "lib", "python3.11", "site-packages"), 0555)
+
+		// Non-venv directory and regular file in baseDir -> both ignored
+		createVenvWrapDir(t, filepath.Join(base, "not_a_venv", "lib", "python3.11", "site-packages"), 0777)
+		createVenvWrapFile(t, filepath.Join(base, "stray_file.txt"), "data", 0666)
+
+		// Benign read-only venv
+		appRO := filepath.Join(base, "app_ro")
+		createVenvWrapFile(t, filepath.Join(appRO, "bin", "activate"), "#!/bin/sh\n", 0444)
+		createVenvWrapDir(t, filepath.Join(appRO, "lib", "python3.11", "site-packages"), 0555)
+
+		got := auditVenvBaseDir(base, userCtx)
+		if len(got) != 1 || got[0].TargetType != "VirtualEnv" || got[0].Path != act1 {
+			t.Fatalf("expected 1 VirtualEnv finding for %s, got %+v", act1, got)
+		}
+
+		if gotMissing := auditVenvBaseDir(filepath.Join(base, "missing"), userCtx); len(gotMissing) != 0 {
+			t.Errorf("expected 0 findings for missing base dir, got %+v", gotMissing)
+		}
+	})
+}

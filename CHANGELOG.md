@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #234 — M12.11 (Batch C, 11/12): Decompose `ScanVirtualEnvsAndWrappers` (`scanners/venv_wrap.go`, `scanners/venv_wrap_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Eleventh Batch C decomposition in **Milestone M12** (`T3.0.4`, `T3.1.C2`, `R13/R14/R15`) — shrinks `ScanVirtualEnvsAndWrappers` from 93 lines to 20 lines via focused wrapper/venv audit helpers and shared `buildVenvWrapResult` builder and removes `scanners/venv_wrap.go:ScanVirtualEnvsAndWrappers 93` from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M12.11 — `ScanVirtualEnvsAndWrappers` Decomposition (`scanners/venv_wrap.go`, `scanners/venv_wrap_test.go`, `scripts/length_baseline.txt`):** Extracted `auditWrapperDir` (22L), `auditVenvBaseDir` (16L), `auditVenvPath` (14L), `auditVenvSitePackages` (19L), and shared pure classifier/builder `buildVenvWrapResult` (26L), reducing `ScanVirtualEnvsAndWrappers` from 93L to 20L while preserving byte-identical output. Added unit tests covering `T3.0.4` (`buildVenvWrapResult` boundary table across `WrapperScript`, `VirtualEnv`, and `SitePackages`) and `T3.1.C2` (writable wrapper scripts, writable `bin/activate`, writable `site-packages`, non-venv subdirs, missing paths, nil context, and read-only negative controls). Removed `scanners/venv_wrap.go:ScanVirtualEnvsAndWrappers 93` from `scripts/length_baseline.txt`.
+
+**Files changed:** `scanners/venv_wrap.go`, `scanners/venv_wrap_test.go`, `scripts/length_baseline.txt`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #233 — M12.10 (Batch C, 10/12): Decompose `ScanSystemdOverrides` (`scanners/systemd_overrides.go`, `scanners/systemd_overrides_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Tenth Batch C decomposition in **Milestone M12** (`T3.0.1–T3.0.7`, `T3.1.C3`, `R13/R14/R15`) — shrinks `ScanSystemdOverrides` from 92 lines to 19 lines via pure `io.Reader` `ExecStart` parser and drop-in audit helper extraction and removes `scanners/systemd_overrides.go:ScanSystemdOverrides 92` from `scripts/length_baseline.txt` with zero golden or behavioral changes
 
