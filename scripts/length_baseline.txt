@@ -24,7 +24,6 @@ scanners/snap_audit.go:scanSnapAuditInternal 103
 scanners/ssh_keys.go:ScanSSHKeys 190
 scanners/sudo.go:ScanSudoPrivileges 98
 scanners/sudoers_dropin.go:scanSudoersDropinInternal 110
-scanners/systemd_overrides.go:ScanSystemdOverrides 92
 scanners/venv_wrap.go:ScanVirtualEnvsAndWrappers 93
 scanners/vulnerabilities.go:ScanSystemVersions 108
 scanners/writeable.go:ScanWriteable 176

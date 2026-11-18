@@ -2,6 +2,7 @@ package scanners
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,85 +33,119 @@ func ScanSystemdOverrides() ([]SystemdOverrideResult, error) {
 		if err != nil {
 			continue
 		}
-
 		for _, entry := range entries {
-			if !entry.IsDir() {
-				continue
-			}
-
-			dirName := entry.Name()
-			if !strings.HasSuffix(dirName, ".service.d") && !strings.HasSuffix(dirName, ".target.d") && !strings.HasSuffix(dirName, ".socket.d") {
-				continue
-			}
-
-			serviceName := strings.TrimSuffix(dirName, ".service.d")
-			serviceName = strings.TrimSuffix(serviceName, ".target.d")
-			serviceName = strings.TrimSuffix(serviceName, ".socket.d")
-
-			dirPath := filepath.Join(basePath, dirName)
-			dirInfo, err := entry.Info()
-			if err == nil {
-				uid, gid := getSyscallOwnership(dirInfo)
-				mode := uint32(dirInfo.Mode().Perm())
-
-				// 1. Check if the .d directory itself is writable by current user
-				if userCtx.CanWrite(uid, gid, mode) {
-					results = append(results, SystemdOverrideResult{
-						Path:          dirPath,
-						ServiceName:   serviceName,
-						Type:          "systemd_override_dir_writable",
-						RiskLevel:     "CRITICAL",
-						Reason:        fmt.Sprintf("Systemd override directory '%s' for service '%s' is writable by current user", dirPath, serviceName),
-						ExploitHint:   fmt.Sprintf("echo -e '[Service]\\nExecStart=/tmp/rootbash\\n' > %s/evil.conf && systemctl daemon-reload", dirPath),
-						Remediation:   fmt.Sprintf("chown root:root %s && chmod 0755 %s && systemctl daemon-reload", dirPath, dirPath),
-						ComplianceTag: "CIS-Linux-5.1.9 / NIST-CM-6",
-						IsDangerous:   true,
-					})
-				}
-			}
-
-			// 2. Audit .conf files inside the override directory
-			confEntries, err := os.ReadDir(dirPath)
-			if err != nil {
-				continue
-			}
-
-			for _, confEntry := range confEntries {
-				if confEntry.IsDir() || !strings.HasSuffix(confEntry.Name(), ".conf") {
-					continue
-				}
-
-				confPath := filepath.Join(dirPath, confEntry.Name())
-				confInfo, err := confEntry.Info()
-				if err != nil {
-					continue
-				}
-
-				uid, gid := getSyscallOwnership(confInfo)
-				mode := uint32(confInfo.Mode().Perm())
-
-				// Check if the .conf file is writable
-				if userCtx.CanWrite(uid, gid, mode) {
-					results = append(results, SystemdOverrideResult{
-						Path:          confPath,
-						ServiceName:   serviceName,
-						Type:          "systemd_override_conf_writable",
-						RiskLevel:     "CRITICAL",
-						Reason:        fmt.Sprintf("Systemd drop-in override file '%s' (service '%s') is writable by current user", confPath, serviceName),
-						ExploitHint:   fmt.Sprintf("echo -e '[Service]\\nExecStart=/tmp/rootshell\\n' >> %s && systemctl daemon-reload", confPath),
-						Remediation:   fmt.Sprintf("chown root:root %s && chmod 0644 %s && systemctl daemon-reload", confPath, confPath),
-						ComplianceTag: "CIS-Linux-5.1.9 / NIST-CM-6",
-						IsDangerous:   true,
-					})
-				}
-
-				// 3. Inspect .conf file content for ExecStart / ExecStartPre / EnvironmentFile overrides
-				parseConfDirectives(confPath, serviceName, userCtx, &results)
-			}
+			results = append(results, auditOverrideDir(basePath, entry, userCtx)...)
 		}
 	}
 
 	return results, nil
+}
+
+// auditOverrideDir audits a single systemd drop-in override directory and its .conf files.
+func auditOverrideDir(basePath string, entry os.DirEntry, userCtx *UserContext) []SystemdOverrideResult {
+	if !entry.IsDir() {
+		return nil
+	}
+	serviceName, ok := extractOverrideServiceName(entry.Name())
+	if !ok {
+		return nil
+	}
+
+	var results []SystemdOverrideResult
+	dirPath := filepath.Join(basePath, entry.Name())
+	if dirInfo, err := entry.Info(); err == nil && isFileInfoWritable(userCtx, dirInfo) {
+		results = append(results, buildWritableOverrideDirResult(dirPath, serviceName))
+	}
+
+	confEntries, err := os.ReadDir(dirPath)
+	if err != nil {
+		return results
+	}
+	for _, confEntry := range confEntries {
+		results = append(results, auditOverrideConfFile(dirPath, serviceName, confEntry, userCtx)...)
+	}
+	return results
+}
+
+// auditOverrideConfFile audits a single .conf file inside a systemd override directory.
+func auditOverrideConfFile(dirPath, serviceName string, confEntry os.DirEntry, userCtx *UserContext) []SystemdOverrideResult {
+	if confEntry.IsDir() || !strings.HasSuffix(confEntry.Name(), ".conf") {
+		return nil
+	}
+	confPath := filepath.Join(dirPath, confEntry.Name())
+	confInfo, err := confEntry.Info()
+	if err != nil {
+		return nil
+	}
+
+	var results []SystemdOverrideResult
+	if isFileInfoWritable(userCtx, confInfo) {
+		results = append(results, buildWritableOverrideConfResult(confPath, serviceName))
+	}
+	parseConfDirectives(confPath, serviceName, userCtx, &results)
+	return results
+}
+
+// extractOverrideServiceName strips supported systemd drop-in directory suffixes and reports whether dirName is valid.
+func extractOverrideServiceName(dirName string) (string, bool) {
+	for _, suffix := range []string{".service.d", ".target.d", ".socket.d"} {
+		if strings.HasSuffix(dirName, suffix) {
+			return strings.TrimSuffix(dirName, suffix), true
+		}
+	}
+	return "", false
+}
+
+// isFileInfoWritable evaluates POSIX DAC write permission for info against userCtx.
+func isFileInfoWritable(userCtx *UserContext, info os.FileInfo) bool {
+	uid, gid := getSyscallOwnership(info)
+	mode := uint32(info.Mode().Perm())
+	return userCtx.CanWrite(uid, gid, mode)
+}
+
+// buildWritableOverrideDirResult constructs a finding for a writable systemd override directory.
+func buildWritableOverrideDirResult(dirPath, serviceName string) SystemdOverrideResult {
+	return SystemdOverrideResult{
+		Path:          dirPath,
+		ServiceName:   serviceName,
+		Type:          "systemd_override_dir_writable",
+		RiskLevel:     "CRITICAL",
+		Reason:        fmt.Sprintf("Systemd override directory '%s' for service '%s' is writable by current user", dirPath, serviceName),
+		ExploitHint:   fmt.Sprintf("echo -e '[Service]\\nExecStart=/tmp/rootbash\\n' > %s/evil.conf && systemctl daemon-reload", dirPath),
+		Remediation:   fmt.Sprintf("chown root:root %s && chmod 0755 %s && systemctl daemon-reload", dirPath, dirPath),
+		ComplianceTag: "CIS-Linux-5.1.9 / NIST-CM-6",
+		IsDangerous:   true,
+	}
+}
+
+// buildWritableOverrideConfResult constructs a finding for a writable systemd drop-in .conf file.
+func buildWritableOverrideConfResult(confPath, serviceName string) SystemdOverrideResult {
+	return SystemdOverrideResult{
+		Path:          confPath,
+		ServiceName:   serviceName,
+		Type:          "systemd_override_conf_writable",
+		RiskLevel:     "CRITICAL",
+		Reason:        fmt.Sprintf("Systemd drop-in override file '%s' (service '%s') is writable by current user", confPath, serviceName),
+		ExploitHint:   fmt.Sprintf("echo -e '[Service]\\nExecStart=/tmp/rootshell\\n' >> %s && systemctl daemon-reload", confPath),
+		Remediation:   fmt.Sprintf("chown root:root %s && chmod 0644 %s && systemctl daemon-reload", confPath, confPath),
+		ComplianceTag: "CIS-Linux-5.1.9 / NIST-CM-6",
+		IsDangerous:   true,
+	}
+}
+
+// buildWritableOverrideExecResult constructs a finding for a writable binary referenced in a systemd override file.
+func buildWritableOverrideExecResult(targetBin, confPath, serviceName string) SystemdOverrideResult {
+	return SystemdOverrideResult{
+		Path:          targetBin,
+		ServiceName:   serviceName,
+		Type:          "systemd_override_exec_writable",
+		RiskLevel:     "CRITICAL",
+		Reason:        fmt.Sprintf("Executable '%s' referenced in systemd override '%s' is writable by current user", targetBin, confPath),
+		ExploitHint:   fmt.Sprintf("Overwrite '%s' with payload -> root execution on service '%s' start", targetBin, serviceName),
+		Remediation:   fmt.Sprintf("chown root:root %s && chmod 0755 %s", targetBin, targetBin),
+		ComplianceTag: "CIS-Linux-5.1.9 / NIST-SI-7",
+		IsDangerous:   true,
+	}
 }
 
 func parseConfDirectives(confPath string, serviceName string, userCtx *UserContext, results *[]SystemdOverrideResult) {
@@ -120,44 +155,45 @@ func parseConfDirectives(confPath string, serviceName string, userCtx *UserConte
 	}
 	defer file.Close()
 
-	scanner := newLineScanner(file)
+	for _, targetBin := range parseSystemdExecTargets(file) {
+		if binInfo, err := os.Stat(targetBin); err == nil && isFileInfoWritable(userCtx, binInfo) {
+			*results = append(*results, buildWritableOverrideExecResult(targetBin, confPath, serviceName))
+		}
+	}
+}
+
+// parseSystemdExecTargets extracts absolute executable paths from systemd ExecStart* directives.
+func parseSystemdExecTargets(r io.Reader) []string {
+	var targets []string
+	scanner := newLineScanner(r)
+	firstLine := true
 	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
+		text := scanner.Text()
+		if firstLine {
+			text = strings.TrimPrefix(text, "\uFEFF")
+			firstLine = false
+		}
+		line := strings.TrimSpace(text)
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
-
-		if strings.HasPrefix(line, "ExecStart=") || strings.HasPrefix(line, "ExecStartPre=") || strings.HasPrefix(line, "ExecStartPost=") {
-			parts := strings.SplitN(line, "=", 2)
-			if len(parts) == 2 {
-				execCmd := strings.TrimSpace(parts[1])
-				execCmd = strings.TrimPrefix(execCmd, "-") // strip systemd ignore error prefix
-				fields := strings.Fields(execCmd)
-				if len(fields) > 0 {
-					targetBin := fields[0]
-					if strings.HasPrefix(targetBin, "/") {
-						if binInfo, err := os.Stat(targetBin); err == nil {
-							uid, gid := getSyscallOwnership(binInfo)
-							mode := uint32(binInfo.Mode().Perm())
-							if userCtx.CanWrite(uid, gid, mode) {
-								*results = append(*results, SystemdOverrideResult{
-									Path:          targetBin,
-									ServiceName:   serviceName,
-									Type:          "systemd_override_exec_writable",
-									RiskLevel:     "CRITICAL",
-									Reason:        fmt.Sprintf("Executable '%s' referenced in systemd override '%s' is writable by current user", targetBin, confPath),
-									ExploitHint:   fmt.Sprintf("Overwrite '%s' with payload -> root execution on service '%s' start", targetBin, serviceName),
-									Remediation:   fmt.Sprintf("chown root:root %s && chmod 0755 %s", targetBin, targetBin),
-									ComplianceTag: "CIS-Linux-5.1.9 / NIST-SI-7",
-									IsDangerous:   true,
-								})
-							}
-						}
-					}
-				}
-			}
+		if !strings.HasPrefix(line, "ExecStart=") &&
+			!strings.HasPrefix(line, "ExecStartPre=") &&
+			!strings.HasPrefix(line, "ExecStartPost=") {
+			continue
+		}
+		parts := strings.SplitN(line, "=", 2)
+		if len(parts) != 2 {
+			continue
+		}
+		execCmd := strings.TrimSpace(parts[1])
+		execCmd = strings.TrimPrefix(execCmd, "-") // strip systemd ignore error prefix
+		fields := strings.Fields(execCmd)
+		if len(fields) > 0 && strings.HasPrefix(fields[0], "/") {
+			targets = append(targets, fields[0])
 		}
 	}
+	return targets
 }
 
 func getSyscallOwnership(info os.FileInfo) (int, int) {

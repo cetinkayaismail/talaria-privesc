@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"syscall"
 	"testing"
@@ -818,5 +819,201 @@ func testSystemdOverridesResultLevelGolden(t *testing.T) {
 	wantStr := strings.TrimSpace(string(wantBytes))
 	if gotStr != wantStr {
 		t.Fatalf("golden mismatch for %s:\n--- GOT ---\n%s\n--- WANT ---\n%s", goldenPath, gotStr, wantStr)
+	}
+}
+
+// TestSystemdOverridesParseExecTargets covers T3.0.1, T3.0.2, T3.0.3, and T3.0.4 for parseSystemdExecTargets.
+func TestSystemdOverridesParseExecTargets(t *testing.T) {
+	t.Run("T3.0.1_ParserFormatsAndEdgeInputs", func(t *testing.T) {
+		cases := []struct {
+			name  string
+			input string
+			want  []string
+		}{
+			{
+				name:  "empty",
+				input: "",
+				want:  nil,
+			},
+			{
+				name:  "comment_and_blank_lines_only",
+				input: "# comment\n   # indented comment\n\n\t\n",
+				want:  nil,
+			},
+			{
+				name:  "crlf_and_tabs_vs_spaces",
+				input: "[Service]\r\n\tExecStart=\t/usr/bin/app\t--flag\r\n  ExecStartPre = /bin/false\r\nExecStartPost=/sbin/post  arg1\r\n",
+				want:  []string{"/usr/bin/app", "/sbin/post"},
+			},
+			{
+				name:  "leading_utf8_bom",
+				input: "\uFEFFExecStart=/usr/local/bin/bomsvc --daemon\n",
+				want:  []string{"/usr/local/bin/bomsvc"},
+			},
+			{
+				name:  "leading_utf8_bom_before_comment_and_exec",
+				input: "\uFEFF# header\nExecStartPre=-/opt/pre/check --quiet\n",
+				want:  []string{"/opt/pre/check"},
+			},
+			{
+				name:  "ignore_error_prefix_and_relative_paths",
+				input: "ExecStart=-/usr/bin/daemon\nExecStartPre=relative/bin\nExecStartPost=-localcmd\nExecStart=/bin/sh -c 'echo hi'\n",
+				want:  []string{"/usr/bin/daemon", "/bin/sh"},
+			},
+			{
+				name:  "empty_directive_values",
+				input: "ExecStart=\nExecStart=   \nExecStart=-\nExecStart= - \n",
+				want:  nil,
+			},
+		}
+
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				got := parseSystemdExecTargets(strings.NewReader(tc.input))
+				if !reflect.DeepEqual(got, tc.want) {
+					t.Errorf("parseSystemdExecTargets(%q) = %#v, want %#v", tc.input, got, tc.want)
+				}
+			})
+		}
+	})
+
+	t.Run("T3.0.2_LineLongerThan64KiB", func(t *testing.T) {
+		longComment := "# " + strings.Repeat("A", 70*1024)
+		longExec := "ExecStart=/usr/bin/oversized " + strings.Repeat("--opt=1 ", 9000)
+		input := longComment + "\n" + longExec + "\nExecStartPost=/usr/bin/after_long\n"
+		got := parseSystemdExecTargets(strings.NewReader(input))
+		want := []string{"/usr/bin/oversized", "/usr/bin/after_long"}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("got %#v, want %#v", got, want)
+		}
+	})
+
+	t.Run("T3.0.3_NonUTF8AndNULBytes", func(t *testing.T) {
+		raw := append([]byte{0x00, 0xff, 0xfe, 0x01, '\n'}, []byte("ExecStart=/usr/bin/after_nul\x00arg\n")...)
+		got := parseSystemdExecTargets(bytes.NewReader(raw))
+		want := []string{"/usr/bin/after_nul\x00arg"}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("got %#v, want %#v", got, want)
+		}
+	})
+}
+
+// TestSystemdOverridesExtractServiceName covers T3.0.4 boundary table for extractOverrideServiceName.
+func TestSystemdOverridesExtractServiceName(t *testing.T) {
+	cases := []struct {
+		dirName string
+		wantSvc string
+		wantOK  bool
+	}{
+		{dirName: "nginx.service.d", wantSvc: "nginx", wantOK: true},
+		{dirName: "multi-user.target.d", wantSvc: "multi-user", wantOK: true},
+		{dirName: "docker.socket.d", wantSvc: "docker", wantOK: true},
+		{dirName: ".service.d", wantSvc: "", wantOK: true},
+		{dirName: "nginx.service", wantSvc: "", wantOK: false},
+		{dirName: "nginx.service.d.bak", wantSvc: "", wantOK: false},
+		{dirName: "nginx.timer.d", wantSvc: "", wantOK: false},
+		{dirName: "nginx.mount.d", wantSvc: "", wantOK: false},
+		{dirName: "nginx.conf.d", wantSvc: "", wantOK: false},
+		{dirName: "", wantSvc: "", wantOK: false},
+	}
+
+	for _, tc := range cases {
+		svc, ok := extractOverrideServiceName(tc.dirName)
+		if svc != tc.wantSvc || ok != tc.wantOK {
+			t.Errorf("extractOverrideServiceName(%q) = (%q, %v), want (%q, %v)", tc.dirName, svc, ok, tc.wantSvc, tc.wantOK)
+		}
+	}
+}
+
+// TestSystemdOverridesBuilders covers pure result builders for dir, conf, and exec findings.
+func TestSystemdOverridesBuilders(t *testing.T) {
+	dirRes := buildWritableOverrideDirResult("/etc/systemd/system/app.service.d", "app")
+	if dirRes.Type != "systemd_override_dir_writable" || dirRes.Path != "/etc/systemd/system/app.service.d" ||
+		dirRes.ServiceName != "app" || dirRes.RiskLevel != "CRITICAL" || !dirRes.IsDangerous ||
+		dirRes.ComplianceTag != "CIS-Linux-5.1.9 / NIST-CM-6" {
+		t.Errorf("unexpected dir builder result: %+v", dirRes)
+	}
+
+	confRes := buildWritableOverrideConfResult("/etc/systemd/system/app.service.d/10.conf", "app")
+	if confRes.Type != "systemd_override_conf_writable" || confRes.Path != "/etc/systemd/system/app.service.d/10.conf" ||
+		confRes.ServiceName != "app" || confRes.RiskLevel != "CRITICAL" || !confRes.IsDangerous ||
+		confRes.ComplianceTag != "CIS-Linux-5.1.9 / NIST-CM-6" {
+		t.Errorf("unexpected conf builder result: %+v", confRes)
+	}
+
+	execRes := buildWritableOverrideExecResult("/opt/app/run.sh", "/etc/systemd/system/app.service.d/10.conf", "app")
+	if execRes.Type != "systemd_override_exec_writable" || execRes.Path != "/opt/app/run.sh" ||
+		execRes.ServiceName != "app" || execRes.RiskLevel != "CRITICAL" || !execRes.IsDangerous ||
+		execRes.ComplianceTag != "CIS-Linux-5.1.9 / NIST-SI-7" ||
+		!strings.Contains(execRes.Reason, "/etc/systemd/system/app.service.d/10.conf") {
+		t.Errorf("unexpected exec builder result: %+v", execRes)
+	}
+}
+
+// TestSystemdOverridesDropInMatrix covers T3.1.C3 positive and benign negative controls.
+func TestSystemdOverridesDropInMatrix(t *testing.T) {
+	cases := []struct {
+		name      string
+		dirMode   os.FileMode
+		confMode  os.FileMode
+		binMode   os.FileMode
+		wantTypes []string
+	}{
+		{
+			name:      "writable_dropin_dir_only",
+			dirMode:   0777,
+			confMode:  0444,
+			binMode:   0555,
+			wantTypes: []string{"systemd_override_dir_writable"},
+		},
+		{
+			name:      "writable_conf_only",
+			dirMode:   0555,
+			confMode:  0666,
+			binMode:   0555,
+			wantTypes: []string{"systemd_override_conf_writable"},
+		},
+		{
+			name:      "writable_exec_only",
+			dirMode:   0555,
+			confMode:  0444,
+			binMode:   0777,
+			wantTypes: []string{"systemd_override_exec_writable"},
+		},
+		{
+			name:      "benign_readonly_negative_control",
+			dirMode:   0555,
+			confMode:  0444,
+			binMode:   0555,
+			wantTypes: nil,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tmpDir := setupTestEnvironment(t)
+			dirPath := filepath.Join(tmpDir, "svc.service.d")
+			createTestDir(t, dirPath, 0755)
+
+			binPath := filepath.Join(tmpDir, "bin", "worker")
+			createTestFile(t, binPath, "#!/bin/sh\nexit 0\n", tc.binMode)
+
+			confPath := filepath.Join(dirPath, "10-override.conf")
+			createTestFile(t, confPath, "[Service]\nExecStart="+binPath+"\n", tc.confMode)
+			chmodPath(t, dirPath, tc.dirMode)
+
+			results, err := ScanSystemdOverrides()
+			if err != nil {
+				t.Fatalf("ScanSystemdOverrides failed: %v", err)
+			}
+
+			var gotTypes []string
+			for _, r := range results {
+				gotTypes = append(gotTypes, r.Type)
+			}
+			if !reflect.DeepEqual(gotTypes, tc.wantTypes) {
+				t.Errorf("got finding types %#v, want %#v (results=%+v)", gotTypes, tc.wantTypes, results)
+			}
+		})
 	}
 }

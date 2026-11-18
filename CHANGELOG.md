@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #233 — M12.10 (Batch C, 10/12): Decompose `ScanSystemdOverrides` (`scanners/systemd_overrides.go`, `scanners/systemd_overrides_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Tenth Batch C decomposition in **Milestone M12** (`T3.0.1–T3.0.7`, `T3.1.C3`, `R13/R14/R15`) — shrinks `ScanSystemdOverrides` from 92 lines to 19 lines via pure `io.Reader` `ExecStart` parser and drop-in audit helper extraction and removes `scanners/systemd_overrides.go:ScanSystemdOverrides 92` from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M12.10 — `ScanSystemdOverrides` Decomposition (`scanners/systemd_overrides.go`, `scanners/systemd_overrides_test.go`, `scripts/length_baseline.txt`):** Extracted pure parser `parseSystemdExecTargets` (32L) backed by `newLineScanner`, plus helpers `auditOverrideDir` (24L), `auditOverrideConfFile` (17L), `extractOverrideServiceName` (8L), `isFileInfoWritable` (5L), `buildWritableOverrideDirResult` (13L), `buildWritableOverrideConfResult` (13L), and `buildWritableOverrideExecResult` (13L), reducing `ScanSystemdOverrides` from 92L to 19L and `parseConfDirectives` from 46L to 13L while preserving byte-identical output. Added unit tests covering `T3.0.1` (empty/comment/blank/CRLF/tabs/BOM), `T3.0.2` (`> 64 KiB` long lines), `T3.0.3` (non-UTF8/NUL bytes), and `T3.0.4` / `T3.1.C3` (service suffix boundaries, directive parsing, writable drop-in dir, writable `.conf`, writable `ExecStart` binary, and read-only negative control). Removed `scanners/systemd_overrides.go:ScanSystemdOverrides 92` from `scripts/length_baseline.txt`.
+
+**Files changed:** `scanners/systemd_overrides.go`, `scanners/systemd_overrides_test.go`, `scripts/length_baseline.txt`, `docs/refactor/STATE.json`, `CHANGELOG.md`
+
+---
+
 ### #232 — M12.9 (Batch C, 9/12): Decompose `ScanLogrotate` (`scanners/logrotate.go`, `scanners/logrotate_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Ninth Batch C decomposition in **Milestone M12** (`T3.0.1–T3.0.7`, `T3.1.C3`, `R13/R14/R15`) — shrinks `ScanLogrotate` from 92 lines to 12 lines via pure `io.Reader` script parser and classifier/builder extraction and removes `scanners/logrotate.go:ScanLogrotate 92` from `scripts/length_baseline.txt` with zero golden or behavioral changes
 

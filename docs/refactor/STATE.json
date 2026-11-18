@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "current": "M12",
- "next_subpart": "M12.10: ScanSystemdOverrides (`scanners/systemd_overrides.go`, 92L)",
+ "next_subpart": "M12.11: ScanVirtualEnvsAndWrappers (`scanners/venv_wrap.go`, 93L)",
  "status": {
   "M00": "done",
   "M01": "done",
