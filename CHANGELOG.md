@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #254 — M14.7 (Batch A, 7/10): Decompose `ScanPAM` (`scanners/pam.go`, `scanners/pam_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Seventh Batch A decomposition in **Milestone M14** (`T3.0.1–T3.0.4`, `T3.0.6`, `T3.1.A5`, `R13/R14`) — shrinks `ScanPAM` from 157 lines to 3 lines (with `scanPAMInternal` at 18 lines) via pure `io.Reader` PAM directive parser and target/finding helpers and removes `scanners/pam.go:ScanPAM 157` from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M14.7 — `ScanPAM` Decomposition (`scanners/pam.go`, `scanners/pam_test.go`, `scripts/length_baseline.txt`):** Extracted `pamTargetKind`/`pamTargetRef`, nil-safe `io.Reader` parsers `parsePAMConfigRefs` (12L, backed by `newLineScanner`) and `parsePAMLineRefs` (36L), `auditPAMModuleRef` (21L), `isPAMPathWritable` (10L), `isPAMFileInfoWritable` (8L), exact-string builders `buildPAMConfigWritableResult` (12L), `buildPAMExecWritableResult` (12L), `buildPAMEnvWritableResult` (12L), and `buildPAMModuleWritableResult` (19L), `auditPAMEntry` (34L), and `scanPAMInternal` (18L), reducing `ScanPAM` from 157L to 3L. Added `TestParsePAMConfigRefs`, `TestBuildPAMResults`, and `TestScanPAMInternalEndToEnd`. Removed `scanners/pam.go:ScanPAM 157` from `scripts/length_baseline.txt`.
+
+**Files changed:** `scanners/pam.go`, `scanners/pam_test.go`, `scripts/length_baseline.txt`, `CHANGELOG.md`
+
+---
+
 ### #253 — M14.6 (Batch A, 6/10): Decompose `scanners/cronjobs.go` (`extractCronTargets`, `analyzeCronLine`, `ScanSystemdTimers`)
 **Impact:** 🔧 Sixth Batch A decomposition in **Milestone M14** (`T3.0.1–T3.0.4`, `T3.0.6–T3.0.7`, `T3.1.A8`, `R13/R14`) — decomposes `extractCronTargets` (`103L -> 16L`), `analyzeCronLine` (`137L -> 52L`), and `ScanSystemdTimers` (`130L -> 8L`) and removes all 3 `scanners/cronjobs.go` entries from `scripts/length_baseline.txt` with zero golden or behavioral changes
 

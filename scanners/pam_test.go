@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"syscall"
 	"testing"
@@ -448,5 +449,284 @@ func testPAMResultLevelGolden(t *testing.T) {
 	wantStr := strings.TrimSpace(string(wantBytes))
 	if gotStr != wantStr {
 		t.Fatalf("result golden mismatch for %s:\n--- GOT ---\n%s\n--- WANT ---\n%s", goldenPath, gotStr, wantStr)
+	}
+}
+
+// TestParsePAMConfigRefs verifies PAM line and stream parsing edge cases (T3.0.1-T3.0.4, T3.0.6, T3.1.A5).
+func TestParsePAMConfigRefs(t *testing.T) {
+	if got := parsePAMConfigRefs(nil); len(got) != 0 {
+		t.Fatalf("parsePAMConfigRefs(nil) = %+v, want empty", got)
+	}
+	if got := parsePAMConfigRefs(strings.NewReader("")); len(got) != 0 {
+		t.Fatalf("parsePAMConfigRefs(empty) = %+v, want empty", got)
+	}
+
+	longComment := "# " + strings.Repeat("a", 70*1024)
+	tests := []struct {
+		name  string
+		input string
+		want  []pamTargetRef
+	}{
+		{
+			name:  "comments_and_blank_lines_ignored",
+			input: "\n   \n\t# nullok\n  # pam_exec.so /tmp/x.sh\n@include common-auth\n",
+			want:  nil,
+		},
+		{
+			name:  "crlf_and_tabs_with_bracketed_control_flags",
+			input: "\tauth\t[success=1 default=ignore]\tpam_unix.so\ttry_first_pass\r\n",
+			want: []pamTargetRef{
+				{kind: pamTargetModule, value: "pam_unix.so"},
+			},
+		},
+		{
+			name:  "utf8_bom_and_binary_bytes",
+			input: "\xef\xbb\xbfauth required pam_bom.so\nauth\x00required\xff\xfe pam_bin.so\n",
+			want: []pamTargetRef{
+				{kind: pamTargetModule, value: "pam_bom.so"},
+				{kind: pamTargetModule, value: "pam_bin.so"},
+			},
+		},
+		{
+			name:  "oversized_line_over_64kb_does_not_truncate",
+			input: longComment + "\nauth required pam_after_long.so\n",
+			want: []pamTargetRef{
+				{kind: pamTargetModule, value: "pam_after_long.so"},
+			},
+		},
+		{
+			name:  "pam_exec_absolute_script_and_module",
+			input: "auth optional pam_exec.so quiet /usr/local/bin/hook.sh arg1\n",
+			want: []pamTargetRef{
+				{kind: pamTargetExec, value: "/usr/local/bin/hook.sh"},
+				{kind: pamTargetModule, value: "pam_exec.so"},
+			},
+		},
+		{
+			name:  "pam_env_absolute_and_relative_envfiles",
+			input: "session required pam_env.so envfile=/etc/custom.env user_envfile=/opt/user.env envfile=rel.env user_envfile=sub/u.env\n",
+			want: []pamTargetRef{
+				{kind: pamTargetEnv, value: "/etc/custom.env"},
+				{kind: pamTargetEnv, value: "/opt/user.env"},
+				{kind: pamTargetModule, value: "pam_env.so"},
+			},
+		},
+		{
+			name:  "absolute_and_relative_modules",
+			input: "auth sufficient /opt/pam/custom.so\naccount required pam_permit.so\n",
+			want: []pamTargetRef{
+				{kind: pamTargetModule, value: "/opt/pam/custom.so"},
+				{kind: pamTargetModule, value: "pam_permit.so"},
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := parsePAMConfigRefs(strings.NewReader(tc.input))
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("parsePAMConfigRefs() = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestBuildPAMResults verifies exact field formatting for all PAM finding constructors.
+func TestBuildPAMResults(t *testing.T) {
+	tests := []struct {
+		name string
+		got  PAMResult
+		want PAMResult
+	}{
+		{
+			name: "config_writable",
+			got:  buildPAMConfigWritableResult("/etc/pam.d/su"),
+			want: PAMResult{
+				Path:          "/etc/pam.d/su",
+				Type:          "pam_config_writable",
+				RiskLevel:     "CRITICAL",
+				Reason:        "PAM configuration file is writable by current user (authentication bypass vector)",
+				ExploitHint:   "echo 'auth sufficient pam_permit.so' >> /etc/pam.d/su",
+				Remediation:   "chown root:root /etc/pam.d/su && chmod 0644 /etc/pam.d/su",
+				ComplianceTag: "CIS-Linux-5.3.3 / DISA-STIG-V-230360",
+				IsDangerous:   true,
+			},
+		},
+		{
+			name: "exec_writable",
+			got:  buildPAMExecWritableResult("/usr/local/bin/hook.sh", "su"),
+			want: PAMResult{
+				Path:          "/usr/local/bin/hook.sh",
+				Type:          "pam_exec_writable",
+				RiskLevel:     "CRITICAL",
+				Reason:        "Script executed by pam_exec in su is writable",
+				ExploitHint:   "echo 'chmod +s /bin/bash' >> /usr/local/bin/hook.sh",
+				Remediation:   "chown root:root /usr/local/bin/hook.sh && chmod 0700 /usr/local/bin/hook.sh",
+				ComplianceTag: "CIS-Linux-5.3.3 / NIST-IA-2",
+				IsDangerous:   true,
+			},
+		},
+		{
+			name: "env_writable",
+			got:  buildPAMEnvWritableResult("/etc/security/pam_env.conf", "sshd"),
+			want: PAMResult{
+				Path:          "/etc/security/pam_env.conf",
+				Type:          "pam_env_writable",
+				RiskLevel:     "HIGH",
+				Reason:        "Environment file referenced by pam_env in sshd is writable",
+				ExploitHint:   "echo 'LD_PRELOAD=/tmp/evil.so' >> /etc/security/pam_env.conf",
+				Remediation:   "chown root:root /etc/security/pam_env.conf && chmod 0640 /etc/security/pam_env.conf",
+				ComplianceTag: "CIS-Linux-5.3.3 / NIST-IA-5",
+				IsDangerous:   true,
+			},
+		},
+		{
+			name: "module_writable_relative",
+			got:  buildPAMModuleWritableResult("/lib/security/pam_unix.so", "pam_unix.so", "common-auth", true),
+			want: PAMResult{
+				Path:          "/lib/security/pam_unix.so",
+				Type:          "pam_module_writable",
+				RiskLevel:     "CRITICAL",
+				Reason:        "PAM module pam_unix.so referenced in common-auth is writable",
+				ExploitHint:   "Overwrite /lib/security/pam_unix.so with a custom malicious shared library",
+				Remediation:   "chown root:root /lib/security/pam_unix.so && chmod 0755 /lib/security/pam_unix.so",
+				ComplianceTag: "CIS-Linux-5.3.3 / NIST-SI-7",
+				IsDangerous:   true,
+			},
+		},
+		{
+			name: "module_writable_absolute",
+			got:  buildPAMModuleWritableResult("/opt/pam/custom.so", "/opt/pam/custom.so", "login", false),
+			want: PAMResult{
+				Path:          "/opt/pam/custom.so",
+				Type:          "pam_module_writable",
+				RiskLevel:     "CRITICAL",
+				Reason:        "PAM module /opt/pam/custom.so is writable by current user",
+				ExploitHint:   "Overwrite /opt/pam/custom.so with a malicious shared library",
+				Remediation:   "chown root:root /opt/pam/custom.so && chmod 0755 /opt/pam/custom.so",
+				ComplianceTag: "CIS-Linux-5.3.3 / NIST-SI-7",
+				IsDangerous:   true,
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.got != tc.want {
+				t.Errorf("got %+v, want %+v", tc.got, tc.want)
+			}
+		})
+	}
+}
+
+// TestScanPAMInternalEndToEnd tests synthetic pam.d directory scanning, search-dir precedence, and missing-dir errors.
+func TestScanPAMInternalEndToEnd(t *testing.T) {
+	pamDir := t.TempDir()
+	firstSecDir := t.TempDir()
+	secondSecDir := t.TempDir()
+	targetDir := t.TempDir()
+
+	origDirs := pamSecurityDirs
+	pamSecurityDirs = []string{firstSecDir, secondSecDir}
+	t.Cleanup(func() {
+		pamSecurityDirs = origDirs
+	})
+
+	fi, err := os.Stat(pamDir)
+	if err != nil {
+		t.Fatalf("stat pamDir failed: %v", err)
+	}
+	dirUID, dirGID := getFileOwnership(fi)
+
+	InitUserContext()
+	origCtx := cachedUserCtx
+	testUID := dirUID
+	if testUID == 0 {
+		testUID = 1000
+	}
+	cachedUserCtx = &UserContext{
+		UID:  testUID,
+		GID:  dirGID,
+		GIDs: map[int]bool{dirGID: true},
+	}
+	t.Cleanup(func() {
+		cachedUserCtx = origCtx
+	})
+
+	writeWithMode := func(path, content string, mode os.FileMode) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(content), mode); err != nil {
+			t.Fatalf("WriteFile(%s) failed: %v", path, err)
+		}
+		if err := os.Chmod(path, mode); err != nil {
+			t.Fatalf("Chmod(%s) failed: %v", path, err)
+		}
+	}
+
+	if err := os.Mkdir(filepath.Join(pamDir, "nested.d"), 0755); err != nil {
+		t.Fatalf("Mkdir failed: %v", err)
+	}
+
+	writableCfg := filepath.Join(pamDir, "writable-svc")
+	writeWithMode(writableCfg, "# empty\n", 0664)
+
+	execScript := filepath.Join(targetDir, "hook.sh")
+	writeWithMode(execScript, "#!/bin/sh\n", 0775)
+
+	commentedScript := filepath.Join(targetDir, "ignored.sh")
+	writeWithMode(commentedScript, "#!/bin/sh\n", 0775)
+
+	envFile := filepath.Join(targetDir, "pam.env")
+	writeWithMode(envFile, "FOO=bar\n", 0664)
+
+	absMod := filepath.Join(targetDir, "abs_custom.so")
+	writeWithMode(absMod, "", 0775)
+
+	// First dir has read-only module; second dir has writable module of same name.
+	// Resolution must stop at the first existing match and NOT flag the shadowed writable one.
+	roFirst := filepath.Join(firstSecDir, "pam_shadowed.so")
+	writeWithMode(roFirst, "", 0444)
+	rwShadowed := filepath.Join(secondSecDir, "pam_shadowed.so")
+	writeWithMode(rwShadowed, "", 0775)
+
+	rwSecondOnly := filepath.Join(secondSecDir, "pam_second_only.so")
+	writeWithMode(rwSecondOnly, "", 0775)
+
+	roCfgContent := strings.Join([]string{
+		"# auth required pam_exec.so " + commentedScript,
+		"auth required pam_exec.so " + execScript,
+		"session required pam_env.so envfile=" + envFile,
+		"auth required pam_shadowed.so",
+		"auth required pam_second_only.so",
+		"auth required " + absMod,
+	}, "\n") + "\n"
+	roCfg := filepath.Join(pamDir, "ro-svc")
+	writeWithMode(roCfg, roCfgContent, 0444)
+
+	results, err := scanPAMInternal(pamDir)
+	if err != nil {
+		t.Fatalf("scanPAMInternal(%s) returned unexpected error: %v", pamDir, err)
+	}
+
+	gotTypes := make(map[string]string, len(results))
+	for _, r := range results {
+		gotTypes[r.Path] = r.Type
+	}
+
+	wantTypes := map[string]string{
+		writableCfg:  "pam_config_writable",
+		execScript:   "pam_exec_writable",
+		envFile:      "pam_env_writable",
+		rwSecondOnly: "pam_module_writable",
+		absMod:       "pam_module_writable",
+	}
+
+	if !reflect.DeepEqual(gotTypes, wantTypes) {
+		t.Fatalf("scanPAMInternal findings mismatch:\n got: %+v\nwant: %+v", gotTypes, wantTypes)
+	}
+
+	missingDir := filepath.Join(t.TempDir(), "does-not-exist")
+	if _, err := scanPAMInternal(missingDir); err == nil {
+		t.Fatalf("scanPAMInternal(%s) expected error for missing dir, got nil", missingDir)
 	}
 }
