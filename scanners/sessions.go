@@ -22,111 +22,129 @@ func ScanSessionHijack() ([]SessionHijackResult, error) {
 	var results []SessionHijackResult
 
 	userCtx := GetUserContext()
-	uid := userCtx.UID
-	username := userCtx.Username
+	if userCtx == nil {
+		return results, nil
+	}
 
-	// Check /tmp/tmux-* directories (tmux sockets)
+	results = append(results, auditTmuxSockets(userCtx)...)
+	results = append(results, auditScreenDir("/var/run/screen", userCtx)...)
+	return results, nil
+}
+
+// shouldSkipTmuxDir reports whether a /tmp/tmux-* directory path is malformed
+// or belongs to the current user's UID.
+func shouldSkipTmuxDir(dir string, uid int) bool {
+	parts := strings.Split(dir, "-")
+	if len(parts) < 2 {
+		return true
+	}
+	targetUID := parts[len(parts)-1]
+	return targetUID == strconv.Itoa(uid)
+}
+
+// isOwnScreenDir reports whether a /var/run/screen entry name belongs to the
+// current user (by username or UID, with or without the "S-" prefix).
+func isOwnScreenDir(name, username string, uid int) bool {
+	uidStr := strconv.Itoa(uid)
+	return name == username || name == "S-"+username || name == uidStr || name == "S-"+uidStr
+}
+
+// checkSessionSocket checks whether a session socket is writable by the current
+// user and owned by another user, building a SessionHijackResult if hijackable.
+func checkSessionSocket(path string, info os.FileInfo, userCtx *UserContext, sessionType string) (SessionHijackResult, bool) {
+	if info == nil || userCtx == nil {
+		return SessionHijackResult{}, false
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || int(stat.Uid) == userCtx.UID {
+		return SessionHijackResult{}, false
+	}
+	if !userCtx.CanWrite(int(stat.Uid), int(stat.Gid), stat.Mode) {
+		return SessionHijackResult{}, false
+	}
+	targetUsername := CachedUserName(int(stat.Uid))
+	return SessionHijackResult{
+		Path:          path,
+		TargetUser:    targetUsername,
+		IsDangerous:   true,
+		Reason:        fmt.Sprintf("%s socket writable — can hijack session of user %s", sessionType, targetUsername),
+		Remediation:   fmt.Sprintf("chmod 0700 $(dirname %s) && chmod 0600 %s", path, path),
+		ComplianceTag: "CIS-Linux-5.4.1 / NIST-AC-3",
+	}, true
+}
+
+// auditTmuxSockets walks /tmp/tmux-* directories belonging to other users and
+// collects findings for writable tmux sockets.
+func auditTmuxSockets(userCtx *UserContext) []SessionHijackResult {
+	if userCtx == nil {
+		return nil
+	}
+	var results []SessionHijackResult
 	tmuxDirs, _ := filepath.Glob("/tmp/tmux-*")
 	for _, dir := range tmuxDirs {
-		// Extract target user from dir name: /tmp/tmux-1000
-		parts := strings.Split(dir, "-")
-		if len(parts) < 2 {
+		if shouldSkipTmuxDir(dir, userCtx.UID) {
 			continue
 		}
-		targetUID := parts[len(parts)-1]
-
-		// Skip current user's own tmux sessions upfront
-		if targetUID == strconv.Itoa(uid) {
-			continue
-		}
-
 		for entry := range walkpool.Walk(context.Background(), dir, poolWorkers(), nil) {
-			path := entry.Path
-			d := entry.Entry
-
-			if d.IsDir() {
+			if entry.Entry.IsDir() {
 				continue
 			}
-
-			info, err := d.Info()
+			info, err := entry.Entry.Info()
 			if err != nil {
 				continue
 			}
-
-			stat, ok := info.Sys().(*syscall.Stat_t)
-			if !ok {
-				continue
-			}
-
-			// Must not be owned by current user (can't hijack yourself)
-			if int(stat.Uid) == uid {
-				continue
-			}
-
-			if userCtx.CanWrite(int(stat.Uid), int(stat.Gid), stat.Mode) {
-				targetUsername := CachedUserName(int(stat.Uid))
-				results = append(results, SessionHijackResult{
-					Path:          path,
-					TargetUser:    targetUsername,
-					IsDangerous:   true,
-					Reason:        fmt.Sprintf("Tmux socket writable — can hijack session of user %s", targetUsername),
-					Remediation:   fmt.Sprintf("chmod 0700 $(dirname %s) && chmod 0600 %s", path, path),
-					ComplianceTag: "CIS-Linux-5.4.1 / NIST-AC-3",
-				})
+			if res, ok := checkSessionSocket(entry.Path, info, userCtx, "Tmux"); ok {
+				results = append(results, res)
 			}
 		}
 	}
+	return results
+}
 
-	// Check /var/run/screen/ (screen sockets)
-	screenDir := "/var/run/screen"
-	if info, err := os.Stat(screenDir); err == nil && info.IsDir() {
-		entries, err := os.ReadDir(screenDir)
-		if err == nil {
-			for _, entry := range entries {
-				if !entry.IsDir() {
-					continue
-				}
-				// Skip current user's own screen directory (e.g. S-username or S-uid)
-				if entry.Name() == username || entry.Name() == "S-"+username || entry.Name() == strconv.Itoa(uid) || entry.Name() == "S-"+strconv.Itoa(uid) {
-					continue
-				}
+// auditScreenDir inspects a screen socket root directory (e.g. /var/run/screen)
+// and returns findings for writable sockets owned by other users.
+func auditScreenDir(screenDir string, userCtx *UserContext) []SessionHijackResult {
+	if userCtx == nil {
+		return nil
+	}
+	info, err := os.Stat(screenDir)
+	if err != nil || !info.IsDir() {
+		return nil
+	}
+	entries, err := os.ReadDir(screenDir)
+	if err != nil {
+		return nil
+	}
+	var results []SessionHijackResult
+	for _, entry := range entries {
+		if !entry.IsDir() || isOwnScreenDir(entry.Name(), userCtx.Username, userCtx.UID) {
+			continue
+		}
+		userDir := filepath.Join(screenDir, entry.Name())
+		results = append(results, auditScreenUserDir(userDir, userCtx)...)
+	}
+	return results
+}
 
-				userDir := filepath.Join(screenDir, entry.Name())
-				sockEntries, err := os.ReadDir(userDir)
-				if err != nil {
-					continue
-				}
-				for _, sock := range sockEntries {
-					sockPath := filepath.Join(userDir, sock.Name())
-					sockInfo, err := os.Stat(sockPath)
-					if err != nil {
-						continue
-					}
-					stat, ok := sockInfo.Sys().(*syscall.Stat_t)
-					if !ok {
-						continue
-					}
-
-					// Must not be owned by current user
-					if int(stat.Uid) == uid {
-						continue
-					}
-
-					if userCtx.CanWrite(int(stat.Uid), int(stat.Gid), stat.Mode) {
-						targetUsername := CachedUserName(int(stat.Uid))
-						results = append(results, SessionHijackResult{
-							Path:          sockPath,
-							TargetUser:    targetUsername,
-							IsDangerous:   true,
-							Reason:        fmt.Sprintf("Screen socket writable — can hijack session of user %s", targetUsername),
-							Remediation:   fmt.Sprintf("chmod 0700 $(dirname %s) && chmod 0600 %s", sockPath, sockPath),
-							ComplianceTag: "CIS-Linux-5.4.1 / NIST-AC-3",
-						})
-					}
-				}
-			}
+// auditScreenUserDir scans a single user's screen socket directory for writable sockets.
+func auditScreenUserDir(userDir string, userCtx *UserContext) []SessionHijackResult {
+	if userCtx == nil {
+		return nil
+	}
+	sockEntries, err := os.ReadDir(userDir)
+	if err != nil {
+		return nil
+	}
+	var results []SessionHijackResult
+	for _, sock := range sockEntries {
+		sockPath := filepath.Join(userDir, sock.Name())
+		sockInfo, err := os.Stat(sockPath)
+		if err != nil {
+			continue
+		}
+		if res, ok := checkSessionSocket(sockPath, sockInfo, userCtx, "Screen"); ok {
+			results = append(results, res)
 		}
 	}
-
-	return results, nil
+	return results
 }

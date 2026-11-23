@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #243 — M13.6 (Batch B, 6/9): Decompose `ScanSessionHijack` (`scanners/sessions.go`, `scanners/sessions_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Sixth Batch B decomposition in **Milestone M13** (`T3.0.4`, `T3.1.B3`, `R13/R14`) — shrinks `ScanSessionHijack` from 112 lines to 12 lines by unifying tmux/screen socket permission checks and removes `scanners/sessions.go:ScanSessionHijack 112` from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M13.6 — `ScanSessionHijack` Decomposition (`scanners/sessions.go`, `scanners/sessions_test.go`, `scripts/length_baseline.txt`):** Extracted pure helpers `shouldSkipTmuxDir` (8L), `isOwnScreenDir` (4L), and shared nil-safe `checkSessionSocket` (21L, unifying duplicated tmux/screen `Stat_t` + `CanWrite` + result builder blocks), plus directory audit helpers `auditTmuxSockets` (25L), `auditScreenDir` (22L), and `auditScreenUserDir` (21L), reducing `ScanSessionHijack` from 112L to 12L while keeping `scanners/testdata/char_sessions.json` unchanged. Added `TestSessionsShouldSkipTmuxDir`, `TestSessionsIsOwnScreenDir`, `TestSessionsCheckSessionSocket`, and `TestSessionsAuditScreenDir` (`T3.0.4`, `T3.1.B3`). Removed `scanners/sessions.go:ScanSessionHijack 112` from `scripts/length_baseline.txt`.
+
+**Files changed:** `scanners/sessions.go`, `scanners/sessions_test.go`, `scripts/length_baseline.txt`, `CHANGELOG.md`
+
+---
+
 ### #242 — M13.5 (Batch B, 5/9): Decompose `scanSudoersDropinInternal` (`scanners/sudoers_dropin.go`, `scanners/sudoers_dropin_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Fifth Batch B decomposition in **Milestone M13** (`T3.0.1–T3.0.4`, `T3.1.B5`, `R13/R14`) — shrinks `scanSudoersDropinInternal` from 110 lines to 19 lines by unifying dir/file writability and drop-in result building and removes `scanners/sudoers_dropin.go:scanSudoersDropinInternal 110` from `scripts/length_baseline.txt` with zero golden or behavioral changes
 

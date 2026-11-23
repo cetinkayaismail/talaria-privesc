@@ -16,7 +16,6 @@ scanners/secrets.go:ScanSecrets 91
 scanners/secrets.go:ScanRootSecrets 90
 scanners/secrets.go:genericContentScan 122
 scanners/secrets.go:ScanMailSpools 86
-scanners/sessions.go:ScanSessionHijack 112
 scanners/shell_rc.go:scanShellRCInternal 138
 scanners/ssh_keys.go:ScanSSHKeys 190
 scanners/writeable.go:ScanWriteable 176
