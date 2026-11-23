@@ -167,192 +167,223 @@ func parseResolvSearchDomains(r io.Reader) []NetworkConnectionResult {
 	return results
 }
 
-func scanNetFile(filePath string, protocol string, inodeMap map[string]socketProcessInfo) []NetworkConnectionResult {
-	var results []NetworkConnectionResult
+// netPortInfo describes a well-known local service port and its base risk level.
+type netPortInfo struct {
+	name     string
+	baseRisk string
+}
 
+// knownNetPortRisks maps well-known local service ports to likely service names and base risk levels.
+var knownNetPortRisks = map[int]netPortInfo{
+	// LPE Gold Mine — always CRITICAL regardless of scope
+	3306:  {"MySQL", "CRITICAL"},
+	5432:  {"PostgreSQL", "CRITICAL"},
+	6379:  {"Redis", "CRITICAL"},
+	27017: {"MongoDB", "CRITICAL"},
+	2375:  {"Docker API (unauthenticated)", "CRITICAL"},
+	2376:  {"Docker API (TLS)", "CRITICAL"},
+	11211: {"Memcached", "CRITICAL"},
+	9000:  {"PHP-FPM", "CRITICAL"},
+	// HIGH base risk
+	2049: {"NFS", "HIGH"},
+	21:   {"FTP", "HIGH"},
+	23:   {"Telnet", "HIGH"},
+	512:  {"rexec", "HIGH"},
+	513:  {"rlogin", "HIGH"},
+	514:  {"rsh", "HIGH"},
+	// MEDIUM base risk
+	631:  {"CUPS (printing)", "MEDIUM"},
+	139:  {"Samba/NetBIOS", "MEDIUM"},
+	445:  {"SMB/Samba", "MEDIUM"},
+	111:  {"RPC/portmapper", "MEDIUM"},
+	25:   {"SMTP", "MEDIUM"},
+	110:  {"POP3", "MEDIUM"},
+	143:  {"IMAP", "MEDIUM"},
+	389:  {"LDAP", "MEDIUM"},
+	8080: {"HTTP Proxy/App", "MEDIUM"},
+	8443: {"HTTPS App", "MEDIUM"},
+	9090: {"Web App", "MEDIUM"},
+	5900: {"VNC", "MEDIUM"},
+	3389: {"RDP", "MEDIUM"},
+}
+
+// procNetEntry holds parsed fields from a single /proc/net/{tcp,tcp6,udp,udp6} line.
+type procNetEntry struct {
+	localIP    string
+	localPort  int
+	remoteIP   string
+	remotePort int
+	state      string
+	uid        int
+	inode      string
+}
+
+// scanNetFile opens a /proc/net/{tcp,tcp6,udp,udp6} file and parses its socket entries.
+func scanNetFile(filePath string, protocol string, inodeMap map[string]socketProcessInfo) []NetworkConnectionResult {
 	file, err := os.Open(filePath)
 	if err != nil {
-		return results
+		return nil
 	}
 	defer file.Close()
+	return parseProcNetReader(file, protocol, inodeMap)
+}
 
-	scanner := newLineScanner(file)
+// parseProcNetReader streams /proc/net/{tcp,udp}* lines from r and returns graded connection findings.
+func parseProcNetReader(r io.Reader, protocol string, inodeMap map[string]socketProcessInfo) []NetworkConnectionResult {
+	if r == nil {
+		return nil
+	}
+	var results []NetworkConnectionResult
+	scanner := newLineScanner(r)
 	isFirstLine := true
-
 	for scanner.Scan() {
 		if isFirstLine {
 			isFirstLine = false
 			continue
 		}
-
-		fields := strings.Fields(scanner.Text())
-		if len(fields) < 10 {
+		entry, ok := parseProcNetLine(scanner.Text(), protocol)
+		if !ok {
 			continue
 		}
-
-		localIP, localPort := parseAddr(fields[1], protocol)
-		remoteIP, remotePort := parseAddr(fields[2], protocol)
-		state := getConnectionState(fields[3])
-		uid, _ := strconv.Atoi(fields[7])
-
-		if state != "LISTEN" && state != "ESTABLISHED" {
-			continue
+		if res, keep := classifyProcNetEntry(entry, protocol, inodeMap); keep {
+			results = append(results, res)
 		}
-
-		// Skip outbound ephemeral client connections
-		if state == "ESTABLISHED" && localPort >= 32768 {
-			continue
-		}
-
-		// Skip common benign ports
-		if localPort == 22 || localPort == 80 || localPort == 443 {
-			continue
-		}
-
-		// 1. Resolve Process Name and PID via Inode
-		procName := "unknown"
-		procPID := 0
-		if len(fields) >= 10 {
-			inode := fields[9]
-			if info, ok := inodeMap[inode]; ok {
-				procName = info.Name
-				procPID = info.PID
-			}
-		}
-
-		// 2. Port-to-Service map: used when process name is unknown
-		//    Format: port → {likely service name, base risk level}
-		//    Base risk: "CRITICAL", "HIGH", "MEDIUM", "LOW"
-		type portInfo struct {
-			name     string
-			baseRisk string
-		}
-		portMap := map[int]portInfo{
-			// LPE Gold Mine — always CRITICAL regardless of scope
-			3306:  {"MySQL", "CRITICAL"},
-			5432:  {"PostgreSQL", "CRITICAL"},
-			6379:  {"Redis", "CRITICAL"},
-			27017: {"MongoDB", "CRITICAL"},
-			2375:  {"Docker API (unauthenticated)", "CRITICAL"},
-			2376:  {"Docker API (TLS)", "CRITICAL"},
-			11211: {"Memcached", "CRITICAL"},
-			9000:  {"PHP-FPM", "CRITICAL"},
-			// HIGH base risk
-			2049: {"NFS", "HIGH"},
-			21:   {"FTP", "HIGH"},
-			23:   {"Telnet", "HIGH"},
-			512:  {"rexec", "HIGH"},
-			513:  {"rlogin", "HIGH"},
-			514:  {"rsh", "HIGH"},
-			// MEDIUM base risk
-			631:  {"CUPS (printing)", "MEDIUM"},
-			139:  {"Samba/NetBIOS", "MEDIUM"},
-			445:  {"SMB/Samba", "MEDIUM"},
-			111:  {"RPC/portmapper", "MEDIUM"},
-			25:   {"SMTP", "MEDIUM"},
-			110:  {"POP3", "MEDIUM"},
-			143:  {"IMAP", "MEDIUM"},
-			389:  {"LDAP", "MEDIUM"},
-			8080: {"HTTP Proxy/App", "MEDIUM"},
-			8443: {"HTTPS App", "MEDIUM"},
-			9090: {"Web App", "MEDIUM"},
-			5900: {"VNC", "MEDIUM"},
-			3389: {"RDP", "MEDIUM"},
-		}
-
-		svc, known := portMap[localPort]
-		if known && procName == "unknown" {
-			procName = fmt.Sprintf("unknown (likely: %s)", svc.name)
-		}
-
-		// 3. Three-layer risk grading
-		//    Layer 1 — Base risk from service type
-		//    Layer 2 — Scope modifier: 0.0.0.0/:: bumps risk up one level
-		//    Layer 3 — Context: localhost root listener is always at least HIGH
-
-		baseRisk := "INFO"
-		if known {
-			baseRisk = svc.baseRisk
-		} else if uid == 0 {
-			baseRisk = "MEDIUM" // Unknown root service — default medium
-		}
-
-		// Layer 2: scope modifier
-		isExposedAll := (localIP == "0.0.0.0" || localIP == "::") && state == "LISTEN"
-		isLocalhost := (localIP == "127.0.0.1" || localIP == "::1") && state == "LISTEN"
-
-		// Ephemeral high ports on 0.0.0.0 → skip (dynamic RPC/NFS helper ports)
-		if isExposedAll && localPort >= 32768 {
-			continue
-		}
-
-		// Non-root, non-known-service, not exposed → skip (noise)
-		if !known && uid != 0 && !isExposedAll && !isLocalhost {
-			continue
-		}
-
-		finalRisk := baseRisk
-		reason := ""
-
-		switch baseRisk {
-		case "CRITICAL":
-			if isLocalhost {
-				reason = fmt.Sprintf("LPE Gold Mine: %s on localhost contains credentials or exploitable logic.", svc.name)
-			} else {
-				reason = fmt.Sprintf("EXPOSED LPE Gold Mine: %s exposed on all interfaces — credentials or exploitable logic accessible from network.", svc.name)
-			}
-		case "HIGH":
-			if isExposedAll {
-				finalRisk = "CRITICAL" // HIGH service on all interfaces → promote to CRITICAL
-				reason = fmt.Sprintf("High-risk service (%s) exposed on all interfaces — direct attack surface from network.", svc.name)
-			} else {
-				reason = fmt.Sprintf("High-risk service (%s) listening locally.", svc.name)
-			}
-		case "MEDIUM":
-			if isExposedAll && uid == 0 {
-				finalRisk = "HIGH" // MEDIUM root service on all interfaces → promote to HIGH
-				reason = fmt.Sprintf("Root-owned service (%s) exposed on all interfaces — misconfig may enable lateral movement.", svc.name)
-			} else if isLocalhost && uid == 0 {
-				reason = fmt.Sprintf("Root-owned %s on localhost — check for local exploitation or credential exposure.", svc.name)
-			} else {
-				reason = fmt.Sprintf("Service (%s) listening — review configuration.", svc.name)
-			}
-		default: // INFO / unknown
-			if isExposedAll && uid == 0 {
-				finalRisk = "MEDIUM"
-				reason = "Unknown root service exposed on all interfaces — review manually."
-			} else if isLocalhost && uid == 0 {
-				finalRisk = "MEDIUM"
-				reason = "Unknown root service on localhost — review manually."
-			} else {
-				// Not interesting enough — skip
-				continue
-			}
-		}
-
-		isDangerous := finalRisk == "CRITICAL" || finalRisk == "HIGH"
-		remediation := ""
-		if isDangerous || isExposedAll {
-			remediation = fmt.Sprintf("Bind service on port %d to 127.0.0.1 or configure host firewall (iptables/nftables)", localPort)
-		}
-
-		results = append(results, NetworkConnectionResult{
-			Protocol:      protocol,
-			LocalAddr:     localIP,
-			LocalPort:     localPort,
-			RemoteAddr:    remoteIP,
-			RemotePort:    remotePort,
-			State:         state,
-			PID:           procPID,
-			ProcessName:   procName,
-			IsDangerous:   isDangerous,
-			RiskLevel:     finalRisk,
-			Reason:        reason,
-			Remediation:   remediation,
-			ComplianceTag: "CIS-Linux-2.1.1 / NIST-SC-7",
-		})
 	}
 	return results
+}
+
+// parseProcNetLine parses a single data line from /proc/net/{tcp,tcp6,udp,udp6}.
+func parseProcNetLine(line, protocol string) (procNetEntry, bool) {
+	fields := strings.Fields(line)
+	if len(fields) < 10 {
+		return procNetEntry{}, false
+	}
+	localIP, localPort := parseAddr(fields[1], protocol)
+	remoteIP, remotePort := parseAddr(fields[2], protocol)
+	uid, _ := strconv.Atoi(fields[7])
+	return procNetEntry{
+		localIP:    localIP,
+		localPort:  localPort,
+		remoteIP:   remoteIP,
+		remotePort: remotePort,
+		state:      getConnectionState(fields[3]),
+		uid:        uid,
+		inode:      fields[9],
+	}, true
+}
+
+// classifyProcNetEntry filters and risk-grades a parsed /proc/net socket entry.
+func classifyProcNetEntry(entry procNetEntry, protocol string, inodeMap map[string]socketProcessInfo) (NetworkConnectionResult, bool) {
+	if entry.state != "LISTEN" && entry.state != "ESTABLISHED" {
+		return NetworkConnectionResult{}, false
+	}
+	// Skip outbound ephemeral client connections
+	if entry.state == "ESTABLISHED" && entry.localPort >= 32768 {
+		return NetworkConnectionResult{}, false
+	}
+	// Skip common benign ports
+	if entry.localPort == 22 || entry.localPort == 80 || entry.localPort == 443 {
+		return NetworkConnectionResult{}, false
+	}
+
+	procName := "unknown"
+	procPID := 0
+	if info, ok := inodeMap[entry.inode]; ok {
+		procName = info.Name
+		procPID = info.PID
+	}
+
+	svc, known := knownNetPortRisks[entry.localPort]
+	if known && procName == "unknown" {
+		procName = fmt.Sprintf("unknown (likely: %s)", svc.name)
+	}
+
+	baseRisk := "INFO"
+	if known {
+		baseRisk = svc.baseRisk
+	} else if entry.uid == 0 {
+		baseRisk = "MEDIUM" // Unknown root service — default medium
+	}
+
+	isExposedAll := (entry.localIP == "0.0.0.0" || entry.localIP == "::") && entry.state == "LISTEN"
+	isLocalhost := (entry.localIP == "127.0.0.1" || entry.localIP == "::1") && entry.state == "LISTEN"
+
+	// Ephemeral high ports on 0.0.0.0 → skip (dynamic RPC/NFS helper ports)
+	if isExposedAll && entry.localPort >= 32768 {
+		return NetworkConnectionResult{}, false
+	}
+	// Non-root, non-known-service, not exposed → skip (noise)
+	if !known && entry.uid != 0 && !isExposedAll && !isLocalhost {
+		return NetworkConnectionResult{}, false
+	}
+
+	finalRisk, reason, ok := gradeNetConnectionRisk(baseRisk, svc.name, entry.uid, isExposedAll, isLocalhost)
+	if !ok {
+		return NetworkConnectionResult{}, false
+	}
+
+	isDangerous := finalRisk == "CRITICAL" || finalRisk == "HIGH"
+	remediation := ""
+	if isDangerous || isExposedAll {
+		remediation = fmt.Sprintf("Bind service on port %d to 127.0.0.1 or configure host firewall (iptables/nftables)", entry.localPort)
+	}
+
+	return NetworkConnectionResult{
+		Protocol:      protocol,
+		LocalAddr:     entry.localIP,
+		LocalPort:     entry.localPort,
+		RemoteAddr:    entry.remoteIP,
+		RemotePort:    entry.remotePort,
+		State:         entry.state,
+		PID:           procPID,
+		ProcessName:   procName,
+		IsDangerous:   isDangerous,
+		RiskLevel:     finalRisk,
+		Reason:        reason,
+		Remediation:   remediation,
+		ComplianceTag: "CIS-Linux-2.1.1 / NIST-SC-7",
+	}, true
+}
+
+// gradeNetConnectionRisk computes the final risk level and reason for a socket entry.
+func gradeNetConnectionRisk(baseRisk, svcName string, uid int, isExposedAll, isLocalhost bool) (finalRisk, reason string, ok bool) {
+	finalRisk = baseRisk
+	switch baseRisk {
+	case "CRITICAL":
+		if isLocalhost {
+			reason = fmt.Sprintf("LPE Gold Mine: %s on localhost contains credentials or exploitable logic.", svcName)
+		} else {
+			reason = fmt.Sprintf("EXPOSED LPE Gold Mine: %s exposed on all interfaces — credentials or exploitable logic accessible from network.", svcName)
+		}
+	case "HIGH":
+		if isExposedAll {
+			finalRisk = "CRITICAL" // HIGH service on all interfaces → promote to CRITICAL
+			reason = fmt.Sprintf("High-risk service (%s) exposed on all interfaces — direct attack surface from network.", svcName)
+		} else {
+			reason = fmt.Sprintf("High-risk service (%s) listening locally.", svcName)
+		}
+	case "MEDIUM":
+		if isExposedAll && uid == 0 {
+			finalRisk = "HIGH" // MEDIUM root service on all interfaces → promote to HIGH
+			reason = fmt.Sprintf("Root-owned service (%s) exposed on all interfaces — misconfig may enable lateral movement.", svcName)
+		} else if isLocalhost && uid == 0 {
+			reason = fmt.Sprintf("Root-owned %s on localhost — check for local exploitation or credential exposure.", svcName)
+		} else {
+			reason = fmt.Sprintf("Service (%s) listening — review configuration.", svcName)
+		}
+	default: // INFO / unknown
+		if isExposedAll && uid == 0 {
+			finalRisk = "MEDIUM"
+			reason = "Unknown root service exposed on all interfaces — review manually."
+		} else if isLocalhost && uid == 0 {
+			finalRisk = "MEDIUM"
+			reason = "Unknown root service on localhost — review manually."
+		} else {
+			// Not interesting enough — skip
+			return "", "", false
+		}
+	}
+	return finalRisk, reason, true
 }
 
 type socketProcessInfo struct {

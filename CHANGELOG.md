@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #256 — M14.9 (Batch A, 9/10): Decompose `scanNetFile` (`scanners/network.go`, `scanners/network_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Ninth Batch A decomposition in **Milestone M14** (`T3.0.1–T3.0.4`, `T3.1.A2`, `R13/R14`) — shrinks `scanNetFile` from 187 lines to 8 lines via hoisted port-risk lookup table, streaming `io.Reader` parser, and 3-layer risk classifier and removes `scanners/network.go:scanNetFile 187` from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M14.9 — `scanNetFile` Decomposition (`scanners/network.go`, `scanners/network_test.go`, `scripts/length_baseline.txt`):** Hoisted `netPortInfo` and `knownNetPortRisks` (27 ports) out of the per-line scan loop; added `procNetEntry` struct, pure parser `parseProcNetLine` (18L), `gradeNetConnectionRisk` (39L), `classifyProcNetEntry` (71L), and nil-safe streaming `io.Reader` scanner `parseProcNetReader` (22L, backed by `newLineScanner`), reducing `scanNetFile` from 187L to 8L. Added `TestParseProcNetLine`, `TestGradeNetConnectionRisk`, and `TestParseProcNetReader`. Removed `scanners/network.go:scanNetFile 187` from `scripts/length_baseline.txt`.
+
+**Files changed:** `scanners/network.go`, `scanners/network_test.go`, `scripts/length_baseline.txt`, `CHANGELOG.md`
+
+---
+
 ### #255 — M14.8 (Batch A, 8/10): Decompose `scanners/writeable.go` (`ScanWriteable`, `ScanMotdProfiledHijack`)
 **Impact:** 🔧 Eighth Batch A decomposition in **Milestone M14** (`T3.0.4`, `T3.0.6–T3.0.7`, `T3.1.A3`, `R13/R14`) — shrinks `ScanWriteable` (`176L -> 9L`) and `ScanMotdProfiledHijack` (`107L -> 3L`) via hoisted target tables and pure DAC/executable/path classifiers and removes both `scanners/writeable.go` entries from `scripts/length_baseline.txt` with zero golden or behavioral changes
 

@@ -728,3 +728,330 @@ func testNetworkEnvT31C7(t *testing.T) {
 		t.Errorf("scanResolvConf(missing) expected empty, got %d", len(got))
 	}
 }
+
+// TestParseProcNetLine verifies /proc/net line parsing across IPv4, IPv6, states, malformed, and truncated inputs (T3.0.1, T3.0.3, T3.1.A2).
+func TestParseProcNetLine(t *testing.T) {
+	tests := []struct {
+		name       string
+		line       string
+		protocol   string
+		wantOK     bool
+		wantLocal  string
+		wantPort   int
+		wantRemote string
+		wantRPort  int
+		wantState  string
+		wantUID    int
+		wantInode  string
+	}{
+		{
+			name:       "ipv4_localhost_mysql",
+			line:       "   0: 0100007F:0CEA 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 1001 1",
+			protocol:   "tcp",
+			wantOK:     true,
+			wantLocal:  "127.0.0.1",
+			wantPort:   3306,
+			wantRemote: "0.0.0.0",
+			wantRPort:  0,
+			wantState:  "LISTEN",
+			wantUID:    0,
+			wantInode:  "1001",
+		},
+		{
+			name:       "ipv4_all_interfaces_redis",
+			line:       "   1: 00000000:18EB 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 9999 1",
+			protocol:   "tcp",
+			wantOK:     true,
+			wantLocal:  "0.0.0.0",
+			wantPort:   6379,
+			wantRemote: "0.0.0.0",
+			wantRPort:  0,
+			wantState:  "LISTEN",
+			wantUID:    1000,
+			wantInode:  "9999",
+		},
+		{
+			name:       "ipv6_all_interfaces",
+			line:       "   2: 00000000000000000000000000000000:1F90 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 2001 1",
+			protocol:   "tcp6",
+			wantOK:     true,
+			wantLocal:  "::",
+			wantPort:   8080,
+			wantRemote: "::",
+			wantRPort:  0,
+			wantState:  "LISTEN",
+			wantUID:    0,
+			wantInode:  "2001",
+		},
+		{
+			name:       "ipv6_localhost",
+			line:       "   3: 00000000000000000000000000000001:0CEA 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 2002 1",
+			protocol:   "tcp6",
+			wantOK:     true,
+			wantLocal:  "::1",
+			wantPort:   3306,
+			wantRemote: "::",
+			wantRPort:  0,
+			wantState:  "LISTEN",
+			wantUID:    0,
+			wantInode:  "2002",
+		},
+		{
+			name:       "time_wait_state_06",
+			line:       "   4: 0100007F:0CEA 0100007F:1234 06 00000000:00000000 00:00000000 00000000     0        0 2004 1",
+			protocol:   "tcp",
+			wantOK:     true,
+			wantLocal:  "127.0.0.1",
+			wantPort:   3306,
+			wantRemote: "127.0.0.1",
+			wantRPort:  4660,
+			wantState:  "TIME_WAIT",
+			wantUID:    0,
+			wantInode:  "2004",
+		},
+		{
+			name:       "malformed_hex",
+			line:       "   5: ZZZZZZZZ:GGGG 00000000:0000 ZZ 00000000:00000000 00:00000000 00000000   abc        0 3001 1",
+			protocol:   "tcp",
+			wantOK:     true,
+			wantLocal:  "<nil>",
+			wantPort:   0,
+			wantRemote: "0.0.0.0",
+			wantRPort:  0,
+			wantState:  "UNKNOWN",
+			wantUID:    0,
+			wantInode:  "3001",
+		},
+		{
+			name:     "truncated_under_10_fields",
+			line:     "   6: 0100007F:0CEA 00000000:0000 0A 00000000:00000000 00:00000000 00000000 0",
+			protocol: "tcp",
+			wantOK:   false,
+		},
+		{
+			name:     "empty_line",
+			line:     "",
+			protocol: "tcp",
+			wantOK:   false,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := parseProcNetLine(tc.line, tc.protocol)
+			if ok != tc.wantOK {
+				t.Fatalf("parseProcNetLine ok = %v, want %v", ok, tc.wantOK)
+			}
+			if !ok {
+				return
+			}
+			if got.localIP != tc.wantLocal || got.localPort != tc.wantPort {
+				t.Errorf("local = %s:%d, want %s:%d", got.localIP, got.localPort, tc.wantLocal, tc.wantPort)
+			}
+			if got.remoteIP != tc.wantRemote || got.remotePort != tc.wantRPort {
+				t.Errorf("remote = %s:%d, want %s:%d", got.remoteIP, got.remotePort, tc.wantRemote, tc.wantRPort)
+			}
+			if got.state != tc.wantState || got.uid != tc.wantUID || got.inode != tc.wantInode {
+				t.Errorf("state/uid/inode = %q/%d/%q, want %q/%d/%q", got.state, got.uid, got.inode, tc.wantState, tc.wantUID, tc.wantInode)
+			}
+		})
+	}
+}
+
+// TestGradeNetConnectionRisk verifies all branches of the three-layer risk grading matrix (T3.0.4, T3.1.A2).
+func TestGradeNetConnectionRisk(t *testing.T) {
+	tests := []struct {
+		name         string
+		baseRisk     string
+		svcName      string
+		uid          int
+		isExposedAll bool
+		isLocalhost  bool
+		wantRisk     string
+		wantReason   string
+		wantOK       bool
+	}{
+		{
+			name:        "critical_localhost",
+			baseRisk:    "CRITICAL",
+			svcName:     "MySQL",
+			uid:         0,
+			isLocalhost: true,
+			wantRisk:    "CRITICAL",
+			wantReason:  "LPE Gold Mine: MySQL on localhost contains credentials or exploitable logic.",
+			wantOK:      true,
+		},
+		{
+			name:         "critical_exposed",
+			baseRisk:     "CRITICAL",
+			svcName:      "Redis",
+			uid:          0,
+			isExposedAll: true,
+			wantRisk:     "CRITICAL",
+			wantReason:   "EXPOSED LPE Gold Mine: Redis exposed on all interfaces — credentials or exploitable logic accessible from network.",
+			wantOK:       true,
+		},
+		{
+			name:         "high_exposed_promotes_to_critical",
+			baseRisk:     "HIGH",
+			svcName:      "NFS",
+			uid:          0,
+			isExposedAll: true,
+			wantRisk:     "CRITICAL",
+			wantReason:   "High-risk service (NFS) exposed on all interfaces — direct attack surface from network.",
+			wantOK:       true,
+		},
+		{
+			name:        "high_local",
+			baseRisk:    "HIGH",
+			svcName:     "FTP",
+			uid:         0,
+			isLocalhost: true,
+			wantRisk:    "HIGH",
+			wantReason:  "High-risk service (FTP) listening locally.",
+			wantOK:      true,
+		},
+		{
+			name:         "medium_root_exposed_promotes_to_high",
+			baseRisk:     "MEDIUM",
+			svcName:      "HTTP Proxy/App",
+			uid:          0,
+			isExposedAll: true,
+			wantRisk:     "HIGH",
+			wantReason:   "Root-owned service (HTTP Proxy/App) exposed on all interfaces — misconfig may enable lateral movement.",
+			wantOK:       true,
+		},
+		{
+			name:        "medium_root_localhost",
+			baseRisk:    "MEDIUM",
+			svcName:     "",
+			uid:         0,
+			isLocalhost: true,
+			wantRisk:    "MEDIUM",
+			wantReason:  "Root-owned  on localhost — check for local exploitation or credential exposure.",
+			wantOK:      true,
+		},
+		{
+			name:         "medium_non_root",
+			baseRisk:     "MEDIUM",
+			svcName:      "Web App",
+			uid:          1000,
+			isExposedAll: true,
+			wantRisk:     "MEDIUM",
+			wantReason:   "Service (Web App) listening — review configuration.",
+			wantOK:       true,
+		},
+		{
+			name:         "info_unknown_root_exposed",
+			baseRisk:     "INFO",
+			svcName:      "",
+			uid:          0,
+			isExposedAll: true,
+			wantRisk:     "MEDIUM",
+			wantReason:   "Unknown root service exposed on all interfaces — review manually.",
+			wantOK:       true,
+		},
+		{
+			name:        "info_unknown_root_localhost",
+			baseRisk:    "INFO",
+			svcName:     "",
+			uid:         0,
+			isLocalhost: true,
+			wantRisk:    "MEDIUM",
+			wantReason:  "Unknown root service on localhost — review manually.",
+			wantOK:      true,
+		},
+		{
+			name:         "info_unknown_non_root_skipped",
+			baseRisk:     "INFO",
+			svcName:      "",
+			uid:          1000,
+			isExposedAll: true,
+			wantOK:       false,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			gotRisk, gotReason, gotOK := gradeNetConnectionRisk(tc.baseRisk, tc.svcName, tc.uid, tc.isExposedAll, tc.isLocalhost)
+			if gotOK != tc.wantOK {
+				t.Fatalf("ok = %v, want %v", gotOK, tc.wantOK)
+			}
+			if !gotOK {
+				return
+			}
+			if gotRisk != tc.wantRisk {
+				t.Errorf("finalRisk = %q, want %q", gotRisk, tc.wantRisk)
+			}
+			if gotReason != tc.wantReason {
+				t.Errorf("reason = %q, want %q", gotReason, tc.wantReason)
+			}
+		})
+	}
+}
+
+// TestParseProcNetReader verifies streaming reader boundaries, filtering, and IPv6 handling (T3.0.1-T3.0.4, T3.1.A2).
+func TestParseProcNetReader(t *testing.T) {
+	header := "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n"
+
+	t.Run("nil_reader", func(t *testing.T) {
+		if got := parseProcNetReader(nil, "tcp", nil); len(got) != 0 {
+			t.Fatalf("expected 0 results for nil reader, got %d", len(got))
+		}
+	})
+
+	t.Run("empty_and_header_only", func(t *testing.T) {
+		if got := parseProcNetReader(strings.NewReader(""), "tcp", nil); len(got) != 0 {
+			t.Errorf("expected 0 results for empty reader, got %d", len(got))
+		}
+		if got := parseProcNetReader(strings.NewReader(header), "tcp", nil); len(got) != 0 {
+			t.Errorf("expected 0 results for header-only reader, got %d", len(got))
+		}
+	})
+
+	t.Run("crlf_oversized_and_non_utf8", func(t *testing.T) {
+		hugeLine := strings.Repeat("A", 75*1024) + "\n"
+		dirtyLine := "\x00\xff\xfe\x01\x02\x03\n"
+		mysqlCRLF := "   0: 0100007F:0CEA 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 1001 1\r\n"
+		got := parseProcNetReader(strings.NewReader(header+hugeLine+dirtyLine+mysqlCRLF), "tcp", map[string]socketProcessInfo{
+			"1001": {Name: "mysqld", PID: 4242},
+		})
+		if len(got) != 1 {
+			t.Fatalf("expected 1 result, got %d: %+v", len(got), got)
+		}
+		if got[0].LocalPort != 3306 || got[0].ProcessName != "mysqld" || got[0].RiskLevel != "CRITICAL" {
+			t.Errorf("unexpected result: %+v", got[0])
+		}
+	})
+
+	t.Run("filtered_ports_and_ephemeral", func(t *testing.T) {
+		body := strings.Join([]string{
+			// ESTABLISHED ephemeral port 40000 (0x9C40) -> skipped
+			"   0: 0100007F:9C40 0100007F:0050 01 00000000:00000000 00:00000000 00000000     0        0 2001 1",
+			// Benign ports 22, 80, 443 -> skipped
+			"   1: 00000000:0016 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 2002 1",
+			"   2: 00000000:0050 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 2003 1",
+			"   3: 00000000:01BB 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 2004 1",
+			// Exposed 0.0.0.0 on port >= 32768 (0x8000) -> skipped
+			"   4: 00000000:8000 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 2005 1",
+			"",
+		}, "\n")
+		if got := parseProcNetReader(strings.NewReader(header+body), "tcp", nil); len(got) != 0 {
+			t.Fatalf("expected 0 results for filtered ports, got %d: %+v", len(got), got)
+		}
+	})
+
+	t.Run("ipv6_listener", func(t *testing.T) {
+		line := "   0: 00000000000000000000000000000000:18EB 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 3001 1\n"
+		got := parseProcNetReader(strings.NewReader(header+line), "tcp6", nil)
+		if len(got) != 1 {
+			t.Fatalf("expected 1 ipv6 result, got %d: %+v", len(got), got)
+		}
+		if got[0].Protocol != "tcp6" || got[0].LocalAddr != "::" || got[0].LocalPort != 6379 {
+			t.Errorf("unexpected ipv6 address/port: %+v", got[0])
+		}
+		if got[0].RiskLevel != "CRITICAL" || !got[0].IsDangerous || got[0].ProcessName != "unknown (likely: Redis)" {
+			t.Errorf("unexpected ipv6 grading: %+v", got[0])
+		}
+	})
+}
