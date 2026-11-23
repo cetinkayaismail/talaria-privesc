@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #255 — M14.8 (Batch A, 8/10): Decompose `scanners/writeable.go` (`ScanWriteable`, `ScanMotdProfiledHijack`)
+**Impact:** 🔧 Eighth Batch A decomposition in **Milestone M14** (`T3.0.4`, `T3.0.6–T3.0.7`, `T3.1.A3`, `R13/R14`) — shrinks `ScanWriteable` (`176L -> 9L`) and `ScanMotdProfiledHijack` (`107L -> 3L`) via hoisted target tables and pure DAC/executable/path classifiers and removes both `scanners/writeable.go` entries from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M14.8 — `scanners/writeable.go` Decomposition (`scanners/writeable.go`, `scanners/writeable_test.go`, `scripts/length_baseline.txt`):** Hoisted `writeableDangerousBinaries`, `writeableTempDirs`, `writeableSensitiveRootFiles`, `motdHijackTarget`, and `defaultMotdHijackTargets` to package level; extracted `isUserOwnedTempPath` (11L), `isWriteableExecutable` (14L), `classifyWritableSUID` (14L), `classifyWritableOtherUser` (36L), `classifyWritableRootFile` (53L), and `evaluateWriteableEntry` (45L) from `ScanWriteable` (9L); extracted `checkMotdHijackPath` (35L), `auditMotdHijackTarget` (21L), `checkWritableEtcProfile` (28L), and `scanMotdProfiledHijackInternal` (12L) from `ScanMotdProfiledHijack` (3L). Added `TestIsUserOwnedTempPath`, `TestClassifyWritableRootFile`, `TestClassifyWritableOtherUser`, and `TestScanMotdProfiledHijackInternal` (`-race -count=20` clean). Removed both `scanners/writeable.go` entries from `scripts/length_baseline.txt`.
+
+**Files changed:** `scanners/writeable.go`, `scanners/writeable_test.go`, `scripts/length_baseline.txt`, `CHANGELOG.md`
+
+---
+
 ### #254 — M14.7 (Batch A, 7/10): Decompose `ScanPAM` (`scanners/pam.go`, `scanners/pam_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Seventh Batch A decomposition in **Milestone M14** (`T3.0.1–T3.0.4`, `T3.0.6`, `T3.1.A5`, `R13/R14`) — shrinks `ScanPAM` from 157 lines to 3 lines (with `scanPAMInternal` at 18 lines) via pure `io.Reader` PAM directive parser and target/finding helpers and removes `scanners/pam.go:ScanPAM 157` from `scripts/length_baseline.txt` with zero golden or behavioral changes
 

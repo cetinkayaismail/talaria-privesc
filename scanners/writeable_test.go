@@ -620,3 +620,272 @@ func testWriteableAuxiliaryScanners(t *testing.T) {
 		t.Errorf("ScanMotdProfiledHijack returned unexpected error: %v", err)
 	}
 }
+
+// TestIsUserOwnedTempPath tests temp-directory ownership filtering (T3.0.4 / T3.0.6).
+func TestIsUserOwnedTempPath(t *testing.T) {
+	const currentUID = 1000
+	cases := []struct {
+		name     string
+		path     string
+		ownerUID int
+		want     bool
+	}{
+		{"tmp_owned_by_current", "/tmp/mine", currentUID, true},
+		{"tmp_owned_by_root", "/tmp/rootfile", 0, false},
+		{"var_tmp_owned_by_current", "/var/tmp/mine", currentUID, true},
+		{"dev_shm_owned_by_current", "/dev/shm/mine", currentUID, true},
+		{"opt_owned_by_current", "/opt/mine", currentUID, false},
+		{"tmp_prefix_lookalike", "/tmp2/mine", currentUID, false},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := isUserOwnedTempPath(tc.path, tc.ownerUID, currentUID); got != tc.want {
+				t.Errorf("isUserOwnedTempPath(%q, %d, %d) = %v; want %v", tc.path, tc.ownerUID, currentUID, got, tc.want)
+			}
+		})
+	}
+}
+
+// TestClassifyWritableRootFile tests root-owned file classification and branch precedence (T3.0.4 / T3.0.6).
+func TestClassifyWritableRootFile(t *testing.T) {
+	cases := []struct {
+		name         string
+		path         string
+		isExecutable bool
+		wantOK       bool
+		wantRisk     string
+		wantReason   string
+	}{
+		{
+			name:         "root_executable_critical",
+			path:         "/usr/local/bin/custom_helper",
+			isExecutable: true,
+			wantOK:       true,
+			wantRisk:     "CRITICAL",
+			wantReason:   "Root-owned executable is writable. Critical privilege escalation vector.",
+		},
+		{
+			name:         "sensitive_sudoers_critical",
+			path:         "/etc/sudoers",
+			isExecutable: false,
+			wantOK:       true,
+			wantRisk:     "CRITICAL",
+			wantReason:   "Critical system file is world-writable. High risk of system compromise.",
+		},
+		{
+			name:         "sudoers_dropin_critical",
+			path:         "/etc/sudoers.d/custom",
+			isExecutable: false,
+			wantOK:       true,
+			wantRisk:     "CRITICAL",
+			wantReason:   "Critical system file is world-writable. High risk of system compromise.",
+		},
+		{
+			name:         "executable_bash_high",
+			path:         "/usr/local/bin/bash",
+			isExecutable: true,
+			wantOK:       true,
+			wantRisk:     "HIGH",
+			wantReason:   "Root-owned executable is writable. Critical privilege escalation vector.",
+		},
+		{
+			name:         "non_executable_bash_ignored",
+			path:         "/etc/bash",
+			isExecutable: false,
+			wantOK:       false,
+		},
+		{
+			name:         "benign_motd_ignored",
+			path:         "/etc/motd",
+			isExecutable: false,
+			wantOK:       false,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := classifyWritableRootFile(tc.path, tc.isExecutable)
+			if ok != tc.wantOK {
+				t.Fatalf("classifyWritableRootFile(%q, %v) ok = %v; want %v", tc.path, tc.isExecutable, ok, tc.wantOK)
+			}
+			if !tc.wantOK {
+				return
+			}
+			if got.RiskLevel != tc.wantRisk {
+				t.Errorf("RiskLevel = %q; want %q", got.RiskLevel, tc.wantRisk)
+			}
+			if got.Reason != tc.wantReason {
+				t.Errorf("Reason = %q; want %q", got.Reason, tc.wantReason)
+			}
+			if got.Type != "Writable (Root)" || got.OwnerUID != 0 || !got.IsDangerous {
+				t.Errorf("unexpected result metadata: %+v", got)
+			}
+		})
+	}
+}
+
+// TestClassifyWritableOtherUser tests other-user writable file risk classification (T3.0.4 / T3.0.6).
+func TestClassifyWritableOtherUser(t *testing.T) {
+	cases := []struct {
+		name          string
+		path          string
+		ownerUID      int
+		isExecutable  bool
+		wantRisk      string
+		wantDangerous bool
+	}{
+		{"non_exec_plain", "/var/data/notes.txt", 1001, false, "MEDIUM", false},
+		{"exec_script", "/var/data/deploy.sh", 1002, true, "HIGH", true},
+		{"dangerous_name_vim", "/var/data/vim_helper.cfg", 1003, false, "HIGH", true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := classifyWritableOtherUser(tc.path, tc.ownerUID, tc.isExecutable)
+			if got.RiskLevel != tc.wantRisk {
+				t.Errorf("RiskLevel = %q; want %q", got.RiskLevel, tc.wantRisk)
+			}
+			if got.IsDangerous != tc.wantDangerous {
+				t.Errorf("IsDangerous = %v; want %v", got.IsDangerous, tc.wantDangerous)
+			}
+			if got.Type != "Writable (Other User)" || got.OwnerUID != tc.ownerUID || got.CurrentUserOwns {
+				t.Errorf("unexpected result metadata: %+v", got)
+			}
+		})
+	}
+}
+
+// TestScanMotdProfiledHijackInternal tests profile.d, update-motd.d, symlink skipping, and /etc/profile (T3.0.7 / T3.1.A3).
+func TestScanMotdProfiledHijackInternal(t *testing.T) {
+	InitUserContext()
+	origCtx := cachedUserCtx
+	testUID := os.Getuid()
+	testGID := os.Getgid()
+	if testUID == 0 {
+		testUID = 65534
+		testGID = 65534
+	}
+	cachedUserCtx = &UserContext{
+		UID:  testUID,
+		GID:  testGID,
+		GIDs: map[int]bool{testGID: true},
+	}
+	t.Cleanup(func() {
+		cachedUserCtx = origCtx
+	})
+
+	tmpDir := t.TempDir()
+	profileDir := filepath.Join(tmpDir, "profile.d")
+	motdDir := filepath.Join(tmpDir, "update-motd.d")
+	if err := os.MkdirAll(profileDir, 0777); err != nil {
+		t.Fatalf("mkdir profile.d: %v", err)
+	}
+	_ = os.Chmod(profileDir, 0777)
+	if err := os.MkdirAll(motdDir, 0755); err != nil {
+		t.Fatalf("mkdir update-motd.d: %v", err)
+	}
+
+	profileScript := filepath.Join(profileDir, "01-custom.sh")
+	if err := os.WriteFile(profileScript, []byte("#!/bin/sh\necho hi\n"), 0777); err != nil {
+		t.Fatalf("write profile script: %v", err)
+	}
+	_ = os.Chmod(profileScript, 0777)
+
+	outsideTarget := filepath.Join(tmpDir, "outside.sh")
+	if err := os.WriteFile(outsideTarget, []byte("#!/bin/sh\n"), 0777); err != nil {
+		t.Fatalf("write outside target: %v", err)
+	}
+	_ = os.Chmod(outsideTarget, 0777)
+	symlinkPath := filepath.Join(profileDir, "99-link.sh")
+	if err := os.Symlink(outsideTarget, symlinkPath); err != nil {
+		t.Fatalf("create symlink: %v", err)
+	}
+
+	motdScript := filepath.Join(motdDir, "00-header")
+	if err := os.WriteFile(motdScript, []byte("#!/bin/sh\n"), 0444); err != nil {
+		t.Fatalf("write motd script: %v", err)
+	}
+	_ = os.Chmod(motdScript, 0444)
+	if err := os.Chmod(motdDir, 0555); err != nil {
+		t.Fatalf("chmod motdDir 0555: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = os.Chmod(motdDir, 0755)
+	})
+
+	targets := []motdHijackTarget{
+		{
+			path:       profileDir,
+			dirType:    "Writable profile.d Directory",
+			fileType:   "Writable profile.d Script",
+			dirReason:  defaultMotdHijackTargets[0].dirReason,
+			fileReason: defaultMotdHijackTargets[0].fileReason,
+		},
+		{
+			path:       motdDir,
+			dirType:    "Writable update-motd.d Directory",
+			fileType:   "Writable update-motd.d Script",
+			dirReason:  defaultMotdHijackTargets[1].dirReason,
+			fileReason: defaultMotdHijackTargets[1].fileReason,
+		},
+	}
+
+	writableProfile := filepath.Join(tmpDir, "profile_rw")
+	if err := os.WriteFile(writableProfile, []byte("# rw\n"), 0666); err != nil {
+		t.Fatalf("write writable profile: %v", err)
+	}
+	_ = os.Chmod(writableProfile, 0666)
+
+	results, err := scanMotdProfiledHijackInternal(targets, writableProfile)
+	if err != nil {
+		t.Fatalf("scanMotdProfiledHijackInternal error: %v", err)
+	}
+	assertMotdHijackFindings(t, results, profileDir, profileScript, motdDir, symlinkPath, writableProfile)
+
+	roProfile := filepath.Join(tmpDir, "profile_ro")
+	if err := os.WriteFile(roProfile, []byte("# ro\n"), 0444); err != nil {
+		t.Fatalf("write ro profile: %v", err)
+	}
+	_ = os.Chmod(roProfile, 0444)
+
+	roResults, err := scanMotdProfiledHijackInternal(nil, roProfile)
+	if err != nil {
+		t.Fatalf("scanMotdProfiledHijackInternal(ro) error: %v", err)
+	}
+	if len(roResults) != 0 {
+		t.Errorf("expected 0 findings for read-only profile, got %d: %+v", len(roResults), roResults)
+	}
+}
+
+// assertMotdHijackFindings verifies expected positive and negative findings for TestScanMotdProfiledHijackInternal.
+func assertMotdHijackFindings(t *testing.T, results []WriteableResult, profileDir, profileScript, motdDir, symlinkPath, writableProfile string) {
+	t.Helper()
+	hasDir, hasScript, hasProfile := false, false, false
+	for _, r := range results {
+		switch {
+		case r.Path == profileDir && r.Type == "Writable profile.d Directory":
+			hasDir = true
+		case r.Path == profileScript && r.Type == "Writable profile.d Script":
+			hasScript = true
+			if !r.IsExecutable {
+				t.Errorf("profile script %s: expected IsExecutable true", r.Path)
+			}
+		case r.Path == writableProfile && r.Type == "Writable /etc/profile":
+			hasProfile = true
+			if r.IsExecutable {
+				t.Errorf("writable profile %s: expected IsExecutable false", r.Path)
+			}
+		case r.Path == symlinkPath:
+			t.Errorf("symlink %s should have been skipped", symlinkPath)
+		case strings.HasPrefix(r.Path, motdDir):
+			t.Errorf("non-writable motd path %s should not be flagged", r.Path)
+		}
+		if r.RiskLevel != "CRITICAL" {
+			t.Errorf("expected CRITICAL risk for %s, got %q", r.Path, r.RiskLevel)
+		}
+	}
+	if !hasDir || !hasScript || !hasProfile {
+		t.Errorf("missing expected findings: dir=%v script=%v profile=%v (got %+v)", hasDir, hasScript, hasProfile, results)
+	}
+}
