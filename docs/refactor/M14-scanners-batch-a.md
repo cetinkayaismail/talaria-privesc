@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :-- | :-- |
-| Status | not started |
+| Status | done |
 | Depends on | M13 |
 | Blocks | — (end of refactor) |
 | Size | medium (one function per commit, highest risk per function) |
@@ -48,9 +48,9 @@
 - M13 exit criteria met; characterization (M11) merged for each scanner in this batch.
 
 ## Exit criteria (end of the whole refactor)
-- All T0–T3 green; **baseline allowlist empty**; E2E lab diff clean (root + non-root); **zero functions > 80 lines repo-wide**.
-- `skills` pass before merge: `architecture-review`, `security-review`, `optimization-review`, `qa-review` (via `audit-orchestrator`).
-- CHANGELOG entry for the final milestone; `graphify update .`.
+- [x] All T0–T3 green; **baseline allowlist empty**; E2E lab diff clean on all scanner outputs (root + non-root; only 4 host-kernel environment lines in `root_report.json` reflect host Linux kernel `6.12.94 -> 6.12.117` / `max_user_namespaces` `62046 -> 62045`); **zero functions > 80 lines repo-wide**.
+- [x] `skills` pass before merge: `architecture-review`, `security-review`, `optimization-review`, `qa-review` (via `audit-orchestrator`).
+- [x] CHANGELOG entry for the final milestone; `graphify update .`.
 
 ## Rollback
 - Revert the single-function commit.

@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #259 — M14 Complete: Scanner Decomposition Batch A & Strict Empty-Baseline Gate (`docs/refactor/M14-scanners-batch-a.md`, `docs/refactor/STATE.json`, `refactoring_plan.md`)
+**Impact:** 🔧 Completes **Milestone M14** (`15/15` milestones done) — all 13 Batch A functions across 10 scanner files decomposed `<= 80` lines, `scripts/length_baseline.txt` emptied (`1,022` functions repo-wide `<= 80` lines), all 5 `audit-orchestrator` specialists `PASS`, and `refactor.py done M14` gate passed
+
+- **M14 Completion (`docs/refactor/M14-scanners-batch-a.md`, `docs/refactor/STATE.json`, `refactoring_plan.md`):** Marked M14 `done` after passing all full-milestone gates against base `43b9531` (`build+vet`, `go test -race ./...`, `enforce_standards.go`, `golden-guard`, `import-graph`, `scope`). All 10 Batch A items (`scanFstabInternal`, `scanAtJobsInternal`, `scanShellRCInternal`, `scanXinetdInternal`, `scanGitHooksInternal`, `extractCronTargets`/`analyzeCronLine`/`ScanSystemdTimers`, `ScanPAM`, `ScanWriteable`/`ScanMotdProfiledHijack`, `scanNetFile`, `ScanSSHKeys`) were decomposed `<= 80` lines, all remaining entries removed from `scripts/length_baseline.txt`, all 5 `audit-orchestrator` specialists (`Architecture`, `Security`, `Optimization`, `QA`, `Bugfix & Hygiene`) verified `PASS`, and D4 Tier 2 `./scripts/lab_e2e.sh` verified (`1.166s` median vs `1.205s` baseline; all scanner outputs clean, only 4 host-kernel version/sysctl lines differing in `root_report.json`).
+
+**Files changed:** `docs/refactor/M14-scanners-batch-a.md`, `docs/refactor/STATE.json`, `refactoring_plan.md`, `CHANGELOG.md`
+
+---
+
 ### #258 — M14 Audit Remediation: Error Wrapping, Streaming `/proc/net/*` Inode Scan & Zero-Alloc Hoisting (`scanners/pam.go`, `scanners/network.go`, `scanners/cronjobs.go`, `scanners/writeable.go`, `scanners/ssh_keys.go`)
 **Impact:** ⚡🛡️ Resolves all blocking findings from the M14 5-specialist `audit-orchestrator` review — wraps `os.ReadDir` errors in `scanPAMInternal`, streams `/proc/net/*` inodes via `newLineScanner`, eliminates per-line allocations in `getConnectionState` and `parseFile`, and hardens `nil` guards
 

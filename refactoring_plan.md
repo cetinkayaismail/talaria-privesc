@@ -177,7 +177,7 @@ Recommendation: proceed ONLY after M00–M02 exit criteria are green
 | M11 | Scanner characterization tests (Wave 1, Wave 2) | Phase 0 §0.5 | M00 | L (parallel) | none | ☑ | [M11](docs/refactor/M11-scanner-characterization.md) |
 | M12 | Scanner decomposition Batch C + shared Phase 3 method | Phase 3 §3.0–3.1 C | M10, M11 | M | none | ☑ | [M12](docs/refactor/M12-scanners-batch-c.md) |
 | M13 | Scanner decomposition Batch B | Phase 3 §3.1 B | M12 | M | none | ☑ | [M13](docs/refactor/M13-scanners-batch-b.md) |
-| M14 | Scanner decomposition Batch A + strict (empty-baseline) gate | Phase 3 §3.1 A | M13 | M | none | ☐ | [M14](docs/refactor/M14-scanners-batch-a.md) |
+| M14 | Scanner decomposition Batch A + strict (empty-baseline) gate | Phase 3 §3.1 A | M13 | M | none | ☑ | [M14](docs/refactor/M14-scanners-batch-a.md) |
 
 Status legend: ☐ not started · ◐ in progress · ☑ done (record the merge commit/tag next to it).
 
