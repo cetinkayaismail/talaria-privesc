@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #248 — M14.1 (Batch A, 1/10): Decompose `scanFstabInternal` (`scanners/fstab.go`, `scanners/fstab_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 First Batch A decomposition in **Milestone M14** (`T3.0.1–T3.0.4`, `T3.1.A10`, `R13/R14`) — shrinks `scanFstabInternal` from 132 lines to 16 lines via pure `io.Reader` parser and mount-option classifiers and removes `scanners/fstab.go:scanFstabInternal 132` from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M14.1 — `scanFstabInternal` Decomposition (`scanners/fstab.go`, `scanners/fstab_test.go`, `scripts/length_baseline.txt`):** Extracted `fstabEntry` struct, pure parsers `parseFstabLine` (34L) and `parseFstabEntries` (13L, nil-safe on `io.Reader`, backed by `newLineScanner`), pure classifiers `classifyUserMountOption` (26L) and `classifyMissingNoSuid` (29L), `auditBindMountSource` (30L), and `evaluateFstabEntry` (13L), reducing `scanFstabInternal` from 132L to 16L while preserving identical output. Added `TestParseFstabEntries`, `TestClassifyFstabEntries`, `TestFstabBindMountSource`, and `TestScanFstabInternalMissingFile` (`T3.0.1–T3.0.4`, `T3.1.A10`). Removed `scanners/fstab.go:scanFstabInternal 132` from `scripts/length_baseline.txt`.
+
+**Files changed:** `scanners/fstab.go`, `scanners/fstab_test.go`, `scripts/length_baseline.txt`, `CHANGELOG.md`
+
+---
+
 ### #247 — M13 Complete: Scanner Decomposition Batch B (`docs/refactor/M13-scanners-batch-b.md`, `docs/refactor/STATE.json`, `refactoring_plan.md`)
 **Impact:** 🔧 Completes **Milestone M13** (all 14 Batch B functions across 9 scanner files decomposed `<= 80` lines) with full `refactor.py done M13` gate pass (`build+vet`, `go test -race ./...`, `enforce_standards.go`, `golden-guard`, `import-graph`, `scope`)
 

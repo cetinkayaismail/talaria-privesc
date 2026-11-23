@@ -4,7 +4,6 @@ scanners/at_jobs.go:scanAtJobsInternal 136
 scanners/cronjobs.go:extractCronTargets 103
 scanners/cronjobs.go:analyzeCronLine 137
 scanners/cronjobs.go:ScanSystemdTimers 130
-scanners/fstab.go:scanFstabInternal 132
 scanners/git_hooks.go:scanGitHooksInternal 160
 scanners/network.go:scanNetFile 187
 scanners/pam.go:ScanPAM 157
