@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -28,6 +29,10 @@ func TestPolkit(t *testing.T) {
 	t.Run("T0.5.8_HostSmokeTest", testPolkitHostSmokeTest)
 	t.Run("T0.5.9_DACAndFileModes", testPolkitDACAndFileModes)
 	t.Run("T0.5.10_ResultLevelGolden", testPolkitResultLevelGolden)
+	t.Run("T3.0.4_ExtractPolkitActionAndMatches", testPolkitExtractActionAndMatchesT304)
+	t.Run("T3.0.4_IsPrivilegedPolkitSubject", testPolkitPrivilegedSubjectT304)
+	t.Run("T3.0.4_FormatPolkitAuthorized", testPolkitFormatAuthorizedT304)
+	t.Run("T3.1.B8_AuditRuleBlockDirectAndEdge", testPolkitAuditRuleBlockT31B8)
 }
 
 // normalizePolkitResult strips host-dependent temp paths for deterministic assertions.
@@ -656,5 +661,181 @@ func testPolkitResultLevelGolden(t *testing.T) {
 	wantStr := strings.TrimSpace(string(wantBytes))
 	if gotStr != wantStr {
 		t.Fatalf("golden mismatch for %s:\n--- GOT ---\n%s\n--- WANT ---\n%s", goldenPath, gotStr, wantStr)
+	}
+}
+
+// testPolkitExtractActionAndMatchesT304 tests extractPolkitAction and extractPolkitMatches directly (T3.0.4).
+func testPolkitExtractActionAndMatchesT304(t *testing.T) {
+	actionCases := []struct {
+		name  string
+		block string
+		want  string
+	}{
+		{name: "empty_block", block: "", want: "Any Action"},
+		{name: "no_action_check", block: "return polkit.Result.YES;", want: "Any Action"},
+		{name: "double_quote_eq", block: `if (action.id == "org.foo.bar")`, want: "org.foo.bar"},
+		{name: "single_quote_strict", block: `if (action.id === 'org.foo.baz')`, want: "org.foo.baz"},
+		{name: "regex_double_quote", block: `if (action.id =~ "org.foo.*")`, want: "org.foo.*"},
+		{name: "regex_single_quote", block: `if (action.id =~ 'org.bar.*')`, want: "org.bar.*"},
+		{name: "crlf_and_tabs", block: "\tif\t(action.id\t==\r\n\t\"org.crlf.act\")", want: "org.crlf.act"},
+		{name: "double_quote_precedence", block: `action.id === 'first' || action.id == "second"`, want: "second"},
+	}
+	for _, tc := range actionCases {
+		t.Run("action_"+tc.name, func(t *testing.T) {
+			if got := extractPolkitAction(tc.block); got != tc.want {
+				t.Errorf("extractPolkitAction() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+
+	matchBlock := `subject.isInGroup('sq_grp') || subject.isInGroup("dq_grp") || subject.user === 'bob' || subject.user == "alice"`
+	gotGroups := extractPolkitMatches(matchBlock, groupPattern, groupPatternSq)
+	wantGroups := []string{"dq_grp", "sq_grp"}
+	if !reflect.DeepEqual(gotGroups, wantGroups) {
+		t.Errorf("extractPolkitMatches(groups) = %v, want %v", gotGroups, wantGroups)
+	}
+
+	gotUsers := extractPolkitMatches(matchBlock, userPattern, userPatternSq)
+	wantUsers := []string{"alice", "bob"}
+	if !reflect.DeepEqual(gotUsers, wantUsers) {
+		t.Errorf("extractPolkitMatches(users) = %v, want %v", gotUsers, wantUsers)
+	}
+
+	if gotNone := extractPolkitMatches("no matches here", groupPattern, groupPatternSq); gotNone != nil {
+		t.Errorf("extractPolkitMatches(empty) = %v, want nil", gotNone)
+	}
+}
+
+// testPolkitPrivilegedSubjectT304 tests isPrivilegedPolkitSubject boundary conditions (T3.0.4).
+func testPolkitPrivilegedSubjectT304(t *testing.T) {
+	cases := []struct {
+		name   string
+		groups []string
+		users  []string
+		want   bool
+	}{
+		{name: "empty_unconditional", groups: nil, users: nil, want: false},
+		{name: "group_wheel", groups: []string{"wheel"}, want: true},
+		{name: "group_sudo_upper", groups: []string{"SUDO"}, want: true},
+		{name: "group_adm_mixed_case", groups: []string{"Adm"}, want: true},
+		{name: "group_root", groups: []string{"root"}, want: true},
+		{name: "group_systemd_journal_case", groups: []string{"Systemd-Journal"}, want: true},
+		{name: "group_admin", groups: []string{"admin"}, want: true},
+		{name: "group_non_privileged", groups: []string{"devops"}, want: false},
+		{name: "mixed_privileged_and_non_privileged", groups: []string{"wheel", "devops"}, want: false},
+		{name: "user_root", users: []string{"root"}, want: true},
+		{name: "user_root_uppercase_not_whitelisted", users: []string{"ROOT"}, want: false},
+		{name: "user_non_root", users: []string{"alice"}, want: false},
+		{name: "privileged_group_and_root_user", groups: []string{"wheel"}, users: []string{"root"}, want: true},
+		{name: "privileged_group_and_non_root_user", groups: []string{"wheel"}, users: []string{"alice"}, want: false},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := isPrivilegedPolkitSubject(tc.groups, tc.users); got != tc.want {
+				t.Errorf("isPrivilegedPolkitSubject(%v, %v) = %v, want %v", tc.groups, tc.users, got, tc.want)
+			}
+		})
+	}
+}
+
+// testPolkitFormatAuthorizedT304 tests formatPolkitAuthorized formatting (T3.0.4).
+func testPolkitFormatAuthorizedT304(t *testing.T) {
+	cases := []struct {
+		name   string
+		groups []string
+		users  []string
+		want   string
+	}{
+		{name: "empty_any_user", want: "Any User"},
+		{name: "single_group", groups: []string{"devops"}, want: "Group: devops"},
+		{name: "single_user", users: []string{"alice"}, want: "User: alice"},
+		{name: "multiple_groups_and_users", groups: []string{"devops", "docker"}, users: []string{"alice", "bob"}, want: "Group: devops, Group: docker, User: alice, User: bob"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := formatPolkitAuthorized(tc.groups, tc.users); got != tc.want {
+				t.Errorf("formatPolkitAuthorized(%v, %v) = %q, want %q", tc.groups, tc.users, got, tc.want)
+			}
+		})
+	}
+}
+
+// testPolkitAuditRuleBlockT31B8 tests auditRuleBlock positive, negative, and edge inputs (T3.1.B8).
+func testPolkitAuditRuleBlockT31B8(t *testing.T) {
+	cases := []struct {
+		name           string
+		block          string
+		wantNil        bool
+		wantAction     string
+		wantAuthorized string
+	}{
+		{
+			name:           "positive_unconditional_yes",
+			block:          `function(action, subject) { return polkit.Result.YES; }`,
+			wantAction:     "Any Action",
+			wantAuthorized: "Any User",
+		},
+		{
+			name:           "positive_auth_self_keep_group",
+			block:          `function(action, subject) { if (action.id == "org.test.keep" && subject.isInGroup("builders")) { return polkit.Result.AUTH_SELF_KEEP; } }`,
+			wantAction:     "org.test.keep",
+			wantAuthorized: "Group: builders",
+		},
+		{
+			name:    "negative_auth_admin",
+			block:   `function(action, subject) { if (action.id == "org.test.admin") { return polkit.Result.AUTH_ADMIN; } }`,
+			wantNil: true,
+		},
+		{
+			name:    "negative_wheel_group",
+			block:   `function(action, subject) { if (action.id == "org.test.wheel" && subject.isInGroup("WHEEL")) { return polkit.Result.YES; } }`,
+			wantNil: true,
+		},
+		{
+			name:    "negative_empty",
+			block:   "",
+			wantNil: true,
+		},
+		{
+			name:           "edge_crlf_and_tabs",
+			block:          "(\r\n\tfunction(action, subject) {\r\n\t\tif (action.id === 'org.edge.crlf' && subject.user == \"deploy\") {\r\n\t\t\treturn polkit.Result.YES;\r\n\t\t}\r\n\t}\r\n)",
+			wantAction:     "org.edge.crlf",
+			wantAuthorized: "User: deploy",
+		},
+		{
+			name:           "edge_non_utf8_and_nul",
+			block:          "(\x00\xff\xfe if (action.id == \"org.edge.bin\") { return polkit.Result.YES; })",
+			wantAction:     "org.edge.bin",
+			wantAuthorized: "Any User",
+		},
+		{
+			name:           "edge_gt_64kib_block",
+			block:          fmt.Sprintf("(function(action, subject) { var pad = \"%s\"; if (action.id == \"org.edge.big\" && subject.isInGroup('ops')) { return polkit.Result.YES; } })", strings.Repeat("A", 70000)),
+			wantAction:     "org.edge.big",
+			wantAuthorized: "Group: ops",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := auditRuleBlock(tc.block, "/etc/polkit-1/rules.d/test.rules")
+			if tc.wantNil {
+				if got != nil {
+					t.Fatalf("expected nil, got %+v", got)
+				}
+				return
+			}
+			if got == nil {
+				t.Fatalf("expected non-nil finding, got nil")
+			}
+			if got.Action != tc.wantAction {
+				t.Errorf("Action = %q, want %q", got.Action, tc.wantAction)
+			}
+			if got.Authorized != tc.wantAuthorized {
+				t.Errorf("Authorized = %q, want %q", got.Authorized, tc.wantAuthorized)
+			}
+		})
 	}
 }

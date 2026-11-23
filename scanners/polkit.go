@@ -24,6 +24,16 @@ var (
 	reMultiComment  = regexp.MustCompile(`/\*[\s\S]*?\*/`)
 )
 
+// standardPrivilegedGroups lists standard administrative groups whose passwordless rules are expected.
+var standardPrivilegedGroups = map[string]bool{
+	"root":            true,
+	"sudo":            true,
+	"wheel":           true,
+	"admin":           true,
+	"systemd-journal": true,
+	"adm":             true,
+}
+
 // ScanPolkitRules audits custom rules in /etc/polkit-1/rules.d/
 func ScanPolkitRules() ([]PolkitRuleResult, error) {
 	var results []PolkitRuleResult
@@ -129,97 +139,69 @@ func extractJavaScriptBlock(content string, start int) (string, int) {
 	return "", start + 1
 }
 
-// auditRuleBlock evaluates an isolated callback function block for security flaws
-func auditRuleBlock(block string, filePath string) *PolkitRuleResult {
-	// Look for yes/auth resolutions.
-	// If it doesn't return YES or AUTH_SELF_KEEP, it's not granting privilege
-	hasYes := strings.Contains(block, "polkit.Result.YES")
-	hasAuthSelfKeep := strings.Contains(block, "polkit.Result.AUTH_SELF_KEEP")
-
-	if !hasYes && !hasAuthSelfKeep {
-		return nil
-	}
-
-	// 1. Extract action ID check (supporting double and single quotes)
-	action := "Any Action"
+// extractPolkitAction extracts the action ID from a Polkit rule block, defaulting to "Any Action".
+func extractPolkitAction(block string) string {
 	if m := actionPattern.FindStringSubmatch(block); len(m) > 1 {
-		action = m[1]
-	} else if mSq := actionPatternSq.FindStringSubmatch(block); len(mSq) > 1 {
-		action = mSq[1]
+		return m[1]
 	}
+	if mSq := actionPatternSq.FindStringSubmatch(block); len(mSq) > 1 {
+		return mSq[1]
+	}
+	return "Any Action"
+}
 
-	// 2. Extract groups checked (subject.isInGroup)
-	var groups []string
-	for _, m := range groupPattern.FindAllStringSubmatch(block, -1) {
-		if len(m) > 1 {
-			groups = append(groups, m[1])
-		}
-	}
-	for _, m := range groupPatternSq.FindAllStringSubmatch(block, -1) {
-		if len(m) > 1 {
-			groups = append(groups, m[1])
-		}
-	}
-
-	// 3. Extract user checks (subject.user)
-	var users []string
-	for _, m := range userPattern.FindAllStringSubmatch(block, -1) {
-		if len(m) > 1 {
-			users = append(users, m[1])
-		}
-	}
-	for _, m := range userPatternSq.FindAllStringSubmatch(block, -1) {
-		if len(m) > 1 {
-			users = append(users, m[1])
-		}
-	}
-
-	// Whitelist: standard administration groups that are perfectly safe
-	standardPrivilegedGroups := map[string]bool{
-		"root": true, "sudo": true, "wheel": true, "admin": true,
-		"systemd-journal": true, "adm": true,
-	}
-
-	// Whitelist filtering (Zero False Positive Goal):
-	// If the rule restricts authorization to standard administrative groups/users, skip completely!
-	if len(groups) > 0 || len(users) > 0 {
-		allPrivileged := true
-		for _, g := range groups {
-			if !standardPrivilegedGroups[strings.ToLower(g)] {
-				allPrivileged = false
-				break
+// extractPolkitMatches collects capture group 1 values across patterns in order.
+func extractPolkitMatches(block string, patterns ...*regexp.Regexp) []string {
+	var matches []string
+	for _, pat := range patterns {
+		for _, m := range pat.FindAllStringSubmatch(block, -1) {
+			if len(m) > 1 {
+				matches = append(matches, m[1])
 			}
 		}
-		for _, u := range users {
-			if u != "root" {
-				allPrivileged = false
-				break
-			}
-		}
+	}
+	return matches
+}
 
-		if allPrivileged {
-			return nil // Perfectly normal administrative authorization, skip to avoid FPs
+// isPrivilegedPolkitSubject reports whether all matched subjects are standard administrative accounts.
+func isPrivilegedPolkitSubject(groups, users []string) bool {
+	if len(groups) == 0 && len(users) == 0 {
+		return false
+	}
+	for _, g := range groups {
+		if !standardPrivilegedGroups[strings.ToLower(g)] {
+			return false
 		}
 	}
-
-	// Build description
-	authorized := "Any User"
-	if len(groups) > 0 || len(users) > 0 {
-		var auths []string
-		for _, g := range groups {
-			auths = append(auths, "Group: "+g)
+	for _, u := range users {
+		if u != "root" {
+			return false
 		}
-		for _, u := range users {
-			auths = append(auths, "User: "+u)
-		}
-		authorized = strings.Join(auths, ", ")
 	}
+	return true
+}
 
+// formatPolkitAuthorized builds the human-readable authorized subject summary.
+func formatPolkitAuthorized(groups, users []string) string {
+	if len(groups) == 0 && len(users) == 0 {
+		return "Any User"
+	}
+	auths := make([]string, 0, len(groups)+len(users))
+	for _, g := range groups {
+		auths = append(auths, "Group: "+g)
+	}
+	for _, u := range users {
+		auths = append(auths, "User: "+u)
+	}
+	return strings.Join(auths, ", ")
+}
+
+// buildPolkitRuleResult constructs a PolkitRuleResult finding with reason and remediation.
+func buildPolkitRuleResult(filePath, action, authorized string) *PolkitRuleResult {
 	reason := "Allows passwordless authorization to action: " + action
 	if authorized == "Any User" {
 		reason = "CRITICAL: Unconditional root/action authorization granted to any user for: " + action
 	}
-
 	return &PolkitRuleResult{
 		FilePath:      filePath,
 		Action:        action,
@@ -229,6 +211,26 @@ func auditRuleBlock(block string, filePath string) *PolkitRuleResult {
 		Remediation:   fmt.Sprintf("chmod 0644 %s && replace polkit.Result.YES with polkit.Result.AUTH_ADMIN", filePath),
 		ComplianceTag: "CIS-Linux-5.3.5 / NIST-AC-6",
 	}
+}
+
+// auditRuleBlock evaluates an isolated callback function block for security flaws
+func auditRuleBlock(block string, filePath string) *PolkitRuleResult {
+	// Look for yes/auth resolutions.
+	// If it doesn't return YES or AUTH_SELF_KEEP, it's not granting privilege
+	if !strings.Contains(block, "polkit.Result.YES") && !strings.Contains(block, "polkit.Result.AUTH_SELF_KEEP") {
+		return nil
+	}
+
+	action := extractPolkitAction(block)
+	groups := extractPolkitMatches(block, groupPattern, groupPatternSq)
+	users := extractPolkitMatches(block, userPattern, userPatternSq)
+
+	if isPrivilegedPolkitSubject(groups, users) {
+		return nil // Perfectly normal administrative authorization, skip to avoid FPs
+	}
+
+	authorized := formatPolkitAuthorized(groups, users)
+	return buildPolkitRuleResult(filePath, action, authorized)
 }
 
 // stripComments removes JavaScript single and multi-line comments

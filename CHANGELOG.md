@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #240 — M13.3 (Batch B, 3/9): Decompose `auditRuleBlock` (`scanners/polkit.go`, `scanners/polkit_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Third Batch B decomposition in **Milestone M13** (`T3.0.4`, `T3.1.B8`, `R13/R14`) — shrinks `auditRuleBlock` from 100 lines to 18 lines via pure subject/action/whitelist helper extraction and removes `scanners/polkit.go:auditRuleBlock 100` from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M13.3 — `auditRuleBlock` Decomposition (`scanners/polkit.go`, `scanners/polkit_test.go`, `scripts/length_baseline.txt`):** Hoisted `standardPrivilegedGroups` to package level and extracted pure helpers `extractPolkitAction` (9L), `extractPolkitMatches` (11L, shared across group and user regex patterns), `isPrivilegedPolkitSubject` (16L), `formatPolkitAuthorized` (13L), and `buildPolkitRuleResult` (15L), reducing `auditRuleBlock` from 100L to 18L while keeping `scanners/testdata/char_polkit.json` unchanged. Added `T3.0.4` and `T3.1.B8` subtests (`T3.0.4_ExtractPolkitActionAndMatches`, `T3.0.4_IsPrivilegedPolkitSubject`, `T3.0.4_FormatPolkitAuthorized`, `T3.1.B8_AuditRuleBlockDirectAndEdge`). Removed `scanners/polkit.go:auditRuleBlock 100` from `scripts/length_baseline.txt`.
+
+**Files changed:** `scanners/polkit.go`, `scanners/polkit_test.go`, `scripts/length_baseline.txt`, `CHANGELOG.md`
+
+---
+
 ### #239 — M13.2 (Batch B, 2/9): Decompose `scanSnapAuditInternal` (`scanners/snap_audit.go`, `scanners/snap_audit_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Second Batch B decomposition in **Milestone M13** (`T3.0.1–T3.0.4`, `T3.1.B7`, `R13/R14`) — shrinks `scanSnapAuditInternal` from 103 lines to 8 lines via pure classifier and streaming `snap.yaml` parser extraction and removes `scanners/snap_audit.go:scanSnapAuditInternal 103` from `scripts/length_baseline.txt` with zero golden or behavioral changes
 
