@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #257 — M14.10 (Batch A, 10/10): Decompose `ScanSSHKeys` & Empty Function-Length Baseline (`scanners/ssh_keys.go`, `scanners/ssh_keys_test.go`, `scripts/length_baseline.txt`, `scripts/enforce_standards_test.go`)
+**Impact:** 🔧 Final Batch A decomposition in **Milestone M14** (`T3.0.1–T3.0.4`, `T3.0.6`, `T3.1.A1`, `T3.2.15`, `R13/R14`) — shrinks `ScanSSHKeys` from 190 lines to 3 lines (with `scanSSHKeysInternal` at 19 lines), streams key/authorized_keys files via `newLineScanner`, and empties `scripts/length_baseline.txt` so every function repo-wide is `<= 80` lines with zero golden or behavioral changes
+
+- **M14.10 — `ScanSSHKeys` Decomposition (`scanners/ssh_keys.go`, `scanners/ssh_keys_test.go`, `scripts/length_baseline.txt`, `scripts/enforce_standards_test.go`):** Extracted `collectSSHUserDirs` (19L), `resolveSSHDirOwner` (15L), nil-safe streaming `io.Reader` helpers `parsePrivateKeyHeader` (13L) and `countAuthorizedKeys` (14L), `isPrivateKeyFileName` (8L), `auditSSHPrivateKey` (29L), `auditSSHAuthorizedKeys` (24L), `auditUserSSHDir` (48L), `scanSSHHostKeys` (39L), `scanSSHAgentSocket` (18L), and `scanSSHKeysInternal` (19L), reducing `ScanSSHKeys` from 190L to 3L. Added `TestParsePrivateKeyHeader`, `TestCountAuthorizedKeys`, and `TestScanSSHKeysInternalVectors`. Removed the final entry `scanners/ssh_keys.go:ScanSSHKeys 190` from `scripts/length_baseline.txt` and updated `TestParseLengthBaseline` in `scripts/enforce_standards_test.go` to enforce the empty-baseline invariant (`T3.2.15`) while testing valid baseline parsing on a synthetic fixture (all 1,021 functions repo-wide `<= 80` lines).
+
+**Files changed:** `scanners/ssh_keys.go`, `scanners/ssh_keys_test.go`, `scripts/length_baseline.txt`, `scripts/enforce_standards_test.go`, `CHANGELOG.md`
+
+---
+
 ### #256 — M14.9 (Batch A, 9/10): Decompose `scanNetFile` (`scanners/network.go`, `scanners/network_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Ninth Batch A decomposition in **Milestone M14** (`T3.0.1–T3.0.4`, `T3.1.A2`, `R13/R14`) — shrinks `scanNetFile` from 187 lines to 8 lines via hoisted port-risk lookup table, streaming `io.Reader` parser, and 3-layer risk classifier and removes `scanners/network.go:scanNetFile 187` from `scripts/length_baseline.txt` with zero golden or behavioral changes
 

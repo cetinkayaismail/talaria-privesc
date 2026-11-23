@@ -593,12 +593,26 @@ func TestParseLengthBaseline(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to parse %s: %v", baselinePath, err)
 	}
-	if len(entries) == 0 {
-		t.Fatalf("expected baseline entries, got 0")
+	if len(entries) != 0 {
+		t.Fatalf("expected empty baseline after M14 strict gate, got %d entries", len(entries))
+	}
+
+	tmpDir := t.TempDir()
+
+	// Test valid baseline entry parsing
+	validFile := filepath.Join(tmpDir, "valid.txt")
+	if err := os.WriteFile(validFile, []byte("# comment\nscanners/foo.go:Bar 95\n"), 0600); err != nil {
+		t.Fatalf("failed to write valid baseline: %v", err)
+	}
+	parsed, err := parseLengthBaseline(validFile)
+	if err != nil {
+		t.Fatalf("failed to parse valid baseline: %v", err)
+	}
+	if got := parsed["scanners/foo.go:Bar"]; got != 95 {
+		t.Fatalf("expected entry scanners/foo.go:Bar=95, got %d", got)
 	}
 
 	// Test invalid entry format
-	tmpDir := t.TempDir()
 	badFile := filepath.Join(tmpDir, "bad.txt")
 	if err := os.WriteFile(badFile, []byte("invalid_line\n"), 0600); err != nil {
 		t.Fatalf("failed to write bad baseline: %v", err)
