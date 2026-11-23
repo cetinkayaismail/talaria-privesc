@@ -19,7 +19,6 @@ scanners/secrets.go:ScanMailSpools 86
 scanners/sessions.go:ScanSessionHijack 112
 scanners/shell_rc.go:scanShellRCInternal 138
 scanners/ssh_keys.go:ScanSSHKeys 190
-scanners/sudoers_dropin.go:scanSudoersDropinInternal 110
 scanners/writeable.go:ScanWriteable 176
 scanners/writeable.go:ScanMotdProfiledHijack 107
 scanners/xinetd.go:scanXinetdInternal 144

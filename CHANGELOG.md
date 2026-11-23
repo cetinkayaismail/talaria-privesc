@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #242 — M13.5 (Batch B, 5/9): Decompose `scanSudoersDropinInternal` (`scanners/sudoers_dropin.go`, `scanners/sudoers_dropin_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Fifth Batch B decomposition in **Milestone M13** (`T3.0.1–T3.0.4`, `T3.1.B5`, `R13/R14`) — shrinks `scanSudoersDropinInternal` from 110 lines to 19 lines by unifying dir/file writability and drop-in result building and removes `scanners/sudoers_dropin.go:scanSudoersDropinInternal 110` from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M13.5 — `scanSudoersDropinInternal` Decomposition (`scanners/sudoers_dropin.go`, `scanners/sudoers_dropin_test.go`, `scripts/length_baseline.txt`):** Extracted pure parser `parseSudoersInclude` (backed by `newLineScanner` with `nil`-reader guard and 5,000-line cap), shared nil-safe `isSudoersPathWritable`, `isIgnoredSudoersDropinName`, parameterized `buildSudoersDropinResult`, and `auditSudoersDropinFiles`, eliminating duplicated dir/file writability and finding-builder blocks and reducing `scanSudoersDropinInternal` from 110L to 19L. Added `TestSudoersDropinParseInclude`, `TestSudoersDropinHelpers`, and `TestSudoersDropinScenarios` (`T3.0.1–T3.0.4`, `T3.1.B5`). Removed `scanners/sudoers_dropin.go:scanSudoersDropinInternal 110` from `scripts/length_baseline.txt`.
+
+**Files changed:** `scanners/sudoers_dropin.go`, `scanners/sudoers_dropin_test.go`, `scripts/length_baseline.txt`, `CHANGELOG.md`
+
+---
+
 ### #241 — M13.4 (Batch B, 4/9): Decompose `auditHistoryLine` (`scanners/history.go`, `scanners/history_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Fourth Batch B decomposition in **Milestone M13** (`T3.0.1–T3.0.4`, `T3.1.B9`, `R13/R14`) — shrinks `auditHistoryLine` from 100 lines to 14 lines via pure matcher, FP-filter, and result-builder extraction and removes `scanners/history.go:auditHistoryLine 100` from `scripts/length_baseline.txt` with zero golden or behavioral changes
 
