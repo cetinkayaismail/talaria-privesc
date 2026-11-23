@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #247 — M13 Complete: Scanner Decomposition Batch B (`docs/refactor/M13-scanners-batch-b.md`, `docs/refactor/STATE.json`, `refactoring_plan.md`)
+**Impact:** 🔧 Completes **Milestone M13** (all 14 Batch B functions across 9 scanner files decomposed `<= 80` lines) with full `refactor.py done M13` gate pass (`build+vet`, `go test -race ./...`, `enforce_standards.go`, `golden-guard`, `import-graph`, `scope`)
+
+- **M13 Completion (`docs/refactor/M13-scanners-batch-b.md`, `docs/refactor/STATE.json`, `refactoring_plan.md`):** Marked M13 `done` after passing all full-milestone gates against base `b6eaaa3`. All 14 Batch B functions (`ScanSystemVersions`, `scanSnapAuditInternal`, `auditRuleBlock`, `auditHistoryLine`, `scanSudoersDropinInternal`, `ScanSessionHijack`, `ScanFilePermissionsExploit`, `ScanSecrets`, `ScanRootSecrets`, `genericContentScan`, `ScanMailSpools`, `ScanContainer`, `ScanDBusPolicy`, `parseDBusAllowRules`) were decomposed `<= 80` lines, removed from `scripts/length_baseline.txt`, verified with `T3.0.*` / `T3.1.B*` tests and unchanged characterization goldens, and transitioned `STATE.json` to `M14`.
+
+**Files changed:** `docs/refactor/M13-scanners-batch-b.md`, `docs/refactor/STATE.json`, `refactoring_plan.md`, `CHANGELOG.md`
+
+---
+
 ### #246 — M13.9 (Batch B, 9/9): Decompose `scanners/container.go` (`ScanContainer`, `ScanDBusPolicy`, `parseDBusAllowRules`)
 **Impact:** 🔧 Ninth and final Batch B decomposition in **Milestone M13** (`T3.0.1–T3.0.4`, `T3.1.B1`, `R13/R14`) — decomposes all 3 Batch B functions in `scanners/container.go` (`126L`/`113L`/`91L` -> `<= 45L` each) via pure container/D-Bus parsers and 4-tier policy classifier and removes all 3 entries from `scripts/length_baseline.txt` with zero golden or behavioral changes
 

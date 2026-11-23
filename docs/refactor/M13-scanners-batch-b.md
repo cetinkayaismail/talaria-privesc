@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :-- | :-- |
-| Status | not started |
+| Status | done |
 | Depends on | M12 (method established; baseline shrinking), M11 for each touched scanner |
 | Blocks | M14 |
 | Size | medium (one function per commit) |
@@ -50,7 +50,7 @@
 - M12 exit criteria met; M11 tests merged for each scanner touched here.
 
 ## Exit criteria
-- All Batch B functions ≤ 80 lines; T3.0.* and T3.1.B* green; baseline entries removed; changelog per commit.
+- [x] All Batch B functions ≤ 80 lines; T3.0.* and T3.1.B* green; baseline entries removed; changelog per commit.
 
 ## Rollback
 - Revert the single-function commit.

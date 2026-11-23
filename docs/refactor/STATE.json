@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "current": "M13",
- "next_subpart": "M13: - One scanner file per commit (Option B — functions in the same file grouped in one commit): `ScanSy",
+ "current": "M14",
+ "next_subpart": "M14: 1. One scanner file per commit (Option B — functions in the same file grouped in one commit): `scanF",
  "status": {
   "M00": "done",
   "M01": "done",
@@ -16,7 +16,7 @@
   "M10": "done",
   "M11": "done",
   "M12": "done",
-  "M13": "todo",
+  "M13": "done",
   "M14": "todo"
  },
  "base": {
@@ -32,7 +32,8 @@
   "M09": "b8f26d1",
   "M10": "0e9a8f9",
   "M11": "7fdebea",
-  "M12": "90f7174"
+  "M12": "90f7174",
+  "M13": "b6eaaa3"
  },
  "merge": {
   "M00": "8ce3c28",
@@ -47,7 +48,8 @@
   "M09": "c02e8f3",
   "M10": "7bd80e8",
   "M11": "5507fb0",
-  "M12": "1d47fec"
+  "M12": "1d47fec",
+  "M13": "ded3dd1"
  },
  "gaps": [
   "ssh_keys: isWritableBy S_IWOTH fallthrough; hardcoded /root,/home,/etc/ssh (M12)",
