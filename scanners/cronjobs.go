@@ -19,10 +19,22 @@ type CronJobResult = models.CronJobResult
 
 type SystemdTimerResult = models.SystemdTimerResult
 
+// cronMaintenanceSkipPatterns lists benign system maintenance cron jobs to skip.
+var cronMaintenanceSkipPatterns = []string{
+	"run-parts", "anacron", "popularity-contest", "checkarray",
+	"ua-reboot", "ubuntu-advantage", "apt", "dpkg", "update-notifier",
+}
+
+// cronDangerousEnvVars lists crontab environment assignments capable of hijacking root cron execution.
+var cronDangerousEnvVars = []string{"LD_PRELOAD", "LD_LIBRARY_PATH", "PATH", "SHELL"}
+
 // ScanCronJobs analyzes time-based execution for vulnerabilities
 func ScanCronJobs() ([]CronJobResult, error) {
 	var results []CronJobResult
 	userCtx := GetUserContext()
+	if userCtx == nil {
+		return results, nil
+	}
 	uid := userCtx.UID
 
 	// Search standard cron paths: /etc/crontab, /etc/cron.d,
@@ -65,12 +77,6 @@ func parseFile(filePath string, currentUID int) []CronJobResult {
 	}
 	defer file.Close()
 
-	// System maintenance cron jobs to skip (low priority)
-	skipPatterns := []string{
-		"run-parts", "anacron", "popularity-contest", "checkarray",
-		"ua-reboot", "ubuntu-advantage", "apt", "dpkg", "update-notifier",
-	}
-
 	scanner := newLineScanner(file)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
@@ -82,14 +88,13 @@ func parseFile(filePath string, currentUID int) []CronJobResult {
 		// instead of silently skipping them. LD_PRELOAD, LD_LIBRARY_PATH, PATH, SHELL
 		// in a writable crontab can be abused to hijack root cron job execution.
 		if strings.Contains(line, "=") {
-			dangerousEnvVars := []string{"LD_PRELOAD", "LD_LIBRARY_PATH", "PATH", "SHELL"}
 			parts := strings.SplitN(line, "=", 2)
 			envKey := strings.TrimSpace(parts[0])
 			envVal := ""
 			if len(parts) > 1 {
 				envVal = strings.TrimSpace(parts[1])
 			}
-			for _, dangerous := range dangerousEnvVars {
+			for _, dangerous := range cronDangerousEnvVars {
 				if strings.EqualFold(envKey, dangerous) {
 					// Check if the crontab file itself is writable by the current user
 					if info, statErr := os.Stat(filePath); statErr == nil {
@@ -116,7 +121,7 @@ func parseFile(filePath string, currentUID int) []CronJobResult {
 
 		// Skip system maintenance cron jobs
 		shouldSkip := false
-		for _, pattern := range skipPatterns {
+		for _, pattern := range cronMaintenanceSkipPatterns {
 			if strings.Contains(line, pattern) {
 				shouldSkip = true
 				break

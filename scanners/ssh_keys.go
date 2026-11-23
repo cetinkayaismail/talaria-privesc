@@ -300,6 +300,9 @@ func scanSSHAgentSocket(sock string, currentUID int, userGids map[int]bool) (SSH
 
 // isWritableBy returns true if the given file/dir is writable by the user with uid/gids
 func isWritableBy(info os.FileInfo, uid int, gids map[int]bool) bool {
+	if info == nil {
+		return false
+	}
 	stat, ok := info.Sys().(*syscall.Stat_t)
 	if !ok {
 		return false

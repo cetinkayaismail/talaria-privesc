@@ -262,6 +262,9 @@ func ScanSystemdGenerators() ([]WriteableResult, error) {
 	}
 
 	userCtx := GetUserContext()
+	if userCtx == nil {
+		return results, nil
+	}
 	uid := userCtx.UID
 
 	for _, path := range generatorPaths {
@@ -304,6 +307,9 @@ func ScanWritableServices() ([]WriteableResult, error) {
 	var results []WriteableResult
 
 	userCtx := GetUserContext()
+	if userCtx == nil {
+		return results, nil
+	}
 	uid := userCtx.UID
 
 	checkDir := func(root string) {

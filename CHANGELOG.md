@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #258 — M14 Audit Remediation: Error Wrapping, Streaming `/proc/net/*` Inode Scan & Zero-Alloc Hoisting (`scanners/pam.go`, `scanners/network.go`, `scanners/cronjobs.go`, `scanners/writeable.go`, `scanners/ssh_keys.go`)
+**Impact:** ⚡🛡️ Resolves all blocking findings from the M14 5-specialist `audit-orchestrator` review — wraps `os.ReadDir` errors in `scanPAMInternal`, streams `/proc/net/*` inodes via `newLineScanner`, eliminates per-line allocations in `getConnectionState` and `parseFile`, and hardens `nil` guards
+
+- **Architecture & Hygiene Fixes (`scanners/pam.go`, `scanners/cronjobs.go`, `scanners/writeable.go`, `scanners/ssh_keys.go`):** Wrapped `os.ReadDir(pamDir)` error in `scanPAMInternal` with `fmt.Errorf("pam: read directory %s: %w", pamDir, err)`; added defensive `userCtx == nil` guards in `ScanCronJobs`, `ScanSystemdGenerators`, and `ScanWritableServices`, plus `if info == nil` guard in `isWritableBy`.
+- **Optimization Fixes (`scanners/network.go`, `scanners/cronjobs.go`):** Replaced `os.ReadFile` + `strings.Split` in `getTargetInodes` with `collectProcNetInodes` (`os.Open` + `defer file.Close()` + `newLineScanner`); converted `getConnectionState` from a per-line map allocation to a zero-allocation `switch`; hoisted `cronMaintenanceSkipPatterns` and `cronDangerousEnvVars` to package level out of `parseFile`.
+
+**Files changed:** `scanners/pam.go`, `scanners/network.go`, `scanners/cronjobs.go`, `scanners/writeable.go`, `scanners/ssh_keys.go`, `CHANGELOG.md`
+
+---
+
 ### #257 — M14.10 (Batch A, 10/10): Decompose `ScanSSHKeys` & Empty Function-Length Baseline (`scanners/ssh_keys.go`, `scanners/ssh_keys_test.go`, `scripts/length_baseline.txt`, `scripts/enforce_standards_test.go`)
 **Impact:** 🔧 Final Batch A decomposition in **Milestone M14** (`T3.0.1–T3.0.4`, `T3.0.6`, `T3.1.A1`, `T3.2.15`, `R13/R14`) — shrinks `ScanSSHKeys` from 190 lines to 3 lines (with `scanSSHKeysInternal` at 19 lines), streams key/authorized_keys files via `newLineScanner`, and empties `scripts/length_baseline.txt` so every function repo-wide is `<= 80` lines with zero golden or behavioral changes
 

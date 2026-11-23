@@ -1,6 +1,7 @@
 package scanners
 
 import (
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -50,7 +51,7 @@ func scanPAMInternal(pamDir string) ([]PAMResult, error) {
 
 	entries, err := os.ReadDir(pamDir)
 	if err != nil {
-		return results, err
+		return results, fmt.Errorf("pam: read directory %s: %w", pamDir, err)
 	}
 
 	for _, entry := range entries {

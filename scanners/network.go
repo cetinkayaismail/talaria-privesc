@@ -391,28 +391,34 @@ type socketProcessInfo struct {
 	PID  int
 }
 
+// collectProcNetInodes streams a /proc/net/* table and records active socket inodes.
+func collectProcNetInodes(filePath string, targets map[string]bool) {
+	file, err := os.Open(filePath)
+	if err != nil {
+		return
+	}
+	defer file.Close()
+
+	scanner := newLineScanner(file)
+	isFirstLine := true
+	for scanner.Scan() {
+		if isFirstLine {
+			isFirstLine = false
+			continue
+		}
+		fields := strings.Fields(scanner.Text())
+		if len(fields) >= 10 && fields[9] != "0" {
+			targets[fields[9]] = true
+		}
+	}
+}
+
 // getTargetInodes reads network connection tables to extract active socket inodes
 func getTargetInodes() map[string]bool {
 	targets := make(map[string]bool)
 	files := []string{"/proc/net/tcp", "/proc/net/tcp6", "/proc/net/udp", "/proc/net/udp6"}
 	for _, f := range files {
-		data, err := os.ReadFile(f)
-		if err != nil {
-			continue
-		}
-		lines := strings.Split(string(data), "\n")
-		for i, line := range lines {
-			if i == 0 || line == "" {
-				continue
-			}
-			fields := strings.Fields(line)
-			if len(fields) >= 10 {
-				inode := fields[9]
-				if inode != "0" {
-					targets[inode] = true
-				}
-			}
-		}
+		collectProcNetInodes(f, targets)
 	}
 	return targets
 }
@@ -503,13 +509,30 @@ func parseAddr(hexStr string, protocol string) (string, int) {
 
 // getConnectionState maps the hex state code from /proc/net/tcp to a human-readable string
 func getConnectionState(stateHex string) string {
-	states := map[string]string{
-		"01": "ESTABLISHED", "02": "SYN_SENT", "03": "SYN_RECV", "04": "FIN_WAIT1",
-		"05": "FIN_WAIT2", "06": "TIME_WAIT", "07": "CLOSE", "08": "CLOSE_WAIT",
-		"09": "LAST_ACK", "0A": "LISTEN", "0B": "CLOSING",
+	switch stateHex {
+	case "01":
+		return "ESTABLISHED"
+	case "02":
+		return "SYN_SENT"
+	case "03":
+		return "SYN_RECV"
+	case "04":
+		return "FIN_WAIT1"
+	case "05":
+		return "FIN_WAIT2"
+	case "06":
+		return "TIME_WAIT"
+	case "07":
+		return "CLOSE"
+	case "08":
+		return "CLOSE_WAIT"
+	case "09":
+		return "LAST_ACK"
+	case "0A":
+		return "LISTEN"
+	case "0B":
+		return "CLOSING"
+	default:
+		return "UNKNOWN"
 	}
-	if s, ok := states[stateHex]; ok {
-		return s
-	}
-	return "UNKNOWN"
 }
