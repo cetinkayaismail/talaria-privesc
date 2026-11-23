@@ -7,7 +7,6 @@ scanners/container.go:parseDBusAllowRules 91
 scanners/cronjobs.go:extractCronTargets 103
 scanners/cronjobs.go:analyzeCronLine 137
 scanners/cronjobs.go:ScanSystemdTimers 130
-scanners/fileperms_exploit.go:ScanFilePermissionsExploit 111
 scanners/fstab.go:scanFstabInternal 132
 scanners/git_hooks.go:scanGitHooksInternal 160
 scanners/network.go:scanNetFile 187

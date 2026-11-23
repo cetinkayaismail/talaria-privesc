@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #244 — M13.7 (Batch B, 7/9): Decompose `ScanFilePermissionsExploit` (`scanners/fileperms_exploit.go`, `scanners/fileperms_exploit_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Seventh Batch B decomposition in **Milestone M13** (`T3.0.4`, `T3.1.B4`, `R13/R14`) — shrinks `ScanFilePermissionsExploit` from 111 lines to 14 lines via pure path/vector classifiers and `scanExploitDir` extraction and removes `scanners/fileperms_exploit.go:ScanFilePermissionsExploit 111` from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M13.7 — `ScanFilePermissionsExploit` Decomposition (`scanners/fileperms_exploit.go`, `scanners/fileperms_exploit_test.go`, `scripts/length_baseline.txt`):** Hoisted `defaultSystemSUIDs` map to package level and extracted `scanExploitDir`, `evaluateExploitEntry`, `classifyExploitVector`, and `isStandardSystemPath` (`includeLibs bool`), reducing `ScanFilePermissionsExploit` from 111L to 14L while keeping `scanners/testdata/char_fileperms_exploit.json` unchanged. Added `TestFilePermissionsExploitIsStandardSystemPath`, `TestFilePermissionsExploitClassifyVector`, and `TestFilePermissionsExploitEvaluateEntryAndScanDir` (`T3.0.4`, `T3.1.B4`). Removed `scanners/fileperms_exploit.go:ScanFilePermissionsExploit 111` from `scripts/length_baseline.txt`.
+
+**Files changed:** `scanners/fileperms_exploit.go`, `scanners/fileperms_exploit_test.go`, `scripts/length_baseline.txt`, `CHANGELOG.md`
+
+---
+
 ### #243 — M13.6 (Batch B, 6/9): Decompose `ScanSessionHijack` (`scanners/sessions.go`, `scanners/sessions_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Sixth Batch B decomposition in **Milestone M13** (`T3.0.4`, `T3.1.B3`, `R13/R14`) — shrinks `ScanSessionHijack` from 112 lines to 12 lines by unifying tmux/screen socket permission checks and removes `scanners/sessions.go:ScanSessionHijack 112` from `scripts/length_baseline.txt` with zero golden or behavioral changes
 
