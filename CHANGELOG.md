@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #238 — M13.1 (Batch B, 1/9): Decompose `ScanSystemVersions` (`scanners/vulnerabilities.go`, `scanners/vulnerabilities_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 First Batch B decomposition in **Milestone M13** (`T3.0.4`, `T3.1.B6`, `R13/R14`) — shrinks `ScanSystemVersions` from 108 lines to 25 lines via pure classifier extraction and removes `scanners/vulnerabilities.go:ScanSystemVersions 108` from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M13.1 — `ScanSystemVersions` Decomposition (`scanners/vulnerabilities.go`, `scanners/vulnerabilities_test.go`, `scripts/length_baseline.txt`):** Extracted 4 pure classifiers `classifyKernelVersion` (20L), `classifySudoVersion` (17L), `classifyPkexecVersion` (28L), and `classifySystemdVersion` (29L), reducing `ScanSystemVersions` from 108L to 25L while preserving identical check ordering (`Kernel` -> `Sudo` -> `Polkit/pkexec` -> `Systemd`) and output structs. Added `T3.0.4` / `T3.1.B6` boundary table tests (`TestClassifyKernelVersion`, `TestClassifySudoVersion`, `TestClassifyPkexecVersion`, `TestClassifySystemdVersion`, `TestScanSystemVersions_Smoke`) covering vulnerable, boundary, patched, empty, and unparsable inputs. Removed `scanners/vulnerabilities.go:ScanSystemVersions 108` from `scripts/length_baseline.txt`.
+
+**Files changed:** `scanners/vulnerabilities.go`, `scanners/vulnerabilities_test.go`, `scripts/length_baseline.txt`, `CHANGELOG.md`
+
+---
+
 ### #237 — M12 Complete: Scanner Decomposition Batch C + Shared Phase 3 Method (`docs/refactor/M12-scanners-batch-c.md`, `docs/refactor/STATE.json`, `refactoring_plan.md`)
 **Impact:** 🔧 Completes **Milestone M12** (12/12 Batch C functions decomposed `<= 80` lines + 5-specialist `audit-orchestrator` remediation) with full `refactor.py done M12` gate pass (`build+vet`, `go test -race ./...`, `enforce_standards.go`, `golden-guard`, `import-graph`, `scope`)
 

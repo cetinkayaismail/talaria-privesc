@@ -23,7 +23,6 @@ scanners/shell_rc.go:scanShellRCInternal 138
 scanners/snap_audit.go:scanSnapAuditInternal 103
 scanners/ssh_keys.go:ScanSSHKeys 190
 scanners/sudoers_dropin.go:scanSudoersDropinInternal 110
-scanners/vulnerabilities.go:ScanSystemVersions 108
 scanners/writeable.go:ScanWriteable 176
 scanners/writeable.go:ScanMotdProfiledHijack 107
 scanners/xinetd.go:scanXinetdInternal 144

@@ -289,112 +289,131 @@ func getDistroInfo() DistroInfo {
 	return info
 }
 
+// classifyKernelVersion evaluates a kernel release string against known CVE ranges and distro patches.
+func classifyKernelVersion(kernelVer string, distro DistroInfo) VersionInfo {
+	kernelVer = strings.TrimSpace(kernelVer)
+	parsed := parseKernelVersion(kernelVer)
+	vulns := checkKernelRange(parsed, kernelVer, distro)
+
+	remediation := ""
+	if len(vulns) > 0 {
+		remediation = "Upgrade Linux kernel to patched release (apt-get dist-upgrade / dnf upgrade)"
+	}
+
+	return VersionInfo{
+		Software:        "Kernel",
+		Version:         kernelVer,
+		FullOutput:      kernelVer,
+		IsDangerous:     len(vulns) > 0,
+		Vulnerabilities: vulns,
+		Remediation:     remediation,
+		ComplianceTag:   "CIS-Linux-1.2.2 / NIST-SI-2",
+	}
+}
+
+// classifySudoVersion evaluates a parsed sudo version string for Baron Samedit (<= 1.9.5).
+func classifySudoVersion(sudoVer string) (VersionInfo, bool) {
+	if sudoVer == "" {
+		return VersionInfo{}, false
+	}
+	isDangerous := compareVersionParsed(sudoVer, "1.9.5") <= 0
+	remediation := ""
+	if isDangerous {
+		remediation = "Upgrade sudo package to >= 1.9.5p2 (apt-get install --only-upgrade sudo)"
+	}
+	return VersionInfo{
+		Software:      "Sudo",
+		Version:       sudoVer,
+		IsDangerous:   isDangerous,
+		Remediation:   remediation,
+		ComplianceTag: "CIS-Linux-1.2.2 / NIST-SI-2",
+	}, true
+}
+
+// classifyPkexecVersion evaluates a parsed pkexec version string for CVE-2021-4034 (PwnKit).
+func classifyPkexecVersion(pkexecVer string) (VersionInfo, bool) {
+	if pkexecVer == "" {
+		return VersionInfo{}, false
+	}
+	isDangerous := compareVersionParsed(pkexecVer, "0.120") <= 0
+	remediation := ""
+	if isDangerous {
+		remediation = "Upgrade policykit-1 / polkit package to >= 0.120 (chmod 0755 /usr/bin/pkexec temporary mitigation)"
+	}
+	result := VersionInfo{
+		Software:      "Polkit/pkexec",
+		Version:       pkexecVer,
+		IsDangerous:   isDangerous,
+		Remediation:   remediation,
+		ComplianceTag: "CIS-Linux-1.2.2 / NIST-SI-2",
+	}
+	if isDangerous {
+		result.Vulnerabilities = []KernelVulnerability{{
+			CVE:           "CVE-2021-4034",
+			Name:          "PwnKit",
+			IsCritical:    true,
+			ExploitHint:   "github.com/ly4k/PwnKit",
+			Remediation:   "chmod 0755 /usr/bin/pkexec or upgrade policykit-1",
+			ComplianceTag: "CIS-Linux-1.2.2 / NIST-SI-2",
+		}}
+	}
+	return result, true
+}
+
+// classifySystemdVersion evaluates a parsed systemd major version for CVE-2026-4105 and CVE-2026-40224.
+func classifySystemdVersion(systemdVer string) (VersionInfo, bool) {
+	if systemdVer == "" {
+		return VersionInfo{}, false
+	}
+	verNum, _ := strconv.Atoi(systemdVer)
+	// Both CVEs primarily affect version 259
+	if verNum != 259 {
+		return VersionInfo{}, false
+	}
+	return VersionInfo{
+		Software:    "Systemd",
+		Version:     systemdVer,
+		IsDangerous: true,
+		Vulnerabilities: []KernelVulnerability{
+			{
+				CVE: "CVE-2026-4105", Name: "systemd-machined LPE (RegisterMachine)",
+				Description: "Logic bug in RegisterMachine D-Bus method allows local root via persistent machine object.",
+				IsCritical:  true,
+				ExploitHint: "Exploit requires unprivileged access to register-machine polkit action. Update to v260 or v259.4.",
+			},
+			{
+				CVE: "CVE-2026-40224", Name: "systemd-machined Varlink LPE",
+				Description: "Varlink interface exploit allows bypassing namespace isolation to reach root namespace.",
+				IsCritical:  true,
+				ExploitHint: "Targets systemd-machined varlink interface. Upgrade to version 260.",
+			},
+		},
+	}, true
+}
+
 // ScanSystemVersions reads kernel version from /proc (stealthy) and
-// checks against known CVE ranges. Also checks sudo/pkexec versions.
+// checks against known CVE ranges. Also checks sudo/pkexec/systemd versions.
 func ScanSystemVersions(_ ...time.Duration) ([]VersionInfo, error) {
 	var results []VersionInfo
 
 	// 1. Kernel Version — read from /proc (no exec, no noise)
 	if data, err := os.ReadFile("/proc/sys/kernel/osrelease"); err == nil {
-		distro := getDistroInfo()
-		kernelVer := strings.TrimSpace(string(data))
-		parsed := parseKernelVersion(kernelVer)
-		vulns := checkKernelRange(parsed, kernelVer, distro)
-
-		remediation := ""
-		complianceTag := "CIS-Linux-1.2.2 / NIST-SI-2"
-		if len(vulns) > 0 {
-			remediation = "Upgrade Linux kernel to patched release (apt-get dist-upgrade / dnf upgrade)"
-		}
-
-		results = append(results, VersionInfo{
-			Software:        "Kernel",
-			Version:         kernelVer,
-			FullOutput:      kernelVer,
-			IsDangerous:     len(vulns) > 0,
-			Vulnerabilities: vulns,
-			Remediation:     remediation,
-			ComplianceTag:   complianceTag,
-		})
+		results = append(results, classifyKernelVersion(string(data), getDistroInfo()))
 	}
 
-	// 2. Sudo version — from /proc/*/exe or direct call
-	if data, err := os.ReadFile("/proc/version"); err == nil {
-		// Extract sudo version differently if available
-		_ = data
-	}
-	// Try sudo -V via reading output (non-interactive)
-	sudoVer := readBinaryVersion("sudo", "-V", reSudoVer)
-	if sudoVer != "" {
-		isDangerous := compareVersionParsed(sudoVer, "1.9.5") <= 0
-		remediation := ""
-		if isDangerous {
-			remediation = "Upgrade sudo package to >= 1.9.5p2 (apt-get install --only-upgrade sudo)"
-		}
-		results = append(results, VersionInfo{
-			Software:      "Sudo",
-			Version:       sudoVer,
-			IsDangerous:   isDangerous,
-			Remediation:   remediation,
-			ComplianceTag: "CIS-Linux-1.2.2 / NIST-SI-2",
-		})
+	// 2. Sudo version — try sudo -V via reading output (non-interactive)
+	if info, ok := classifySudoVersion(readBinaryVersion("sudo", "-V", reSudoVer)); ok {
+		results = append(results, info)
 	}
 
 	// 3. pkexec (Polkit) — CVE-2021-4034 PwnKit
-	pkexecVer := readBinaryVersion("pkexec", "--version", rePkexecVer)
-	if pkexecVer != "" {
-		isDangerous := compareVersionParsed(pkexecVer, "0.120") <= 0
-		remediation := ""
-		if isDangerous {
-			remediation = "Upgrade policykit-1 / polkit package to >= 0.120 (chmod 0755 /usr/bin/pkexec temporary mitigation)"
-		}
-		result := VersionInfo{
-			Software:      "Polkit/pkexec",
-			Version:       pkexecVer,
-			IsDangerous:   isDangerous,
-			Remediation:   remediation,
-			ComplianceTag: "CIS-Linux-1.2.2 / NIST-SI-2",
-		}
-		if isDangerous {
-			result.Vulnerabilities = []KernelVulnerability{{
-				CVE:           "CVE-2021-4034",
-				Name:          "PwnKit",
-				IsCritical:    true,
-				ExploitHint:   "github.com/ly4k/PwnKit",
-				Remediation:   "chmod 0755 /usr/bin/pkexec or upgrade policykit-1",
-				ComplianceTag: "CIS-Linux-1.2.2 / NIST-SI-2",
-			}}
-		}
-		results = append(results, result)
+	if info, ok := classifyPkexecVersion(readBinaryVersion("pkexec", "--version", rePkexecVer)); ok {
+		results = append(results, info)
 	}
 
 	// 4. Systemd version — CVE-2026-4105 / CVE-2026-40224
-	// systemctl --version typically outputs "systemd 255 (255.4-1ubuntu3)"
-	systemdVer := readBinaryVersion("systemctl", "--version", reSystemdVer)
-	if systemdVer != "" {
-		verNum, _ := strconv.Atoi(systemdVer)
-		// Both CVEs primarily affect version 259
-		if verNum == 259 {
-			results = append(results, VersionInfo{
-				Software:    "Systemd",
-				Version:     systemdVer,
-				IsDangerous: true,
-				Vulnerabilities: []KernelVulnerability{
-					{
-						CVE: "CVE-2026-4105", Name: "systemd-machined LPE (RegisterMachine)",
-						Description: "Logic bug in RegisterMachine D-Bus method allows local root via persistent machine object.",
-						IsCritical:  true,
-						ExploitHint: "Exploit requires unprivileged access to register-machine polkit action. Update to v260 or v259.4.",
-					},
-					{
-						CVE: "CVE-2026-40224", Name: "systemd-machined Varlink LPE",
-						Description: "Varlink interface exploit allows bypassing namespace isolation to reach root namespace.",
-						IsCritical:  true,
-						ExploitHint: "Targets systemd-machined varlink interface. Upgrade to version 260.",
-					},
-				},
-			})
-		}
+	if info, ok := classifySystemdVersion(readBinaryVersion("systemctl", "--version", reSystemdVer)); ok {
+		results = append(results, info)
 	}
 
 	return results, nil
