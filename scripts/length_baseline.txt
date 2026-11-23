@@ -6,7 +6,6 @@ scanners/cronjobs.go:ScanSystemdTimers 130
 scanners/git_hooks.go:scanGitHooksInternal 160
 scanners/network.go:scanNetFile 187
 scanners/pam.go:ScanPAM 157
-scanners/shell_rc.go:scanShellRCInternal 138
 scanners/ssh_keys.go:ScanSSHKeys 190
 scanners/writeable.go:ScanWriteable 176
 scanners/writeable.go:ScanMotdProfiledHijack 107

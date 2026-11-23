@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #250 — M14.3 (Batch A, 3/10): Decompose `scanShellRCInternal` (`scanners/shell_rc.go`, `scanners/shell_rc_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Third Batch A decomposition in **Milestone M14** (`T3.0.1–T3.0.4`, `T3.0.6`, `R13/R14`) — shrinks `scanShellRCInternal` from 138 lines to 36 lines via pure `/etc/passwd` parser and writability/symlink/classification helpers and removes `scanners/shell_rc.go:scanShellRCInternal 138` from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M14.3 — `scanShellRCInternal` Decomposition (`scanners/shell_rc.go`, `scanners/shell_rc_test.go`, `scripts/length_baseline.txt`):** Extracted `shellRCTarget` struct, `buildShellRCTargets` (15L), nil-safe `io.Reader` parser `parseRootHomeFromPasswd` (20L, backed by `newLineScanner`) wired into `resolveRootHome` (8L), `isShellRCWritable` (16L, deduplicating UID 0 vs `UserContext.CanWrite` checks), `checkCreatableShellRC` (25L), `resolveShellRCFile` (24L, symlink & `/dev/*` handling), and pure classifier `classifyWritableShellRC` (25L), reducing `scanShellRCInternal` from 138L to 36L. Added `TestParseRootHomeFromPasswd`, `TestIsShellRCWritable`, `TestClassifyWritableShellRC`, `TestCheckCreatableShellRC`, `TestResolveShellRCFile`, and `TestScanShellRCInternalCreatableAndSymlink`. Removed `scanners/shell_rc.go:scanShellRCInternal 138` from `scripts/length_baseline.txt`.
+
+**Files changed:** `scanners/shell_rc.go`, `scanners/shell_rc_test.go`, `scripts/length_baseline.txt`, `CHANGELOG.md`
+
+---
+
 ### #249 — M14.2 (Batch A, 2/10): Decompose `scanAtJobsInternal` (`scanners/at_jobs.go`, `scanners/at_jobs_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Second Batch A decomposition in **Milestone M14** (`T3.0.1–T3.0.4`, `T3.1.A9`, `R13/R14`) — shrinks `scanAtJobsInternal` from 136 lines to 27 lines via streaming `at.allow`/`at.deny` parser and spool/access classifiers and removes `scanners/at_jobs.go:scanAtJobsInternal 136` from `scripts/length_baseline.txt` with zero golden or behavioral changes
 
