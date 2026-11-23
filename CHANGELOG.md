@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #241 — M13.4 (Batch B, 4/9): Decompose `auditHistoryLine` (`scanners/history.go`, `scanners/history_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Fourth Batch B decomposition in **Milestone M13** (`T3.0.1–T3.0.4`, `T3.1.B9`, `R13/R14`) — shrinks `auditHistoryLine` from 100 lines to 14 lines via pure matcher, FP-filter, and result-builder extraction and removes `scanners/history.go:auditHistoryLine 100` from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M13.4 — `auditHistoryLine` Decomposition (`scanners/history.go`, `scanners/history_test.go`, `scripts/length_baseline.txt`):** Hoisted `validHistoryPassTools` map to package level and extracted pure helpers `isNumericOrPort` (11L), `isAllowedCliPassContext` (20L), `matchHistorySecret` (25L, preserving exact regex precedence and early non-fallthrough on rejected `-p` flags), `isBenignHistoryMatch` (15L), and `buildHistorySecretResult` (17L), reducing `auditHistoryLine` from 100L to 14L while keeping `scanners/testdata/char_history.json` unchanged. Added `T3.0` and `T3.1.B9` subtests (`T3.0_IsNumericOrPort`, `T3.0_AllowedCliPassContext`, `T3.0_MatchHistorySecret`, `T3.0_BenignHistoryMatch`, `T3.0_T3.1.B9_EdgeAndVectors`). Removed `scanners/history.go:auditHistoryLine 100` from `scripts/length_baseline.txt`.
+
+**Files changed:** `scanners/history.go`, `scanners/history_test.go`, `scripts/length_baseline.txt`, `CHANGELOG.md`
+
+---
+
 ### #240 — M13.3 (Batch B, 3/9): Decompose `auditRuleBlock` (`scanners/polkit.go`, `scanners/polkit_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Third Batch B decomposition in **Milestone M13** (`T3.0.4`, `T3.1.B8`, `R13/R14`) — shrinks `auditRuleBlock` from 100 lines to 18 lines via pure subject/action/whitelist helper extraction and removes `scanners/polkit.go:auditRuleBlock 100` from `scripts/length_baseline.txt` with zero golden or behavioral changes
 

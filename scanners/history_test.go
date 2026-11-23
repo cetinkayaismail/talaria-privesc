@@ -21,6 +21,11 @@ func TestHistory(t *testing.T) {
 	t.Run("T0.5.8_HostSmokeTest", testHistoryHostSmokeTest)
 	t.Run("T0.5.9_DACAndMasking", testHistoryDACAndMasking)
 	t.Run("T0.5.10_ResultLevelGolden", testHistoryResultLevelGolden)
+	t.Run("T3.0_IsNumericOrPort", testHistoryNumericOrPort)
+	t.Run("T3.0_AllowedCliPassContext", testHistoryAllowedCliPassContext)
+	t.Run("T3.0_MatchHistorySecret", testHistoryMatchSecret)
+	t.Run("T3.0_BenignHistoryMatch", testHistoryBenignMatch)
+	t.Run("T3.0_T3.1.B9_EdgeAndVectors", testHistoryT30AndT31B9)
 }
 
 func setupHistoryTestUser(t *testing.T, tmpDir string) {
@@ -413,5 +418,144 @@ func testHistoryResultLevelGolden(t *testing.T) {
 	wantStr := strings.TrimSpace(string(wantBytes))
 	if gotStr != wantStr {
 		t.Fatalf("golden mismatch for %s:\n--- GOT ---\n%s\n--- WANT ---\n%s", goldenPath, gotStr, wantStr)
+	}
+}
+
+func testHistoryNumericOrPort(t *testing.T) {
+	cases := []struct {
+		val  string
+		want bool
+	}{
+		{"22", true},
+		{"8080", true},
+		{"80:80", true},
+		{"443:8443", true},
+		{":", true},
+		{"", false},
+		{"abc", false},
+		{"80a", false},
+		{"pass123", false},
+		{"123:pass", false},
+	}
+	for _, tc := range cases {
+		if got := isNumericOrPort(tc.val); got != tc.want {
+			t.Errorf("isNumericOrPort(%q) = %v, want %v", tc.val, got, tc.want)
+		}
+	}
+}
+
+func testHistoryAllowedCliPassContext(t *testing.T) {
+	cases := []struct {
+		line      string
+		secretVal string
+		want      bool
+	}{
+		{"mysql -u root -pSecret123!", "Secret123!", true},
+		{"/usr/bin/mysql -u root -pSecret123!", "Secret123!", true},
+		{"MYSQLDUMP -u root -pSecret123!", "Secret123!", true},
+		{"psql -p Secret123!", "Secret123!", true},
+		{"mysql -p 3306", "3306", false},
+		{"mysql -p 3306:3306", "3306:3306", false},
+		{"ssh -p 22 user@host", "22", false},
+		{"ssh -p Secret123! user@host", "Secret123!", false},
+		{"docker run -p 8080:80 nginx", "8080:80", false},
+		{"tool --password=Secret123!", "Secret123!", true},
+		{"-pSecret123!", "Secret123!", true},
+		{"sudo mysql -pSecret123!", "Secret123!", false},
+	}
+	for _, tc := range cases {
+		if got := isAllowedCliPassContext(tc.line, tc.secretVal); got != tc.want {
+			t.Errorf("isAllowedCliPassContext(%q, %q) = %v, want %v", tc.line, tc.secretVal, got, tc.want)
+		}
+	}
+}
+
+func testHistoryMatchSecret(t *testing.T) {
+	cases := []struct {
+		line     string
+		wantVal  string
+		wantType string
+		wantOK   bool
+	}{
+		{"export K=AKIAIOSFODNN7EXAMPLE", "AKIAIOSFODNN7EXAMPLE", "aws_key", true},
+		{"mysql -pCliPass1! password=AssignPass1! Authorization: Bearer tok123 AKIAIOSFODNN7EXAMPLE", "AKIAIOSFODNN7EXAMPLE", "aws_key", true},
+		{"mysql -pCliPass1! password=AssignPass1! Authorization: Bearer tok123", "tok123", "bearer_token", true},
+		{"mysql -pCliPass1! password=AssignPass1!", "AssignPass1!", "assignment", true},
+		{"mysql -pCliPass1! mysql://u:ConnPass1!@localhost/db", "CliPass1!", "cli_flag", true},
+		{"ssh -p secret mysql://u:ConnPass1!@localhost/db", "", "", false},
+		{"psql postgresql://dbuser:MyDbPass99@localhost:5432/prod", "MyDbPass99", "connection", true},
+		{"ls -la /tmp", "", "", false},
+	}
+	for _, tc := range cases {
+		val, mType, _, ok := matchHistorySecret(tc.line)
+		if ok != tc.wantOK || val != tc.wantVal || mType != tc.wantType {
+			t.Errorf("matchHistorySecret(%q) = (%q, %q, %v), want (%q, %q, %v)",
+				tc.line, val, mType, ok, tc.wantVal, tc.wantType, tc.wantOK)
+		}
+	}
+}
+
+func testHistoryBenignMatch(t *testing.T) {
+	cases := []struct {
+		line      string
+		secretVal string
+		matchType string
+		want      bool
+	}{
+		{"export TOKEN=", "", "assignment", true},
+		{"export PASS=changeme", "changeme", "assignment", true},
+		{"export PASS=abc", "abc", "assignment", true},
+		{"export PASS=$MY_PASS", "$MY_PASS", "assignment", true},
+		{"export PASS=\\$MY_PASS", "\\$MY_PASS", "assignment", true},
+		{"export TOKEN=aaaaabbbbb", "aaaaabbbbb", "assignment", true},
+		{"mysql -u root password=aaaaabbbbb", "aaaaabbbbb", "assignment", false},
+		{"export TOKEN=X9#kL2$mP8qR4vZ1", "X9#kL2$mP8qR4vZ1", "assignment", false},
+		{"mysql -paaaaabbbbb", "aaaaabbbbb", "cli_flag", false},
+	}
+	for _, tc := range cases {
+		if got := isBenignHistoryMatch(tc.line, tc.secretVal, tc.matchType); got != tc.want {
+			t.Errorf("isBenignHistoryMatch(%q, %q, %q) = %v, want %v",
+				tc.line, tc.secretVal, tc.matchType, got, tc.want)
+		}
+	}
+}
+
+func testHistoryT30AndT31B9(t *testing.T) {
+	origMask := AuditCfg.MaskSecrets
+	AuditCfg.MaskSecrets = false
+	defer func() { AuditCfg.MaskSecrets = origMask }()
+
+	cases := []struct {
+		name       string
+		line       string
+		wantFound  bool
+		wantReason string
+	}{
+		{"empty", "", false, ""},
+		{"comment", "# export TOKEN=X9kL2mP8qR4vZ1", false, ""},
+		{"tabs_spaces", "\t  \t ", false, ""},
+		{"crlf", "export TOKEN=X9kL2mP8qR4vZ1\r\n", true, "Discovered hardcoded password or credential assignment in shell history"},
+		{"trailing_backslash", "mysql -u root -pSuperSecretPass99! \\\r", true, "Discovered credentials passed as CLI argument in shell history"},
+		{"utf8_bom", "\xef\xbb\xbfexport TOKEN=X9kL2mP8qR4vZ1", true, "Discovered hardcoded password or credential assignment in shell history"},
+		{"long_line_gt_64k", strings.Repeat("a=b ", 20000) + "export TOKEN=X9kL2mP8qR4vZ1!", true, "Discovered hardcoded password or credential assignment in shell history"},
+		{"non_utf8_nul_benign", "echo \xff\xfe\x00\x01", false, ""},
+		{"non_utf8_nul_secret", "export TOKEN=X9kL2mP8qR4vZ1\x00\xff", true, "Discovered hardcoded password or credential assignment in shell history"},
+		{"b9_mysql_p", "mysql -pUltraSecret99!", true, "Discovered credentials passed as CLI argument in shell history"},
+		{"b9_curl_u_user_pass", "curl -u user:pass https://example.com", false, ""},
+		{"b9_curl_u_alice_secret", "curl -u alice:SuperSecretPass99! https://example.com", false, ""},
+		{"b9_curl_u_pass_key", "curl -u pass:SuperSecretPass99! https://example.com", true, "Discovered hardcoded password or credential assignment in shell history"},
+		{"b9_export_token_high_entropy", "export TOKEN=X9kL2mP8qR4vZ1w3", true, "Discovered hardcoded password or credential assignment in shell history"},
+		{"b9_export_token_low_entropy", "export TOKEN=aaaaaaaaaaaa", false, ""},
+		{"b9_benign_ls", "ls -la /var/log", false, ""},
+	}
+	for _, tc := range cases {
+		res := auditHistoryLine(tc.line, "testuser", "/home/test/.bash_history", 7)
+		if (res != nil) != tc.wantFound {
+			t.Errorf("%s: got finding=%v (%+v), want %v", tc.name, res != nil, res, tc.wantFound)
+			continue
+		}
+		if res != nil && res.Reason != tc.wantReason {
+			t.Errorf("%s: reason=%q, want %q", tc.name, res.Reason, tc.wantReason)
+		}
 	}
 }

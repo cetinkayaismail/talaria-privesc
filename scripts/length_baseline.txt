@@ -10,7 +10,6 @@ scanners/cronjobs.go:ScanSystemdTimers 130
 scanners/fileperms_exploit.go:ScanFilePermissionsExploit 111
 scanners/fstab.go:scanFstabInternal 132
 scanners/git_hooks.go:scanGitHooksInternal 160
-scanners/history.go:auditHistoryLine 100
 scanners/network.go:scanNetFile 187
 scanners/pam.go:ScanPAM 157
 scanners/secrets.go:ScanSecrets 91

@@ -19,6 +19,12 @@ var (
 	reConnection = regexp.MustCompile(`(?i)(?:mysql|postgresql|postgres|redis|mongodb)(?:://[^:]+:([^@]+)@|(?:\s+[^-\s]+)*\s+-p\s*([^-\s]+))`)
 	reAWS        = regexp.MustCompile(`\b(AKIA[0-9A-Z]{16})\b`)
 	reBearer     = regexp.MustCompile(`(?i)Authorization:\s+Bearer\s+([A-Za-z0-9\-._~+/]+=*)`)
+
+	validHistoryPassTools = map[string]bool{
+		"mysql": true, "mysqldump": true, "mysqladmin": true, "pg_dump": true,
+		"psql": true, "redis-cli": true, "mongo": true, "mongodump": true,
+		"sshpass": true, "7z": true, "7za": true, "unzip": true, "rar": true,
+	}
 )
 
 // ScanHistoryFiles audits all local user shell histories for leaked credentials
@@ -78,88 +84,95 @@ func auditHistoryLine(line string, username string, path string, lineNum int) *H
 		return nil
 	}
 
-	var secretVal string
-	var matchType string
-	var reason string
-
-	if m := reAWS.FindStringSubmatch(line); len(m) > 1 {
-		secretVal = m[1]
-		matchType = "aws_key"
-		reason = "Discovered AWS Access Key ID in shell history"
-	} else if m := reBearer.FindStringSubmatch(line); len(m) > 1 {
-		secretVal = m[1]
-		matchType = "bearer_token"
-		reason = "Discovered HTTP Bearer Token in shell history"
-	} else if m := reAssign.FindStringSubmatch(line); len(m) > 1 {
-		secretVal = m[1]
-		matchType = "assignment"
-		reason = "Discovered hardcoded password or credential assignment in shell history"
-	} else if m := reCliFlag.FindStringSubmatch(line); len(m) > 1 {
-		secretVal = m[1]
-		matchType = "cli_flag"
-		reason = "Discovered credentials passed as CLI argument in shell history"
-
-		// --- FP Reduction for CLI -p option ---
-		// Checks if the CLI flag is likely a port/numeric assignment, or if the command itself
-		// is not a tool that natively expects passwords/keys via CLI flag.
-		if strings.Contains(line, " -p ") || strings.Contains(line, " -p") {
-			// 1. Skip numeric ports (e.g., -p 22, -p 8080) and port mappings (e.g., -p 80:80)
-			isNumericOrPort := true
-			for _, char := range secretVal {
-				if (char < '0' || char > '9') && char != ':' {
-					isNumericOrPort = false
-					break
-				}
-			}
-			if isNumericOrPort {
-				return nil
-			}
-
-			// 2. Only allow -p flags for known tools that accept passwords (mysql, pg_dump, etc.)
-			fields := strings.Fields(strings.ToLower(line))
-			if len(fields) > 0 {
-				binaryName := filepath.Base(fields[0])
-				validPassTools := map[string]bool{
-					"mysql": true, "mysqldump": true, "mysqladmin": true, "pg_dump": true,
-					"psql": true, "redis-cli": true, "mongo": true, "mongodump": true,
-					"sshpass": true, "7z": true, "7za": true, "unzip": true, "rar": true,
-				}
-				if !validPassTools[binaryName] {
-					return nil
-				}
-			}
-		}
-	} else if m := reConnection.FindStringSubmatch(line); len(m) > 1 {
-		if m[1] != "" {
-			secretVal = m[1]
-		} else if len(m) > 2 && m[2] != "" {
-			secretVal = m[2]
-		}
-		matchType = "connection"
-		reason = "Discovered database credentials in command execution history"
+	secretVal, matchType, reason, ok := matchHistorySecret(line)
+	if !ok || isBenignHistoryMatch(line, secretVal, matchType) {
+		return nil
 	}
 
+	return buildHistorySecretResult(line, username, path, lineNum, secretVal, reason)
+}
+
+func isNumericOrPort(val string) bool {
+	if val == "" {
+		return false
+	}
+	for _, char := range val {
+		if (char < '0' || char > '9') && char != ':' {
+			return false
+		}
+	}
+	return true
+}
+
+func isAllowedCliPassContext(line, secretVal string) bool {
+	// Checks if the CLI flag is likely a port/numeric assignment, or if the command itself
+	// is not a tool that natively expects passwords/keys via CLI flag.
+	if !strings.Contains(line, " -p ") && !strings.Contains(line, " -p") {
+		return true
+	}
+	// 1. Skip numeric ports (e.g., -p 22, -p 8080) and port mappings (e.g., -p 80:80)
+	if isNumericOrPort(secretVal) {
+		return false
+	}
+	// 2. Only allow -p flags for known tools that accept passwords (mysql, pg_dump, etc.)
+	fields := strings.Fields(strings.ToLower(line))
+	if len(fields) > 0 {
+		binaryName := filepath.Base(fields[0])
+		if !validHistoryPassTools[binaryName] {
+			return false
+		}
+	}
+	return true
+}
+
+func matchHistorySecret(line string) (secretVal, matchType, reason string, ok bool) {
+	if m := reAWS.FindStringSubmatch(line); len(m) > 1 {
+		return m[1], "aws_key", "Discovered AWS Access Key ID in shell history", true
+	}
+	if m := reBearer.FindStringSubmatch(line); len(m) > 1 {
+		return m[1], "bearer_token", "Discovered HTTP Bearer Token in shell history", true
+	}
+	if m := reAssign.FindStringSubmatch(line); len(m) > 1 {
+		return m[1], "assignment", "Discovered hardcoded password or credential assignment in shell history", true
+	}
+	if m := reCliFlag.FindStringSubmatch(line); len(m) > 1 {
+		if !isAllowedCliPassContext(line, m[1]) {
+			return "", "", "", false
+		}
+		return m[1], "cli_flag", "Discovered credentials passed as CLI argument in shell history", true
+	}
+	if m := reConnection.FindStringSubmatch(line); len(m) > 1 {
+		secret := m[1]
+		if secret == "" && len(m) > 2 {
+			secret = m[2]
+		}
+		return secret, "connection", "Discovered database credentials in command execution history", true
+	}
+	return "", "", "", false
+}
+
+func isBenignHistoryMatch(line, secretVal, matchType string) bool {
 	// Avoid false positive matches of placeholders or empty strings
 	if secretVal == "" || isFalsePositive(secretVal) {
-		return nil
+		return true
 	}
-
 	// Extra FP protection for history: check if secret is just a variable evaluation
 	if strings.HasPrefix(secretVal, "$") || strings.HasPrefix(secretVal, "\\$") {
-		return nil
+		return true
 	}
-
 	// Extra FP protection for assignments (e.g. export PASS=...)
 	if matchType == "assignment" && calculateEntropy(secretVal) < 2.5 && !strings.Contains(line, "mysql") {
-		return nil
+		return true
 	}
+	return false
+}
 
+func buildHistorySecretResult(line, username, path string, lineNum int, secretVal, reason string) *HistorySecretResult {
 	// In professional/audit mode mask the value; in CTF mode keep cleartext for direct use
 	displayCmd := line
 	if AuditCfg.MaskSecrets {
 		displayCmd = maskCredentials(line, secretVal)
 	}
-
 	return &HistorySecretResult{
 		User:          username,
 		HistoryFile:   path,
