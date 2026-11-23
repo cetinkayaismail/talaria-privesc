@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #239 — M13.2 (Batch B, 2/9): Decompose `scanSnapAuditInternal` (`scanners/snap_audit.go`, `scanners/snap_audit_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Second Batch B decomposition in **Milestone M13** (`T3.0.1–T3.0.4`, `T3.1.B7`, `R13/R14`) — shrinks `scanSnapAuditInternal` from 103 lines to 8 lines via pure classifier and streaming `snap.yaml` parser extraction and removes `scanners/snap_audit.go:scanSnapAuditInternal 103` from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M13.2 — `scanSnapAuditInternal` Decomposition (`scanners/snap_audit.go`, `scanners/snap_audit_test.go`, `scripts/length_baseline.txt`):** Extracted pure classifiers `classifySnapConfineVersion` (30L), `classifyFlatpakVersion` (18L), pure `io.Reader` parser `parseSnapDevmode` (13L, backed by `newLineScanner` with `nil`-reader and BOM guards), builder `buildSnapDevmodeResult` (11L), and focused audit helpers `auditSnapConfinePaths` (17L), `auditFlatpakVersion` (10L), `isSnapDevmodeFile` (8L, streaming `os.Open` + `defer Close()`), and `auditSnapDevmodePackages` (16L), reducing `scanSnapAuditInternal` from 103L to 8L. Added `T3.0.1–T3.0.4` and `T3.1.B7` tests (`TestParseSnapDevmode`, `TestClassifySnapConfineVersion`, `TestClassifyFlatpakVersion`, `TestSnapAuditDevmodePackages`). Removed `scanners/snap_audit.go:scanSnapAuditInternal 103` from `scripts/length_baseline.txt`.
+
+**Files changed:** `scanners/snap_audit.go`, `scanners/snap_audit_test.go`, `scripts/length_baseline.txt`, `CHANGELOG.md`
+
+---
+
 ### #238 — M13.1 (Batch B, 1/9): Decompose `ScanSystemVersions` (`scanners/vulnerabilities.go`, `scanners/vulnerabilities_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 First Batch B decomposition in **Milestone M13** (`T3.0.4`, `T3.1.B6`, `R13/R14`) — shrinks `ScanSystemVersions` from 108 lines to 25 lines via pure classifier extraction and removes `scanners/vulnerabilities.go:ScanSystemVersions 108` from `scripts/length_baseline.txt` with zero golden or behavioral changes
 
