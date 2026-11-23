@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #251 — M14.4 (Batch A, 4/10): Decompose `scanXinetdInternal` (`scanners/xinetd.go`, `scanners/xinetd_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Fourth Batch A decomposition in **Milestone M14** (`T3.0.1–T3.0.4`, `T3.0.6`, `T3.1.A6`, `R13/R14`) — shrinks `scanXinetdInternal` from 144 lines to 24 lines via pure `io.Reader` config parser and writability/finding helpers and removes `scanners/xinetd.go:scanXinetdInternal 144` from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M14.4 — `scanXinetdInternal` Decomposition (`scanners/xinetd.go`, `scanners/xinetd_test.go`, `scripts/length_baseline.txt`):** Extracted `xinetdServiceConfig` struct, nil-safe `io.Reader` parser `parseXinetdConfig` (39L, backed by `newLineScanner`) + `readXinetdConfigFile` (8L, `os.Open` + `defer Close()`), `isXinetdFileWritable` (20L, deduplicating UID 0 vs `UserContext.CanWrite` DAC checks across config and server binary), `buildWritableXinetdConfigResult` (13L), `buildWritableXinetdServerResult` (13L), and `auditXinetdEntry` (33L), reducing `scanXinetdInternal` from 144L to 24L. Added `TestParseXinetdConfig`, `TestIsXinetdFileWritable`, `TestBuildXinetdResults`, and `TestScanXinetdInternalEntries`. Removed `scanners/xinetd.go:scanXinetdInternal 144` from `scripts/length_baseline.txt`.
+
+**Files changed:** `scanners/xinetd.go`, `scanners/xinetd_test.go`, `scripts/length_baseline.txt`, `CHANGELOG.md`
+
+---
+
 ### #250 — M14.3 (Batch A, 3/10): Decompose `scanShellRCInternal` (`scanners/shell_rc.go`, `scanners/shell_rc_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Third Batch A decomposition in **Milestone M14** (`T3.0.1–T3.0.4`, `T3.0.6`, `R13/R14`) — shrinks `scanShellRCInternal` from 138 lines to 36 lines via pure `/etc/passwd` parser and writability/symlink/classification helpers and removes `scanners/shell_rc.go:scanShellRCInternal 138` from `scripts/length_baseline.txt` with zero golden or behavioral changes
 
