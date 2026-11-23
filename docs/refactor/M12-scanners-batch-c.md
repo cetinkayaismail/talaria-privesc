@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :-- | :-- |
-| Status | not started |
+| Status | done |
 | Depends on | M10 (gate with baseline), M11 (characterization for each touched scanner) |
 | Blocks | M13 |
 | Size | medium (one function per commit) |
@@ -60,8 +60,8 @@ Lines (from the original analysis; T0.6.1 is authoritative): sudo 98, venv_wrap 
 - M10 landed; each scanner's M11 characterization tests are merged **before** its function is touched.
 
 ## Exit criteria
-- All Batch C functions ≤ 80 lines (verified via T0.6.1 inventory / gate); T3.0.* and T3.1.C* green; baseline allowlist entries removed.
-- CHANGELOG entry per function commit (or per scanner), `graphify update .`.
+- [x] All Batch C functions ≤ 80 lines (verified via T0.6.1 inventory / gate); T3.0.* and T3.1.C* green; baseline allowlist entries removed.
+- [x] CHANGELOG entry per function commit (or per scanner), `graphify update .`.
 
 ## Rollback
 - Revert the single-function commit.

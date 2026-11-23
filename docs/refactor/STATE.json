@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "current": "M12",
- "next_subpart": "M12 complete — ready for milestone audit and done M12",
+ "current": "M13",
+ "next_subpart": "M13: - One scanner file per commit (Option B — functions in the same file grouped in one commit): `ScanSy",
  "status": {
   "M00": "done",
   "M01": "done",
@@ -15,7 +15,7 @@
   "M09": "done",
   "M10": "done",
   "M11": "done",
-  "M12": "doing",
+  "M12": "done",
   "M13": "todo",
   "M14": "todo"
  },
@@ -46,7 +46,8 @@
   "M08": "ad70ac8",
   "M09": "c02e8f3",
   "M10": "7bd80e8",
-  "M11": "5507fb0"
+  "M11": "5507fb0",
+  "M12": "1d47fec"
  },
  "gaps": [
   "ssh_keys: isWritableBy S_IWOTH fallthrough; hardcoded /root,/home,/etc/ssh (M12)",

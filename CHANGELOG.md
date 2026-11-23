@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #237 — M12 Complete: Scanner Decomposition Batch C + Shared Phase 3 Method (`docs/refactor/M12-scanners-batch-c.md`, `docs/refactor/STATE.json`, `refactoring_plan.md`)
+**Impact:** 🔧 Completes **Milestone M12** (12/12 Batch C functions decomposed `<= 80` lines + 5-specialist `audit-orchestrator` remediation) with full `refactor.py done M12` gate pass (`build+vet`, `go test -race ./...`, `enforce_standards.go`, `golden-guard`, `import-graph`, `scope`)
+
+- **M12 Completion (`docs/refactor/M12-scanners-batch-c.md`, `docs/refactor/STATE.json`, `refactoring_plan.md`):** Marked M12 `done` after passing all full-milestone gates against base `90f7174`. All 12 Batch C entries (`Walk`, `ScanNetworkEnvironment`, `ScanUnixDomainSockets`, `ScanFilePermissions`, `ScanProcEnvAuditor`, `captureProcSnapshot`, `ScanModprobeRules`, `ScanPythonHijack`, `ScanLogrotate`, `ScanSystemdOverrides`, `ScanVirtualEnvsAndWrappers`, `ScanSudoPrivileges`) were decomposed `<= 80` lines, removed from `scripts/length_baseline.txt`, verified with `T3.0.*` / `T3.1.C*` tests and 5-specialist milestone audit, and transitioned `STATE.json` to `M13`.
+
+**Files changed:** `docs/refactor/M12-scanners-batch-c.md`, `docs/refactor/STATE.json`, `refactoring_plan.md`, `CHANGELOG.md`
+
+---
+
 ### #236 — M12 Audit Remediation: Hygiene, Optimization & Test Polish (`internal/walkpool/pool_test.go`, `scanners/proc_snapshot.go`, `scanners/proc_snapshot_test.go`, `scanners/proc_env.go`, `scanners/sockets.go`, `scanners/python_hijack.go`, `scanners/logrotate.go`, `scanners/modprobe.go`, `scanners/sudo.go`, `scanners/systemd_overrides.go`)
 **Impact:** 🔧 Resolves findings from the M12 5-specialist milestone audit (`deadcode ./...`, per-call allocations, `lstat` pre-filter, `nil` reader/info guards, and `T3.0.1` / `T3.1.C5` test coverage) with zero behavioral or golden changes
 
