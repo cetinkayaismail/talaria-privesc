@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #252 — M14.5 (Batch A, 5/10): Decompose `scanGitHooksInternal` (`scanners/git_hooks.go`, `scanners/git_hooks_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Fifth Batch A decomposition in **Milestone M14** (`T3.0.4`, `T3.0.6`, `T3.1.A4`, `R13/R14`) — shrinks `scanGitHooksInternal` from 160 lines to 24 lines via repository-discovery, writability, and finding helpers and removes `scanners/git_hooks.go:scanGitHooksInternal 160` from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M14.5 — `scanGitHooksInternal` Decomposition (`scanners/git_hooks.go`, `scanners/git_hooks_test.go`, `scripts/length_baseline.txt`):** Hoisted `targetGitHooks` to package level and extracted `resolveGitRepoDir` (16L, standard `.git` vs bare repo), `getFileOwnerUID` (14L), `isGitPathWritable` (17L), `buildWritableHooksDirResult` (18L), `buildWritableHookFileResult` (14L), `auditGitHookFiles` (28L), and `auditGitRepoCandidate` (34L), reducing `scanGitHooksInternal` from 160L to 24L. Added `TestResolveGitRepoDir`, `TestBuildGitHookResults`, `TestAuditGitHookFiles`, and `TestScanGitHooksInternalBareAndNegative`. Removed `scanners/git_hooks.go:scanGitHooksInternal 160` from `scripts/length_baseline.txt`.
+
+**Files changed:** `scanners/git_hooks.go`, `scanners/git_hooks_test.go`, `scripts/length_baseline.txt`, `CHANGELOG.md`
+
+---
+
 ### #251 — M14.4 (Batch A, 4/10): Decompose `scanXinetdInternal` (`scanners/xinetd.go`, `scanners/xinetd_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Fourth Batch A decomposition in **Milestone M14** (`T3.0.1–T3.0.4`, `T3.0.6`, `T3.1.A6`, `R13/R14`) — shrinks `scanXinetdInternal` from 144 lines to 24 lines via pure `io.Reader` config parser and writability/finding helpers and removes `scanners/xinetd.go:scanXinetdInternal 144` from `scripts/length_baseline.txt` with zero golden or behavioral changes
 

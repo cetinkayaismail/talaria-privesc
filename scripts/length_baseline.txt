@@ -3,7 +3,6 @@
 scanners/cronjobs.go:extractCronTargets 103
 scanners/cronjobs.go:analyzeCronLine 137
 scanners/cronjobs.go:ScanSystemdTimers 130
-scanners/git_hooks.go:scanGitHooksInternal 160
 scanners/network.go:scanNetFile 187
 scanners/pam.go:ScanPAM 157
 scanners/ssh_keys.go:ScanSSHKeys 190
