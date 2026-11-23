@@ -3,8 +3,10 @@ package scanners
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -544,5 +546,297 @@ func testContainerResultLevelGolden(t *testing.T) {
 	wantStr := strings.TrimSpace(string(wantBytes))
 	if gotStr != wantStr {
 		t.Fatalf("result golden mismatch for %s:\n--- GOT ---\n%s\n--- WANT ---\n%s", goldenPath, gotStr, wantStr)
+	}
+}
+
+// TestContainerCapEffPrivileged covers T3.0.1-T3.0.3 and T3.1.B1 for parseCapEffPrivileged.
+func TestContainerCapEffPrivileged(t *testing.T) {
+	longPad := strings.Repeat("A", 70*1024)
+
+	tests := []struct {
+		name   string
+		reader io.Reader
+		want   bool
+	}{
+		{"nil_reader", nil, false},
+		{"empty", strings.NewReader(""), false},
+		{"unprivileged_zero", strings.NewReader("Name:\tbash\nCapEff:\t0000000000000000\n"), false},
+		{"privileged_000001ffffffffff", strings.NewReader("CapEff:\t000001ffffffffff\n"), true},
+		{"privileged_ffffffffffffffff", strings.NewReader("CapEff:\tffffffffffffffff\n"), true},
+		{"privileged_uppercase_crlf", strings.NewReader("Name:\tinit\r\nCapEff:\t000001FFFFFFFFFF\r\n"), true},
+		{"over_64kib_line_before_capeff", strings.NewReader("Name:\t" + longPad + "\nCapEff:\tffffffffffffffff\n"), true},
+		{"non_utf8_nul_bytes_match", strings.NewReader("Name:\t\x00\xff\xfe\nCapEff:\t000001ffffffffff\n"), true},
+		{"non_utf8_nul_bytes_no_match", strings.NewReader("Name:\t\x00\xff\xfe\nCapEff:\t0000000000000000\n"), false},
+		{"malformed_capeff_missing_value", strings.NewReader("CapEff:\n"), false},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := parseCapEffPrivileged(tc.reader); got != tc.want {
+				t.Errorf("parseCapEffPrivileged() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestContainerHostPIDAndMounts covers T3.0.1, T3.0.3, and T3.1.B1 for
+// parseHostPIDCmdline and parseMountTargets.
+func TestContainerHostPIDAndMounts(t *testing.T) {
+	pidTests := []struct {
+		name string
+		data []byte
+		want bool
+	}{
+		{"nil", nil, false},
+		{"empty", []byte{}, false},
+		{"systemd_nul_delimited", []byte("/lib/systemd/systemd\x00--system\x00"), true},
+		{"sbin_init_nul_delimited", []byte("/sbin/init\x00splash\x00"), true},
+		{"container_entrypoint", []byte("/bin/sh\x00-c\x00sleep 10\x00"), false},
+		{"non_utf8_nul", []byte("\x00\xff\xfe\x01"), false},
+	}
+	for _, tc := range pidTests {
+		t.Run("HostPID/"+tc.name, func(t *testing.T) {
+			if got := parseHostPIDCmdline(tc.data); got != tc.want {
+				t.Errorf("parseHostPIDCmdline(%q) = %v, want %v", tc.data, got, tc.want)
+			}
+		})
+	}
+
+	mountTests := []struct {
+		name string
+		data []byte
+		want map[string]bool
+	}{
+		{"nil", nil, map[string]bool{}},
+		{"empty", []byte{}, map[string]bool{}},
+		{
+			"mountinfo_and_mounts_crlf",
+			[]byte("36 25 8:1 /etc/shadow /etc/shadow rw,relatime - ext4 /dev/sda1 rw\r\n/dev/sda2 /hostfs ext4 rw 0 0\r\nmalformed\r\n"),
+			map[string]bool{"25": true, "/etc/shadow": true, "/hostfs": true, "0": true},
+		},
+		{
+			"benign_root_mount",
+			[]byte("/dev/sda1 / ext4 rw,relatime 0 0\n"),
+			map[string]bool{"/": true, "0": true},
+		},
+	}
+	for _, tc := range mountTests {
+		t.Run("Mounts/"+tc.name, func(t *testing.T) {
+			got := parseMountTargets(tc.data)
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("parseMountTargets() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestContainerClassifyDBusAllowPolicy covers T3.0.4 for all 5 switch branches of
+// classifyDBusAllowPolicy.
+func TestContainerClassifyDBusAllowPolicy(t *testing.T) {
+	rules := []string{"send_destination=*"}
+
+	tests := []struct {
+		name           string
+		filePath       string
+		serviceName    string
+		hasWildcard    bool
+		hasConsoleOnly bool
+		running        bool
+		wantRisk       string
+		wantDanger     bool
+		wantHintSubstr string
+		wantCVE        bool
+	}{
+		{
+			name:           "HIGH_high_value_running",
+			filePath:       "/etc/dbus-1/system.d/org.freedesktop.PackageKit.conf",
+			serviceName:    "org.freedesktop.PackageKit",
+			hasWildcard:    true,
+			running:        true,
+			wantRisk:       "HIGH",
+			wantDanger:     true,
+			wantHintSubstr: "org.freedesktop.PackageKit.InstallPackages",
+			wantCVE:        true,
+		},
+		{
+			name:           "HIGH_generic_running",
+			filePath:       "/etc/dbus-1/system.d/com.example.Custom.conf",
+			serviceName:    "com.example.Custom",
+			hasWildcard:    true,
+			running:        true,
+			wantRisk:       "HIGH",
+			wantDanger:     true,
+			wantHintSubstr: "org.freedesktop.DBus.Introspectable.Introspect",
+			wantCVE:        false,
+		},
+		{
+			name:        "INFO_wildcard_not_running",
+			filePath:    "/etc/dbus-1/system.d/com.example.Idle.conf",
+			serviceName: "com.example.Idle",
+			hasWildcard: true,
+			running:     false,
+			wantRisk:    "INFO",
+			wantDanger:  false,
+		},
+		{
+			name:           "MEDIUM_high_value_running",
+			filePath:       "/etc/dbus-1/system.d/org.freedesktop.Accounts.conf",
+			serviceName:    "org.freedesktop.Accounts",
+			hasWildcard:    false,
+			running:        true,
+			wantRisk:       "MEDIUM",
+			wantDanger:     false,
+			wantHintSubstr: "org.freedesktop.Accounts.CreateUser",
+			wantCVE:        true,
+		},
+		{
+			name:           "INFO_console_only",
+			filePath:       "/etc/dbus-1/system.d/com.example.Gui.conf",
+			serviceName:    "com.example.Gui",
+			hasWildcard:    false,
+			hasConsoleOnly: true,
+			running:        false,
+			wantRisk:       "INFO",
+			wantDanger:     false,
+		},
+		{
+			name:        "INFO_generic_default",
+			filePath:    "/etc/dbus-1/system.d/com.example.Other.conf",
+			serviceName: "com.example.Other",
+			hasWildcard: false,
+			running:     false,
+			wantRisk:    "INFO",
+			wantDanger:  false,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := classifyDBusAllowPolicy(tc.filePath, tc.serviceName, rules, tc.hasWildcard, tc.hasConsoleOnly, tc.running)
+			if got.RiskLevel != tc.wantRisk {
+				t.Errorf("RiskLevel = %q, want %q", got.RiskLevel, tc.wantRisk)
+			}
+			if got.IsDangerous != tc.wantDanger {
+				t.Errorf("IsDangerous = %v, want %v", got.IsDangerous, tc.wantDanger)
+			}
+			if tc.wantHintSubstr != "" && !strings.Contains(got.ExploitHint, tc.wantHintSubstr) {
+				t.Errorf("ExploitHint = %q, want substring %q", got.ExploitHint, tc.wantHintSubstr)
+			}
+			if (got.CVENote != "") != tc.wantCVE {
+				t.Errorf("CVENote presence = %v (%q), want %v", got.CVENote != "", got.CVENote, tc.wantCVE)
+			}
+			if got.ConfigFile != tc.filePath || got.ServiceName != tc.serviceName || got.ServiceRunning != tc.running {
+				t.Errorf("metadata mismatch: got=%+v", got)
+			}
+		})
+	}
+}
+
+// TestContainerParseDBusAllowRulesReader covers T3.0.1-T3.0.3 and T3.1.B1 for
+// parseDBusAllowRulesFromReader and parseSingleDBusAllowAttr.
+func TestContainerParseDBusAllowRulesReader(t *testing.T) {
+	attrTests := []struct {
+		name        string
+		attrs       string
+		wantSummary string
+		wantWild    bool
+		wantConsole bool
+	}{
+		{"whitespace_only", "   \t\n ", "", false, false},
+		{"send_destination_wildcard", `send_destination="*"`, "send_destination=*", true, false},
+		{"own_wildcard", `own="*"`, "own=*", true, false},
+		{"send_interface_restriction", `send_destination="*" send_interface="org.freedesktop.DBus.Peer"`, "send_destination=* send_interface=org.freedesktop.DBus.Peer", false, false},
+		{"at_console_double_quote", `send_destination="org.example.A" at_console="true"`, "send_destination=org.example.A at_console=true", false, true},
+		{"at_console_single_quote", `send_destination="org.example.B" at_console='true'`, "send_destination=org.example.B at_console=true", false, true},
+	}
+	for _, tc := range attrTests {
+		t.Run("Attr/"+tc.name, func(t *testing.T) {
+			sum, wild, cons := parseSingleDBusAllowAttr(tc.attrs)
+			if sum != tc.wantSummary || wild != tc.wantWild || cons != tc.wantConsole {
+				t.Errorf("parseSingleDBusAllowAttr(%q) = (%q, %v, %v), want (%q, %v, %v)",
+					tc.attrs, sum, wild, cons, tc.wantSummary, tc.wantWild, tc.wantConsole)
+			}
+		})
+	}
+
+	readerTests := []struct {
+		name        string
+		reader      io.Reader
+		wantRules   []string
+		wantWild    bool
+		wantConsole bool
+	}{
+		{"nil_reader", nil, nil, false, false},
+		{"empty", strings.NewReader(""), nil, false, false},
+		{"malformed_xml_unclosed", strings.NewReader(`<busconfig><allow send_destination="*"`), nil, false, false},
+		{"empty_allow_tag", strings.NewReader(`<busconfig><allow   /></busconfig>`), nil, false, false},
+		{"send_destination_wildcard", strings.NewReader(`<allow send_destination="*"/>`), []string{"send_destination=*"}, true, false},
+		{"own_wildcard", strings.NewReader(`<allow own="*"/>`), []string{"own=*"}, true, false},
+		{"send_interface_restricted", strings.NewReader(`<allow send_destination="*" send_interface="org.freedesktop.DBus.Peer"/>`), []string{"send_destination=* send_interface=org.freedesktop.DBus.Peer"}, false, false},
+		{"at_console_single_quote", strings.NewReader(`<allow send_destination="org.test.Gui" at_console='true'/>`), []string{"send_destination=org.test.Gui at_console=true"}, false, true},
+		{"at_console_double_quote", strings.NewReader(`<allow send_destination="org.test.Gui" at_console="true"/>`), []string{"send_destination=org.test.Gui at_console=true"}, false, true},
+		{"mixed_user_and_console_not_console_only", strings.NewReader(`<allow user="root"/><allow send_destination="org.test.Gui" at_console='true'/>`), []string{"send_destination=org.test.Gui at_console=true"}, false, false},
+	}
+	for _, tc := range readerTests {
+		t.Run("Reader/"+tc.name, func(t *testing.T) {
+			rules, wild, cons := parseDBusAllowRulesFromReader(tc.reader)
+			if !reflect.DeepEqual(rules, tc.wantRules) || wild != tc.wantWild || cons != tc.wantConsole {
+				t.Errorf("parseDBusAllowRulesFromReader() = (%v, %v, %v), want (%v, %v, %v)",
+					rules, wild, cons, tc.wantRules, tc.wantWild, tc.wantConsole)
+			}
+		})
+	}
+}
+
+// TestContainerAuditDBusPolicyDir covers T3.1.B1 for auditDBusPolicyDir using t.TempDir().
+func TestContainerAuditDBusPolicyDir(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	writeFile := func(name, content string) {
+		p := filepath.Join(tmpDir, name)
+		if err := os.WriteFile(p, []byte(content), 0644); err != nil {
+			t.Fatalf("failed to write %s: %v", p, err)
+		}
+	}
+
+	// Valid writable/permissive policy
+	writeFile("com.example.Permissive.conf", `<busconfig><policy context="default"><allow send_destination="*"/></policy></busconfig>`)
+	// Noisy name must be skipped
+	writeFile("org.freedesktop.DBus.conf", `<busconfig><policy context="default"><allow send_destination="*"/></policy></busconfig>`)
+	// Non-.conf file must be skipped
+	writeFile("readme.txt", `<busconfig><policy context="default"><allow send_destination="*"/></policy></busconfig>`)
+	// Subdirectory ending in .conf must be skipped
+	if err := os.Mkdir(filepath.Join(tmpDir, "nested.conf"), 0755); err != nil {
+		t.Fatalf("failed to mkdir nested.conf: %v", err)
+	}
+
+	ownerCtx := &UserContext{
+		UID:  os.Getuid(),
+		GID:  os.Getgid(),
+		GIDs: map[int]bool{os.Getgid(): true},
+	}
+	writableRes := auditDBusPolicyDir(tmpDir, ownerCtx, nil)
+	if len(writableRes) != 1 {
+		t.Fatalf("expected 1 finding for ownerCtx, got %d: %+v", len(writableRes), writableRes)
+	}
+	if writableRes[0].ServiceName != "com.example.Permissive" || writableRes[0].RiskLevel != "CRITICAL" || !writableRes[0].IsDangerous {
+		t.Errorf("unexpected writable finding: %+v", writableRes[0])
+	}
+
+	// Non-owner context treats 0644 file as read-only and classifies via Gate 2
+	nonOwnerCtx := &UserContext{
+		UID:  os.Getuid() + 10000,
+		GID:  os.Getgid() + 10000,
+		GIDs: map[int]bool{os.Getgid() + 10000: true},
+	}
+	snap := &ProcSnapshot{
+		Processes: []ProcProcessEntry{{PID: 42, Comm: "permissive"}},
+	}
+	roRes := auditDBusPolicyDir(tmpDir, nonOwnerCtx, snap)
+	if len(roRes) != 1 {
+		t.Fatalf("expected 1 finding for nonOwnerCtx, got %d: %+v", len(roRes), roRes)
+	}
+	if roRes[0].ServiceName != "com.example.Permissive" || roRes[0].RiskLevel != "HIGH" || !roRes[0].IsDangerous || !roRes[0].ServiceRunning {
+		t.Errorf("unexpected read-only finding: %+v", roRes[0])
 	}
 }
