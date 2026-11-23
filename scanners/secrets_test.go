@@ -3,8 +3,10 @@ package scanners
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strings"
 	"testing"
@@ -23,6 +25,7 @@ func TestSecrets(t *testing.T) {
 	t.Run("T0.5.7_Symlinks", testSecretsSymlinks)
 	t.Run("T0.5.10_ResultLevelJSON", testSecretsResultLevelJSON)
 	t.Run("Auxiliary_HelperFunctions", testSecretsAuxiliaryHelpers)
+	t.Run("T3_DecomposedHelpers", testSecretsDecomposedHelpers)
 }
 
 // testSecretsPositiveScanSecrets verifies positive secret findings across Tier 1, 2, and 3.
@@ -910,5 +913,388 @@ func testSecretsAuxiliaryHelpers(t *testing.T) {
 	}
 	if k := extractKeyName("no assignment here"); k != "Secret" {
 		t.Errorf("extractKeyName fallback: expected Secret, got %q", k)
+	}
+}
+
+// testSecretsDecomposedHelpers covers T3.0.1-T3.0.4 and T3.1.B2 unit cases for extracted secrets helpers.
+func testSecretsDecomposedHelpers(t *testing.T) {
+	t.Run("scanGenericContent", testSecretsScanGenericContent)
+	t.Run("resolveRootSecretDirs", testSecretsResolveRootSecretDirs)
+	t.Run("resolveMailSpoolDirs", testSecretsResolveMailSpoolDirs)
+	t.Run("buildMailSpoolFinding", testSecretsBuildMailSpoolFinding)
+	t.Run("auditRootSecretDir_CriticalPlusContent", testSecretsAuditRootSecretDirCriticalPlusContent)
+	t.Run("auditMailSpoolDir_BoundaryAndPermissions", testSecretsAuditMailSpoolDirBoundary)
+}
+
+func testSecretsScanGenericContent(t *testing.T) {
+	if got := genericContentScan(nil, "/tmp/app.conf"); got != "" {
+		t.Errorf("genericContentScan(nil) = %q, want empty", got)
+	}
+
+	// Medium-entropy value "abcdefgh" has Shannon entropy log2(8) = 3.0 (between 2.8 and 3.5).
+	longLineWithSecret := strings.Repeat(" ", 70*1024) + "AWS_KEY=AKIAIOSFODNN7EXAMPLE"
+	longCommentBeforeSecret := "# " + strings.Repeat("A", 70*1024) + "\nAPI_TOKEN=\"K9#mP2$vL8@qR4!xZ7\"\n"
+	over300Lines := strings.Repeat("ok = 1\n", 300) + "DB_PASS=\"SuperSecret!98765\"\n"
+
+	cases := []struct {
+		name string
+		r    io.Reader
+		path string
+		want string
+	}{
+		{name: "nil reader", r: nil, path: "/tmp/app.conf", want: ""},
+		{name: "empty", r: strings.NewReader(""), path: "/tmp/app.conf", want: ""},
+		{name: "blank and whitespace", r: strings.NewReader("\n   \r\n\t\n"), path: "/tmp/app.conf", want: ""},
+		{
+			name: "comment-only single signal hash",
+			r:    strings.NewReader("# password = \"SuperSecret!98765\"\n"),
+			path: "/tmp/app.conf",
+			want: "",
+		},
+		{
+			name: "comment-only single signal slash and semicolon",
+			r:    strings.NewReader("// secret = \"SuperSecret!98765\"\n; user: admin\n"),
+			path: "/tmp/app.conf",
+			want: "",
+		},
+		{
+			name: "comment-only dual signal user and pass",
+			r:    strings.NewReader("# user: admin password: \"R9#mK2$pL8@vQ4\"\n"),
+			path: "/tmp/app.conf",
+			want: "Credential in comment: user: admin password: \"R9#mK2$pL8@vQ4\"",
+		},
+		{
+			name: "comment-only dual signal slash login pwd",
+			r:    strings.NewReader("// login: deploy pwd: \"R9#mK2$pL8@vQ4\"\n"),
+			path: "/tmp/app.conf",
+			want: "Credential in comment: login: deploy pwd: \"R9#mK2$pL8@vQ4\"",
+		},
+		{
+			name: "CRLF line ending",
+			r:    strings.NewReader("DB_PASSWORD=\"SuperSecret!98765\"\r\n"),
+			path: "/tmp/app.conf",
+			want: "DB_PASSWORD: SuperSecret!98765",
+		},
+		{
+			name: "tabs around key and value",
+			r:    strings.NewReader("\tAPI_TOKEN\t=\t\"K9#mP2$vL8@qR4!xZ7\"\t\n"),
+			path: "/tmp/app.conf",
+			want: "API_TOKEN: K9#mP2$vL8@qR4!xZ7",
+		},
+		{
+			name: "line over 64KiB containing secret",
+			r:    strings.NewReader(longLineWithSecret),
+			path: "/tmp/app.conf",
+			want: "AWS Access Key ID: AKIAIOSFODNN7EXAMPLE",
+		},
+		{
+			name: "secret after >64KiB comment line",
+			r:    strings.NewReader(longCommentBeforeSecret),
+			path: "/tmp/app.conf",
+			want: "API_TOKEN: K9#mP2$vL8@qR4!xZ7",
+		},
+		{
+			name: "non-UTF8 and NUL bytes",
+			r:    bytes.NewReader([]byte{0xff, 0xfe, 0x00, '\n', 'T', 'O', 'K', 'E', 'N', '=', '"', 'K', '9', '#', 'm', 'P', '2', '$', 'v', 'L', '8', '@', 'q', 'R', '4', '"', '\n'}),
+			path: "/tmp/app.conf",
+			want: "TOKEN: K9#mP2$vL8@qR4",
+		},
+		{
+			name: "unquoted inline hash comment stripped",
+			r:    strings.NewReader("mode = prod # password=\"SuperSecret!98765\"\n"),
+			path: "/tmp/app.conf",
+			want: "",
+		},
+		{
+			name: "unquoted inline double-slash comment stripped",
+			r:    strings.NewReader("mode = prod // password=\"SuperSecret!98765\"\n"),
+			path: "/tmp/app.conf",
+			want: "",
+		},
+		{
+			name: "unquoted inline semicolon comment stripped",
+			r:    strings.NewReader("mode = prod ; secret=\"SuperSecret!98765\"\n"),
+			path: "/tmp/app.conf",
+			want: "",
+		},
+		{
+			name: "quoted hash inside value preserved",
+			r:    strings.NewReader("DB_PASS=\"Super#Secret!98765\"\n"),
+			path: "/tmp/app.conf",
+			want: "DB_PASS: Super#Secret!98765",
+		},
+		{
+			name: "quoted double-slash inside value preserved",
+			r:    strings.NewReader("API_KEY=\"Abc//Def!98765\"\n"),
+			path: "/tmp/app.conf",
+			want: "API_KEY: Abc//Def!98765",
+		},
+		{
+			name: "quoted semicolon inside value preserved",
+			r:    strings.NewReader("TOKEN='Xyz;123!AbCdEf'\n"),
+			path: "/tmp/app.conf",
+			want: "TOKEN: Xyz;123!AbCdEf",
+		},
+		{
+			name: "template placeholders skipped",
+			r: strings.NewReader(strings.Join([]string{
+				`password="${VAR}"`,
+				`password="{{SECRET}}"`,
+				`password="<PASS>"`,
+				`password="__TOKEN__"`,
+				`password="$(get_secret)"`,
+				`password="password"`,
+			}, "\n")),
+			path: "/tmp/app.conf",
+			want: "",
+		},
+		{
+			name: "false-positive documentation strings skipped",
+			r:    strings.NewReader("password=placeholder\npassword = enter your password  in the field\n"),
+			path: "/tmp/README.md",
+			want: "",
+		},
+		{
+			name: "entropy 3.0 flagged in regular config (>2.8)",
+			r:    strings.NewReader("password=abcdefgh\n"),
+			path: "/etc/app.conf",
+			want: "password: abcdefgh",
+		},
+		{
+			name: "entropy 3.0 skipped unquoted in example path (<=3.5)",
+			r:    strings.NewReader("password=abcdefgh\n"),
+			path: "/etc/example.conf",
+			want: "",
+		},
+		{
+			name: "entropy 3.0 skipped unquoted in sample path (<=3.5)",
+			r:    strings.NewReader("password=abcdefgh\n"),
+			path: "/etc/sample.conf",
+			want: "",
+		},
+		{
+			name: "entropy 3.0 skipped unquoted in script (.sh) (<=3.5)",
+			r:    strings.NewReader("password=abcdefgh\n"),
+			path: "/usr/local/bin/run.sh",
+			want: "",
+		},
+		{
+			name: "entropy 3.0 flagged when quoted even in script (.sh)",
+			r:    strings.NewReader("password=\"abcdefgh\"\n"),
+			path: "/usr/local/bin/run.sh",
+			want: "password: abcdefgh",
+		},
+		{
+			name: "entropy >3.5 flagged unquoted in script (.py)",
+			r:    strings.NewReader("password=A1@b9$Zk!Qx7M\n"),
+			path: "/usr/local/bin/run.py",
+			want: "password: A1@b9$Zk!Qx7M",
+		},
+		{
+			name: "netrc password only matched on netrc filenames",
+			r:    strings.NewReader("machine db login admin password SuperSecretNetrc99\n"),
+			path: "/home/user/.netrc",
+			want: "Netrc Password: SuperSecretNetrc99",
+		},
+		{
+			name: "line cap stops after 300 lines",
+			r:    strings.NewReader(over300Lines),
+			path: "/tmp/app.conf",
+			want: "",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := scanGenericContent(tc.r, tc.path)
+			if got != tc.want {
+				t.Errorf("scanGenericContent(%q) = %q, want %q", tc.path, got, tc.want)
+			}
+		})
+	}
+}
+
+func testSecretsResolveRootSecretDirs(t *testing.T) {
+	defaultDirs := []string{
+		"/.ssh", "/.aws", "/.kube", "/.docker",
+		"/.backup", "/.backups", "/.config", "/.secret", "/.secrets",
+		"/root/.ssh", "/root/.aws", "/root/.kube", "/root/.docker",
+		"/root/.local", "/root/.config",
+	}
+	cases := []struct {
+		name string
+		args []string
+		want []string
+	}{
+		{name: "no args defaults to root", args: nil, want: defaultDirs},
+		{name: "empty root defaults to root", args: []string{""}, want: defaultDirs},
+		{name: "slash root", args: []string{"/"}, want: defaultDirs},
+		{
+			name: "scoped custom root",
+			args: []string{"/mnt/target"},
+			want: []string{
+				"/mnt/target/.ssh", "/mnt/target/.aws", "/mnt/target/.kube", "/mnt/target/.docker",
+				"/mnt/target/.backup", "/mnt/target/.backups", "/mnt/target/.config", "/mnt/target/.secret", "/mnt/target/.secrets",
+				"/mnt/target/root/.ssh", "/mnt/target/root/.aws", "/mnt/target/root/.kube", "/mnt/target/root/.docker",
+				"/mnt/target/root/.local", "/mnt/target/root/.config",
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := resolveRootSecretDirs(tc.args...)
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("resolveRootSecretDirs(%v) = %v, want %v", tc.args, got, tc.want)
+			}
+		})
+	}
+}
+
+func testSecretsResolveMailSpoolDirs(t *testing.T) {
+	defaultDirs := []string{"/var/mail", "/var/spool/mail"}
+	cases := []struct {
+		name string
+		args []string
+		want []string
+	}{
+		{name: "no args defaults to root", args: nil, want: defaultDirs},
+		{name: "empty root defaults to root", args: []string{""}, want: defaultDirs},
+		{name: "slash root", args: []string{"/"}, want: defaultDirs},
+		{
+			name: "scoped custom root",
+			args: []string{"/tmp/fs"},
+			want: []string{"/tmp/fs/var/mail", "/tmp/fs/var/spool/mail", "/tmp/fs/mail"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := resolveMailSpoolDirs(tc.args...)
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("resolveMailSpoolDirs(%v) = %v, want %v", tc.args, got, tc.want)
+			}
+		})
+	}
+}
+
+func testSecretsBuildMailSpoolFinding(t *testing.T) {
+	cases := []struct {
+		name         string
+		path         string
+		user         string
+		foundSnippet string
+		hasPass      bool
+		wantRisk     string
+		wantType     string
+		wantSnippet  string
+	}{
+		{
+			name:         "regular user without password",
+			path:         "/var/mail/bob",
+			user:         "bob",
+			foundSnippet: "",
+			hasPass:      false,
+			wantRisk:     "MEDIUM",
+			wantType:     "Mailbox Spool (bob)",
+			wantSnippet:  "Readable mailbox spool owned by bob",
+		},
+		{
+			name:         "root spool without password",
+			path:         "/var/mail/root",
+			user:         "root",
+			foundSnippet: "",
+			hasPass:      false,
+			wantRisk:     "CRITICAL",
+			wantType:     "Mailbox Spool (root)",
+			wantSnippet:  "Readable mailbox spool owned by root",
+		},
+		{
+			name:         "regular user with password snippet",
+			path:         "/var/mail/alice",
+			user:         "alice",
+			foundSnippet: "Your temporary password is: Reset!9988",
+			hasPass:      true,
+			wantRisk:     "CRITICAL",
+			wantType:     "Mailbox Spool (alice)",
+			wantSnippet:  "Preview: Your temporary password is: Reset!9988",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fRes, cRes := buildMailSpoolFinding(tc.path, tc.user, tc.foundSnippet, tc.hasPass)
+			if fRes.Path != tc.path || fRes.RiskLevel != tc.wantRisk || fRes.Type != tc.wantType {
+				t.Errorf("file finding mismatch: got %+v", fRes)
+			}
+			if fRes.Remediation != "chmod 0600 "+tc.path || fRes.ComplianceTag != "CIS-Linux-5.4.3 / NIST-IA-5(1)" {
+				t.Errorf("file metadata mismatch: got %+v", fRes)
+			}
+			if cRes.Path != tc.path || cRes.Snippet != tc.wantSnippet || cRes.Remediation != "chmod 0600 "+tc.path {
+				t.Errorf("content finding mismatch: got %+v", cRes)
+			}
+		})
+	}
+}
+
+func testSecretsAuditRootSecretDirCriticalPlusContent(t *testing.T) {
+	tmpDir := t.TempDir()
+	awsDir := filepath.Join(tmpDir, ".aws")
+	if err := os.MkdirAll(awsDir, 0700); err != nil {
+		t.Fatalf("mkdir .aws: %v", err)
+	}
+	credPath := filepath.Join(awsDir, "credentials")
+	if err := os.WriteFile(credPath, []byte("aws_access_key_id=AKIAIOSFODNN7EXAMPLE\n"), 0600); err != nil {
+		t.Fatalf("write credentials: %v", err)
+	}
+
+	fRes, cRes := auditRootSecretDir(awsDir)
+	// Critical file must yield 1 CRITICAL file finding (not duplicated by Root Hidden Content Match)
+	// and 2 content findings (Preview + analyzeFileContent match).
+	if len(fRes) != 1 || fRes[0].RiskLevel != "CRITICAL" {
+		t.Errorf("expected 1 CRITICAL file finding, got %+v", fRes)
+	}
+	if len(cRes) != 2 {
+		t.Errorf("expected 2 content findings (preview + content match), got %+v", cRes)
+	}
+}
+
+func testSecretsAuditMailSpoolDirBoundary(t *testing.T) {
+	tmpDir := t.TempDir()
+	// Empty spool should be ignored
+	if err := os.WriteFile(filepath.Join(tmpDir, "empty"), nil, 0644); err != nil {
+		t.Fatalf("write empty: %v", err)
+	}
+	// Subdirectory should be ignored
+	if err := os.Mkdir(filepath.Join(tmpDir, "subdir"), 0755); err != nil {
+		t.Fatalf("mkdir subdir: %v", err)
+	}
+	// Password past 100-line cap should yield MEDIUM (not CRITICAL)
+	past100 := strings.Repeat("From: news@local\n", 100) + "password=ShouldNotBeRead\n"
+	if err := os.WriteFile(filepath.Join(tmpDir, "carol"), []byte(past100), 0644); err != nil {
+		t.Fatalf("write carol: %v", err)
+	}
+
+	fRes, cRes := auditMailSpoolDir(tmpDir)
+	if len(fRes) != 1 || fRes[0].RiskLevel != "MEDIUM" {
+		t.Errorf("expected 1 MEDIUM finding for carol, got %+v", fRes)
+	}
+	if len(cRes) != 1 || cRes[0].Snippet != "Readable mailbox spool owned by carol" {
+		t.Errorf("expected generic spool snippet for carol, got %+v", cRes)
+	}
+
+	if os.Getuid() != 0 {
+		locked := filepath.Join(tmpDir, "locked")
+		if err := os.WriteFile(locked, []byte("secret=123456\n"), 0600); err != nil {
+			t.Fatalf("write locked: %v", err)
+		}
+		if err := os.Chmod(locked, 0000); err != nil {
+			t.Fatalf("chmod locked: %v", err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(locked, 0600) })
+
+		if snippet, readable := readMailSpoolSnippet(locked); readable || snippet != "" {
+			t.Errorf("unreadable mail spool: got (%q, %v), want (\"\", false)", snippet, readable)
+		}
 	}
 }

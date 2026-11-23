@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
@@ -124,6 +125,24 @@ var (
 	keyExtractRegex = regexp.MustCompile(`(?i)([\w_-]+)\s*[=:]`)
 )
 
+// buildCriticalSecretFinding builds paired file and content findings for readable Tier 1 critical files.
+func buildCriticalSecretFinding(path, resultType, snippet string) (SensitiveFileResult, SensitiveContentResult) {
+	remediation := "chmod 0600 " + path
+	const tag = "CIS-Linux-5.4.3 / NIST-IA-5(1)"
+	return SensitiveFileResult{
+			Path:          path,
+			Type:          resultType,
+			RiskLevel:     "CRITICAL",
+			Remediation:   remediation,
+			ComplianceTag: tag,
+		}, SensitiveContentResult{
+			Path:          path,
+			Snippet:       "Preview: " + snippet,
+			Remediation:   remediation,
+			ComplianceTag: tag,
+		}
+}
+
 // ScanSecrets walks the given root path searching for credentials and sensitive files.
 // It uses tiered detection: critical filenames → known config filenames → content analysis.
 // Directory traversal is performed by walkpool.Walk (D1) for parallel I/O.
@@ -135,85 +154,168 @@ func ScanSecrets(rootPath string) ([]SensitiveFileResult, []SensitiveContentResu
 	// Entries are delivered one at a time on the channel; we consume them
 	// single-threaded, so no mutex is needed on fileResults / contentResults.
 	for entry := range walkpool.Walk(context.Background(), rootPath, poolWorkers(), ShouldIgnore) {
-		path := entry.Path
-		d := entry.Entry
+		fRes, cRes := processSecretWalkEntry(entry)
+		fileResults = append(fileResults, fRes...)
+		contentResults = append(contentResults, cRes...)
+	}
 
-		// Don't follow symlinks
-		if d.Type()&os.ModeSymlink != 0 {
-			continue
+	return fileResults, contentResults
+}
+
+// processSecretWalkEntry applies tiered secret detection (critical -> medium -> content) to one walked entry.
+func processSecretWalkEntry(entry walkpool.WalkEntry) ([]SensitiveFileResult, []SensitiveContentResult) {
+	path := entry.Path
+	d := entry.Entry
+
+	// Don't follow symlinks
+	if d.Type()&os.ModeSymlink != 0 {
+		return nil, nil
+	}
+
+	fileName := strings.ToLower(d.Name())
+
+	// --- TIER 1: Critical filenames — flag based on readability ---
+	if isCrit, pattern := matchCriticalPattern(fileName, path); isCrit {
+		// Verify the file is actually readable before flagging as CRITICAL.
+		// Files like /etc/shadow exist on every system but are only a finding
+		// if the current user can read them.
+		if snippet := previewFirstLine(path); snippet != "" {
+			fRes, cRes := buildCriticalSecretFinding(path, "Critical File ("+pattern+")", snippet)
+			return []SensitiveFileResult{fRes}, []SensitiveContentResult{cRes}
+		}
+		return nil, nil
+	}
+
+	var fileResults []SensitiveFileResult
+	isInteresting := false
+
+	// --- TIER 2: Medium-risk filenames — flag + do content scan ---
+	if isMed, pattern := matchMediumPattern(fileName); isMed {
+		fileResults = append(fileResults, SensitiveFileResult{
+			Path:          path,
+			Type:          "Config File (" + pattern + ")",
+			RiskLevel:     "MEDIUM",
+			Remediation:   "chmod 0600 " + path,
+			ComplianceTag: "CIS-Linux-5.4.3 / NIST-SC-28",
+		})
+		isInteresting = true
+	}
+
+	// --- TIER 3: Content scan ---
+	t3Files, t3Contents := auditTier3SecretContent(path, fileName, d, isInteresting)
+	fileResults = append(fileResults, t3Files...)
+	return fileResults, t3Contents
+}
+
+// auditTier3SecretContent performs bounded content inspection on non-binary files up to 500 KB.
+func auditTier3SecretContent(path, fileName string, d fs.DirEntry, alreadyFlagged bool) ([]SensitiveFileResult, []SensitiveContentResult) {
+	info, err := d.Info()
+	if err != nil {
+		return nil, nil
+	}
+	// Skip large files and binaries
+	if info.Size() > 500000 || isBinary(fileName) {
+		return nil, nil
+	}
+
+	snippet := analyzeFileContent(path, fileName)
+	if snippet == "" {
+		return nil, nil
+	}
+
+	contentResults := []SensitiveContentResult{{
+		Path:          path,
+		Snippet:       snippet,
+		Remediation:   "chmod 0600 " + path,
+		ComplianceTag: "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+	}}
+	if alreadyFlagged {
+		return nil, contentResults
+	}
+	fileResults := []SensitiveFileResult{{
+		Path:          path,
+		Type:          "Content Match",
+		RiskLevel:     "HIGH",
+		Remediation:   "chmod 0600 " + path,
+		ComplianceTag: "CIS-Linux-5.4.3 / NIST-SC-28",
+	}}
+	return fileResults, contentResults
+}
+
+// resolveRootSecretDirs resolves the high-risk hidden directories to audit under / or a custom root.
+func resolveRootSecretDirs(customRoot ...string) []string {
+	root := "/"
+	if len(customRoot) > 0 && customRoot[0] != "" {
+		root = customRoot[0]
+	}
+	if root == "/" {
+		return []string{
+			"/.ssh", "/.aws", "/.kube", "/.docker",
+			"/.backup", "/.backups", "/.config", "/.secret", "/.secrets",
+			"/root/.ssh", "/root/.aws", "/root/.kube", "/root/.docker",
+			"/root/.local", "/root/.config", // App tokens, stored credentials
+		}
+	}
+	subDirs := []string{
+		".ssh", ".aws", ".kube", ".docker",
+		".backup", ".backups", ".config", ".secret", ".secrets",
+		"root/.ssh", "root/.aws", "root/.kube", "root/.docker",
+		"root/.local", "root/.config",
+	}
+	targetDirs := make([]string, 0, len(subDirs))
+	for _, sub := range subDirs {
+		targetDirs = append(targetDirs, filepath.Join(root, sub))
+	}
+	return targetDirs
+}
+
+// auditRootSecretDir performs a non-recursive secret audit of one high-risk hidden directory.
+func auditRootSecretDir(dir string) ([]SensitiveFileResult, []SensitiveContentResult) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, nil // Skip if directory doesn't exist or isn't readable
+	}
+
+	var fileResults []SensitiveFileResult
+	var contentResults []SensitiveContentResult
+
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue // Targeted scan is non-recursive to maintain speed
+		}
+		path := filepath.Join(dir, entry.Name())
+		fileName := strings.ToLower(entry.Name())
+
+		// Check if filename matches critical patterns
+		isCritical := false
+		if isCrit, pattern := matchCriticalPattern(fileName, path); isCrit {
+			// Verify the file is actually readable before flagging as CRITICAL (FP-01)
+			if snippet := previewFirstLine(path); snippet != "" {
+				fRes, cRes := buildCriticalSecretFinding(path, "Root Hidden Secret ("+pattern+")", snippet)
+				fileResults = append(fileResults, fRes)
+				contentResults = append(contentResults, cRes)
+				isCritical = true
+			}
 		}
 
-		fileName := strings.ToLower(d.Name())
-		isInteresting := false
-
-		// --- TIER 1: Critical filenames — flag based on readability ---
-		if isCrit, pattern := matchCriticalPattern(fileName, path); isCrit {
-			// Verify the file is actually readable before flagging as CRITICAL.
-			// Files like /etc/shadow exist on every system but are only a finding
-			// if the current user can read them.
-			snippet := previewFirstLine(path)
-			if snippet != "" {
+		// Analyze content even for critical files so credential details are also surfaced
+		if snippet := analyzeFileContent(path, fileName); snippet != "" {
+			contentResults = append(contentResults, SensitiveContentResult{
+				Path:          path,
+				Snippet:       snippet,
+				Remediation:   "chmod 0600 " + path,
+				ComplianceTag: "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+			})
+			if !isCritical {
 				fileResults = append(fileResults, SensitiveFileResult{
 					Path:          path,
-					Type:          "Critical File (" + pattern + ")",
-					RiskLevel:     "CRITICAL",
+					Type:          "Root Hidden Content Match",
+					RiskLevel:     "HIGH",
 					Remediation:   "chmod 0600 " + path,
-					ComplianceTag: "CIS-Linux-5.4.3 / NIST-IA-5(1)",
-				})
-				contentResults = append(contentResults, SensitiveContentResult{
-					Path:          path,
-					Snippet:       "Preview: " + snippet,
-					Remediation:   "chmod 0600 " + path,
-					ComplianceTag: "CIS-Linux-5.4.3 / NIST-IA-5(1)",
+					ComplianceTag: "CIS-Linux-5.4.3 / NIST-SC-28",
 				})
 			}
-			goto nextEntry
 		}
-
-		// --- TIER 2: Medium-risk filenames — flag + do content scan ---
-		if isMed, pattern := matchMediumPattern(fileName); isMed {
-			fileResults = append(fileResults, SensitiveFileResult{
-				Path:          path,
-				Type:          "Config File (" + pattern + ")",
-				RiskLevel:     "MEDIUM",
-				Remediation:   "chmod 0600 " + path,
-				ComplianceTag: "CIS-Linux-5.4.3 / NIST-SC-28",
-			})
-			isInteresting = true
-		}
-
-		// --- TIER 3: Content scan ---
-		{
-			info, err := d.Info()
-			if err != nil {
-				goto nextEntry
-			}
-			// Skip large files and binaries
-			if info.Size() > 500000 || isBinary(fileName) {
-				goto nextEntry
-			}
-
-			snippet := analyzeFileContent(path, fileName)
-			if snippet != "" {
-				contentResults = append(contentResults, SensitiveContentResult{
-					Path:          path,
-					Snippet:       snippet,
-					Remediation:   "chmod 0600 " + path,
-					ComplianceTag: "CIS-Linux-5.4.3 / NIST-IA-5(1)",
-				})
-				if !isInteresting {
-					fileResults = append(fileResults, SensitiveFileResult{
-						Path:          path,
-						Type:          "Content Match",
-						RiskLevel:     "HIGH",
-						Remediation:   "chmod 0600 " + path,
-						ComplianceTag: "CIS-Linux-5.4.3 / NIST-SC-28",
-					})
-				}
-			}
-		}
-
-	nextEntry:
 	}
 
 	return fileResults, contentResults
@@ -226,88 +328,10 @@ func ScanRootSecrets(customRoot ...string) ([]SensitiveFileResult, []SensitiveCo
 	var fileResults []SensitiveFileResult
 	var contentResults []SensitiveContentResult
 
-	root := "/"
-	if len(customRoot) > 0 && customRoot[0] != "" {
-		root = customRoot[0]
-	}
-
-	var targetDirs []string
-	if root == "/" {
-		targetDirs = []string{
-			"/.ssh", "/.aws", "/.kube", "/.docker",
-			"/.backup", "/.backups", "/.config", "/.secret", "/.secrets",
-			"/root/.ssh", "/root/.aws", "/root/.kube", "/root/.docker",
-			"/root/.local", "/root/.config", // App tokens, stored credentials
-		}
-	} else {
-		subDirs := []string{
-			".ssh", ".aws", ".kube", ".docker",
-			".backup", ".backups", ".config", ".secret", ".secrets",
-			"root/.ssh", "root/.aws", "root/.kube", "root/.docker",
-			"root/.local", "root/.config",
-		}
-		for _, sub := range subDirs {
-			targetDirs = append(targetDirs, filepath.Join(root, sub))
-		}
-	}
-
-	for _, dir := range targetDirs {
-		entries, err := os.ReadDir(dir)
-		if err != nil {
-			continue // Skip if directory doesn't exist or isn't readable
-		}
-
-		for _, entry := range entries {
-			if entry.IsDir() {
-				continue // Targeted scan is non-recursive to maintain speed
-			}
-
-			path := filepath.Join(dir, entry.Name())
-			fileName := strings.ToLower(entry.Name())
-
-			// Check if filename matches critical patterns
-			isCritical := false
-			if isCrit, pattern := matchCriticalPattern(fileName, path); isCrit {
-				// Verify the file is actually readable before flagging as CRITICAL (FP-01)
-				snippet := previewFirstLine(path)
-				if snippet != "" {
-					fileResults = append(fileResults, SensitiveFileResult{
-						Path:          path,
-						Type:          "Root Hidden Secret (" + pattern + ")",
-						RiskLevel:     "CRITICAL",
-						Remediation:   "chmod 0600 " + path,
-						ComplianceTag: "CIS-Linux-5.4.3 / NIST-IA-5(1)",
-					})
-					contentResults = append(contentResults, SensitiveContentResult{
-						Path:          path,
-						Snippet:       "Preview: " + snippet,
-						Remediation:   "chmod 0600 " + path,
-						ComplianceTag: "CIS-Linux-5.4.3 / NIST-IA-5(1)",
-					})
-					isCritical = true
-				}
-			}
-
-			// If not critical filename, check content
-			snippet := analyzeFileContent(path, fileName)
-			if snippet != "" {
-				contentResults = append(contentResults, SensitiveContentResult{
-					Path:          path,
-					Snippet:       snippet,
-					Remediation:   "chmod 0600 " + path,
-					ComplianceTag: "CIS-Linux-5.4.3 / NIST-IA-5(1)",
-				})
-				if !isCritical {
-					fileResults = append(fileResults, SensitiveFileResult{
-						Path:          path,
-						Type:          "Root Hidden Content Match",
-						RiskLevel:     "HIGH",
-						Remediation:   "chmod 0600 " + path,
-						ComplianceTag: "CIS-Linux-5.4.3 / NIST-SC-28",
-					})
-				}
-			}
-		}
+	for _, dir := range resolveRootSecretDirs(customRoot...) {
+		fRes, cRes := auditRootSecretDir(dir)
+		fileResults = append(fileResults, fRes...)
+		contentResults = append(contentResults, cRes...)
 	}
 
 	return fileResults, contentResults
@@ -524,7 +548,18 @@ func analyzeFstab(f *os.File) string {
 // genericContentScan is the fallback scanner for unknown file types.
 // Scans up to 300 lines for high-confidence patterns and secret assignments.
 func genericContentScan(f *os.File, path string) string {
-	scanner := newLineScanner(f)
+	if f == nil {
+		return ""
+	}
+	return scanGenericContent(f, path)
+}
+
+// scanGenericContent parses up to 300 lines from r for high-confidence keys, comments, and secret assignments.
+func scanGenericContent(r io.Reader, path string) string {
+	if r == nil {
+		return ""
+	}
+	scanner := newLineScanner(r)
 	lineNum := 0
 	fileName := strings.ToLower(filepath.Base(path))
 	isScript := strings.HasSuffix(fileName, ".sh") || strings.HasSuffix(fileName, ".py") || strings.HasSuffix(fileName, ".pl")
@@ -533,115 +568,133 @@ func genericContentScan(f *os.File, path string) string {
 		lineNum++
 		line := scanner.Text()
 		trimmed := strings.TrimSpace(line)
-
-		// 1. Comment / empty line handling
 		if trimmed == "" {
 			continue
 		}
-		isComment := strings.HasPrefix(trimmed, "#") || strings.HasPrefix(trimmed, ";") || strings.HasPrefix(trimmed, "//")
-		if isComment {
-			// Dual-signal check: only parse comment if it contains BOTH a user indicator
-			// AND a password indicator — this catches plaintext creds in comments
-			// (e.g. "#mysql credential user:root & pass:root") with near-zero FP risk.
-			lower := strings.ToLower(trimmed)
-			hasUserSignal := strings.Contains(lower, "user:") || strings.Contains(lower, "username:") ||
-				strings.Contains(lower, "login:") || strings.Contains(lower, "credential")
-			hasPassSignal := strings.Contains(lower, "pass:") || strings.Contains(lower, "password:") ||
-				strings.Contains(lower, "pwd:") || strings.Contains(lower, "passwd:")
-			if hasUserSignal && hasPassSignal {
-				// Strip comment marker and try to extract the value
-				stripped := strings.TrimLeft(trimmed, "#;/")
-				if m := assignmentRegex.FindStringSubmatch(stripped); len(m) > 1 {
-					for _, v := range m[1:] {
-						if v != "" && !isFalsePositive(v) {
-							return "Credential in comment: " + strings.TrimSpace(stripped)
-						}
-					}
-				}
-				// Even without regex match, report the whole stripped line — it has 2 signals
-				return "Credential in comment: " + strings.TrimSpace(stripped)
+		if strings.HasPrefix(trimmed, "#") || strings.HasPrefix(trimmed, ";") || strings.HasPrefix(trimmed, "//") {
+			if match := scanCommentCredential(trimmed); match != "" {
+				return match
 			}
 			continue
 		}
 
-		// --- FP Reduction: Strip inline comments heuristically ---
-		cleanLine := line
-		for _, marker := range []string{"#", "//", ";"} {
-			if idx := strings.Index(line, marker); idx >= 0 {
-				prefix := line[:idx]
-				// If quotes before the marker are even, the marker is an inline comment
-				if strings.Count(prefix, "\"")%2 == 0 && strings.Count(prefix, "'")%2 == 0 {
-					cleanLine = prefix
-					break
-				}
+		cleanLine := stripInlineComment(line)
+		if match := matchHighConfidenceLine(cleanLine, fileName); match != "" {
+			return match
+		}
+		if match := matchAssignmentSecret(cleanLine, path, isScript); match != "" {
+			return match
+		}
+	}
+	return ""
+}
+
+// scanCommentCredential checks a comment line for dual user+password signals to avoid single-signal FPs.
+func scanCommentCredential(trimmed string) string {
+	// Dual-signal check: only parse comment if it contains BOTH a user indicator
+	// AND a password indicator — this catches plaintext creds in comments
+	// (e.g. "#mysql credential user:root & pass:root") with near-zero FP risk.
+	lower := strings.ToLower(trimmed)
+	hasUserSignal := strings.Contains(lower, "user:") || strings.Contains(lower, "username:") ||
+		strings.Contains(lower, "login:") || strings.Contains(lower, "credential")
+	hasPassSignal := strings.Contains(lower, "pass:") || strings.Contains(lower, "password:") ||
+		strings.Contains(lower, "pwd:") || strings.Contains(lower, "passwd:")
+	if !hasUserSignal || !hasPassSignal {
+		return ""
+	}
+	// Strip comment marker and try to extract the value
+	stripped := strings.TrimLeft(trimmed, "#;/")
+	if m := assignmentRegex.FindStringSubmatch(stripped); len(m) > 1 {
+		for _, v := range m[1:] {
+			if v != "" && !isFalsePositive(v) {
+				return "Credential in comment: " + strings.TrimSpace(stripped)
 			}
 		}
+	}
+	// Even without regex match, report the whole stripped line — it has 2 signals
+	return "Credential in comment: " + strings.TrimSpace(stripped)
+}
 
-		// 2. High-confidence regex patterns
-		if awsKeyRegex.MatchString(cleanLine) {
-			return "AWS Access Key ID: " + awsKeyRegex.FindString(cleanLine)
-		}
-		if googleApiKeyRegex.MatchString(cleanLine) {
-			return "Google API Key: " + googleApiKeyRegex.FindString(cleanLine)
-		}
-		if privateKeyRegex.MatchString(cleanLine) {
-			return "Private Key Header detected"
-		}
-
-		// Netrc check: ONLY apply if the filename actually is a netrc file.
-		if fileName == ".netrc" || fileName == "_netrc" || fileName == "netrc" {
-			if m := netrcPassRegex.FindStringSubmatch(cleanLine); len(m) > 1 && !isFalsePositive(m[1]) {
-				return "Netrc Password: " + m[1]
+// stripInlineComment heuristically strips trailing unquoted inline comments (#, //, ;).
+func stripInlineComment(line string) string {
+	for _, marker := range []string{"#", "//", ";"} {
+		if idx := strings.Index(line, marker); idx >= 0 {
+			prefix := line[:idx]
+			// If quotes before the marker are even, the marker is an inline comment
+			if strings.Count(prefix, "\"")%2 == 0 && strings.Count(prefix, "'")%2 == 0 {
+				return prefix
 			}
 		}
+	}
+	return line
+}
 
-		// 3. Assignment regex — all 3 capture groups (quoted double, quoted single, unquoted)
-		if m := assignmentRegex.FindStringSubmatch(cleanLine); len(m) > 1 {
-			value := ""
-			quoted := false
-			for i, candidate := range m[1:] {
-				if candidate != "" {
-					value = candidate
-					if i < 2 { // Group 1 and 2 are quoted
-						quoted = true
-					}
-					break
-				}
-			}
-
-			if value != "" && !isFalsePositive(value) {
-				keyName := extractKeyName(cleanLine)
-
-				// 1. Skip if value is just the key name (template)
-				if strings.EqualFold(value, keyName) {
-					continue
-				}
-
-				// 2. Skip template variables like ${VARIABLE}, {{SECRET}}, <PASSWORD> or __PLACEHOLDER__
-				valTrim := strings.TrimSpace(value)
-				if strings.HasPrefix(valTrim, "${") || strings.HasPrefix(valTrim, "{{") || strings.Contains(valTrim, "$(") ||
-					(strings.HasPrefix(valTrim, "<") && strings.HasSuffix(valTrim, ">")) ||
-					(strings.HasPrefix(valTrim, "__") && strings.HasSuffix(valTrim, "__")) {
-					continue
-				}
-
-				// 3. Skip if unquoted and contains multiple spaces (likely a description/sentence)
-				if !quoted && strings.Contains(value, "  ") {
-					continue
-				}
-
-				// Stricter logic for example files or scripts
-				isExample := strings.Contains(path, "example") || strings.Contains(path, "sample")
-				entropyThreshold := 2.8
-				if (isScript || isExample) && !quoted {
-					entropyThreshold = 3.5
-				}
-
-				if calculateEntropy(value) > entropyThreshold {
-					return keyName + ": " + value
-				}
-			}
+// matchHighConfidenceLine checks a cleaned line for high-confidence provider keys, private key headers, or netrc passwords.
+func matchHighConfidenceLine(cleanLine, fileName string) string {
+	if awsKeyRegex.MatchString(cleanLine) {
+		return "AWS Access Key ID: " + awsKeyRegex.FindString(cleanLine)
+	}
+	if googleApiKeyRegex.MatchString(cleanLine) {
+		return "Google API Key: " + googleApiKeyRegex.FindString(cleanLine)
+	}
+	if privateKeyRegex.MatchString(cleanLine) {
+		return "Private Key Header detected"
+	}
+	// Netrc check: ONLY apply if the filename actually is a netrc file.
+	if fileName == ".netrc" || fileName == "_netrc" || fileName == "netrc" {
+		if m := netrcPassRegex.FindStringSubmatch(cleanLine); len(m) > 1 && !isFalsePositive(m[1]) {
+			return "Netrc Password: " + m[1]
 		}
+	}
+	return ""
+}
+
+// matchAssignmentSecret extracts key=value secret assignments after filtering placeholders, templates, and low entropy.
+func matchAssignmentSecret(cleanLine, path string, isScript bool) string {
+	m := assignmentRegex.FindStringSubmatch(cleanLine)
+	if len(m) <= 1 {
+		return ""
+	}
+	value := ""
+	quoted := false
+	for i, candidate := range m[1:] {
+		if candidate != "" {
+			value = candidate
+			if i < 2 { // Group 1 and 2 are quoted
+				quoted = true
+			}
+			break
+		}
+	}
+	if value == "" || isFalsePositive(value) {
+		return ""
+	}
+
+	keyName := extractKeyName(cleanLine)
+	// 1. Skip if value is just the key name (template)
+	if strings.EqualFold(value, keyName) {
+		return ""
+	}
+	// 2. Skip template variables like ${VARIABLE}, {{SECRET}}, <PASSWORD> or __PLACEHOLDER__
+	valTrim := strings.TrimSpace(value)
+	if strings.HasPrefix(valTrim, "${") || strings.HasPrefix(valTrim, "{{") || strings.Contains(valTrim, "$(") ||
+		(strings.HasPrefix(valTrim, "<") && strings.HasSuffix(valTrim, ">")) ||
+		(strings.HasPrefix(valTrim, "__") && strings.HasSuffix(valTrim, "__")) {
+		return ""
+	}
+	// 3. Skip if unquoted and contains multiple spaces (likely a description/sentence)
+	if !quoted && strings.Contains(value, "  ") {
+		return ""
+	}
+
+	// Stricter logic for example files or scripts
+	isExample := strings.Contains(path, "example") || strings.Contains(path, "sample")
+	entropyThreshold := 2.8
+	if (isScript || isExample) && !quoted {
+		entropyThreshold = 3.5
+	}
+	if calculateEntropy(value) > entropyThreshold {
+		return keyName + ": " + value
 	}
 	return ""
 }
@@ -686,91 +739,113 @@ func previewFirstLine(path string) string {
 	return ""
 }
 
+// resolveMailSpoolDirs returns mail spool directories under / or a custom root.
+func resolveMailSpoolDirs(customRoot ...string) []string {
+	root := "/"
+	if len(customRoot) > 0 && customRoot[0] != "" {
+		root = customRoot[0]
+	}
+	if root == "/" {
+		return []string{"/var/mail", "/var/spool/mail"}
+	}
+	subs := []string{"var/mail", "var/spool/mail", "mail"}
+	mailDirs := make([]string, 0, len(subs))
+	for _, sub := range subs {
+		mailDirs = append(mailDirs, filepath.Join(root, sub))
+	}
+	return mailDirs
+}
+
+// readMailSpoolSnippet reads up to 100 lines of a mailbox spool, returning any matching credential line and whether the file was readable.
+func readMailSpoolSnippet(path string) (string, bool) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", false
+	}
+	defer f.Close()
+
+	// Bounded read (max 100 lines) looking for credentials or delivery failures
+	scanner := newLineScanner(f)
+	lineCount := 0
+	for scanner.Scan() && lineCount < 100 {
+		lineCount++
+		line := scanner.Text()
+		lowerLine := strings.ToLower(line)
+		if strings.Contains(lowerLine, "password") ||
+			strings.Contains(lowerLine, "passwd") ||
+			strings.Contains(lowerLine, "secret") ||
+			strings.Contains(lowerLine, "token") {
+			return strings.TrimSpace(line), true
+		}
+	}
+	return "", true
+}
+
+// buildMailSpoolFinding constructs paired file and content findings for a readable mailbox spool.
+func buildMailSpoolFinding(path, name, foundSnippet string, hasPass bool) (SensitiveFileResult, SensitiveContentResult) {
+	riskLevel := "MEDIUM"
+	if hasPass || strings.EqualFold(name, "root") {
+		riskLevel = "CRITICAL"
+	}
+	snippet := "Readable mailbox spool owned by " + name
+	if foundSnippet != "" {
+		snippet = "Preview: " + foundSnippet
+	}
+	remediation := "chmod 0600 " + path
+	const tag = "CIS-Linux-5.4.3 / NIST-IA-5(1)"
+	return SensitiveFileResult{
+			Path:          path,
+			Type:          "Mailbox Spool (" + name + ")",
+			RiskLevel:     riskLevel,
+			Remediation:   remediation,
+			ComplianceTag: tag,
+		}, SensitiveContentResult{
+			Path:          path,
+			Snippet:       snippet,
+			Remediation:   remediation,
+			ComplianceTag: tag,
+		}
+}
+
+// auditMailSpoolDir audits all non-empty readable mailbox files inside a single mail spool directory.
+func auditMailSpoolDir(mDir string) ([]SensitiveFileResult, []SensitiveContentResult) {
+	entries, err := os.ReadDir(mDir)
+	if err != nil {
+		return nil, nil
+	}
+	var fileResults []SensitiveFileResult
+	var contentResults []SensitiveContentResult
+
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		path := filepath.Join(mDir, e.Name())
+		info, err := e.Info()
+		if err != nil || info.Size() == 0 {
+			continue
+		}
+		foundSnippet, readable := readMailSpoolSnippet(path)
+		if !readable {
+			continue
+		}
+		fRes, cRes := buildMailSpoolFinding(path, e.Name(), foundSnippet, foundSnippet != "")
+		fileResults = append(fileResults, fRes)
+		contentResults = append(contentResults, cRes)
+	}
+	return fileResults, contentResults
+}
+
 // ScanMailSpools audits /var/mail and /var/spool/mail for readable user mailboxes.
 // If customRoot is provided and != "/", targets are scoped strictly relative to customRoot.
 func ScanMailSpools(customRoot ...string) ([]SensitiveFileResult, []SensitiveContentResult) {
 	var fileResults []SensitiveFileResult
 	var contentResults []SensitiveContentResult
 
-	root := "/"
-	if len(customRoot) > 0 && customRoot[0] != "" {
-		root = customRoot[0]
-	}
-
-	var mailDirs []string
-	if root == "/" {
-		mailDirs = []string{"/var/mail", "/var/spool/mail"}
-	} else {
-		for _, sub := range []string{"var/mail", "var/spool/mail", "mail"} {
-			mailDirs = append(mailDirs, filepath.Join(root, sub))
-		}
-	}
-
-	for _, mDir := range mailDirs {
-		entries, err := os.ReadDir(mDir)
-		if err != nil {
-			continue
-		}
-		for _, e := range entries {
-			if e.IsDir() {
-				continue
-			}
-			path := filepath.Join(mDir, e.Name())
-			info, err := e.Info()
-			if err != nil || info.Size() == 0 {
-				continue
-			}
-
-			// Verify readability
-			f, err := os.Open(path)
-			if err != nil {
-				continue
-			}
-
-			// Bounded read (max 100 lines) looking for credentials or delivery failures
-			scanner := newLineScanner(f)
-			foundSnippet := ""
-			hasPass := false
-			lineCount := 0
-			for scanner.Scan() && lineCount < 100 {
-				lineCount++
-				line := scanner.Text()
-				lowerLine := strings.ToLower(line)
-				if strings.Contains(lowerLine, "password") ||
-					strings.Contains(lowerLine, "passwd") ||
-					strings.Contains(lowerLine, "secret") ||
-					strings.Contains(lowerLine, "token") {
-					hasPass = true
-					foundSnippet = strings.TrimSpace(line)
-					break
-				}
-			}
-			f.Close()
-
-			riskLevel := "MEDIUM"
-			if hasPass || strings.EqualFold(e.Name(), "root") {
-				riskLevel = "CRITICAL"
-			}
-
-			fileResults = append(fileResults, SensitiveFileResult{
-				Path:          path,
-				Type:          "Mailbox Spool (" + e.Name() + ")",
-				RiskLevel:     riskLevel,
-				Remediation:   "chmod 0600 " + path,
-				ComplianceTag: "CIS-Linux-5.4.3 / NIST-IA-5(1)",
-			})
-
-			snippet := "Readable mailbox spool owned by " + e.Name()
-			if foundSnippet != "" {
-				snippet = "Preview: " + foundSnippet
-			}
-			contentResults = append(contentResults, SensitiveContentResult{
-				Path:          path,
-				Snippet:       snippet,
-				Remediation:   "chmod 0600 " + path,
-				ComplianceTag: "CIS-Linux-5.4.3 / NIST-IA-5(1)",
-			})
-		}
+	for _, mDir := range resolveMailSpoolDirs(customRoot...) {
+		fRes, cRes := auditMailSpoolDir(mDir)
+		fileResults = append(fileResults, fRes...)
+		contentResults = append(contentResults, cRes...)
 	}
 	return fileResults, contentResults
 }

@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #245 — M13.8 (Batch B, 8/9): Decompose `scanners/secrets.go` (`ScanSecrets`, `ScanRootSecrets`, `genericContentScan`, `ScanMailSpools`)
+**Impact:** 🔧 Eighth Batch B decomposition in **Milestone M13** (`T3.0.1–T3.0.4`, `T3.1.B2`, `R13/R14`) — decomposes all 4 Batch B functions in `scanners/secrets.go` (`122L`/`91L`/`90L`/`86L` -> `<= 45L` each) via shared critical-finding builder and pure `io.Reader` / line-level matchers and removes all 4 entries from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M13.8 — `scanners/secrets.go` Decomposition (`scanners/secrets.go`, `scanners/secrets_test.go`, `scripts/length_baseline.txt`):** Extracted shared `buildCriticalSecretFinding`, `ScanSecrets` walk/tier-3 helpers (`processSecretWalkEntry`, `auditTier3SecretContent`), `ScanRootSecrets` dir helpers (`resolveRootSecretDirs`, `auditRootSecretDir`), pure `io.Reader` parser `scanGenericContent` (with `scanCommentCredential`, `stripInlineComment`, `matchHighConfidenceLine`, `matchAssignmentSecret`), and `ScanMailSpools` helpers (`resolveMailSpoolDirs`, `readMailSpoolSnippet`, `buildMailSpoolFinding`, `auditMailSpoolDir`), keeping `scanners/testdata/char_secrets.json` unchanged. Added `T3_DecomposedHelpers` subtests (`T3.0.1–T3.0.4`, `T3.1.B2`). Removed `ScanSecrets 91`, `ScanRootSecrets 90`, `genericContentScan 122`, and `ScanMailSpools 86` from `scripts/length_baseline.txt`.
+
+**Files changed:** `scanners/secrets.go`, `scanners/secrets_test.go`, `scripts/length_baseline.txt`, `CHANGELOG.md`
+
+---
+
 ### #244 — M13.7 (Batch B, 7/9): Decompose `ScanFilePermissionsExploit` (`scanners/fileperms_exploit.go`, `scanners/fileperms_exploit_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Seventh Batch B decomposition in **Milestone M13** (`T3.0.4`, `T3.1.B4`, `R13/R14`) — shrinks `ScanFilePermissionsExploit` from 111 lines to 14 lines via pure path/vector classifiers and `scanExploitDir` extraction and removes `scanners/fileperms_exploit.go:ScanFilePermissionsExploit 111` from `scripts/length_baseline.txt` with zero golden or behavioral changes
 
