@@ -98,6 +98,9 @@ func extractOverrideServiceName(dirName string) (string, bool) {
 
 // isFileInfoWritable evaluates POSIX DAC write permission for info against userCtx.
 func isFileInfoWritable(userCtx *UserContext, info os.FileInfo) bool {
+	if info == nil || userCtx == nil {
+		return false
+	}
 	uid, gid := getSyscallOwnership(info)
 	mode := uint32(info.Mode().Perm())
 	return userCtx.CanWrite(uid, gid, mode)
@@ -164,6 +167,9 @@ func parseConfDirectives(confPath string, serviceName string, userCtx *UserConte
 
 // parseSystemdExecTargets extracts absolute executable paths from systemd ExecStart* directives.
 func parseSystemdExecTargets(r io.Reader) []string {
+	if r == nil {
+		return nil
+	}
 	var targets []string
 	scanner := newLineScanner(r)
 	firstLine := true

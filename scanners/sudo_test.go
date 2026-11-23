@@ -577,6 +577,12 @@ func testSudoParserEdgeInputs(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("NilReader", func(t *testing.T) {
+		if got := parseSudoListOutput(nil); got != nil {
+			t.Errorf("parseSudoListOutput(nil) = %+v, want nil", got)
+		}
+	})
 }
 
 // testSudoParserLineLongerThan64KiB covers T3.0.2: lines > 64 KiB are not truncated.

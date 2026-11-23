@@ -643,6 +643,11 @@ func testLogrotateParserT301(t *testing.T) {
 			input: "\xef\xbb\xbfpostrotate\n  /usr/local/bin/bom-keyword.sh\nendscript\n",
 			want:  nil,
 		},
+		{
+			name:  "trailing backslash line continuation",
+			input: "postrotate\n  /usr/local/bin/continued.sh \\\n    --reload\nendscript\n",
+			want:  []string{"/usr/local/bin/continued.sh"},
+		},
 	}
 
 	for _, tc := range cases {
@@ -653,6 +658,12 @@ func testLogrotateParserT301(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("nil reader", func(t *testing.T) {
+		if got := parsePostrotateScripts(nil); got != nil {
+			t.Errorf("parsePostrotateScripts(nil) = %v, want nil", got)
+		}
+	})
 }
 
 func testLogrotateParserLongLineT302(t *testing.T) {

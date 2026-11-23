@@ -7,6 +7,19 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #236 — M12 Audit Remediation: Hygiene, Optimization & Test Polish (`internal/walkpool/pool_test.go`, `scanners/proc_snapshot.go`, `scanners/proc_snapshot_test.go`, `scanners/proc_env.go`, `scanners/sockets.go`, `scanners/python_hijack.go`, `scanners/logrotate.go`, `scanners/modprobe.go`, `scanners/sudo.go`, `scanners/systemd_overrides.go`)
+**Impact:** 🔧 Resolves findings from the M12 5-specialist milestone audit (`deadcode ./...`, per-call allocations, `lstat` pre-filter, `nil` reader/info guards, and `T3.0.1` / `T3.1.C5` test coverage) with zero behavioral or golden changes
+
+- **M12 Audit Remediation (`scanners/`, `internal/walkpool/`):**
+  - **Dead code & data hygiene:** Moved test-only `InvalidateProcSnapshot` from `scanners/proc_snapshot.go` to `scanners/proc_snapshot_test.go` (reducing `deadcode ./...` unreachable functions in `scanners/` and `internal/walkpool/` to 0), and removed unused `commonHijackModules` entries in `scanners/python_hijack.go` in favor of `"requests"`.
+  - **Hot-path optimizations:** Hoisted `noise` slice in `isFalsePositiveEnvValue` (`scanners/proc_env.go`) to package-level `falsePositiveEnvNoise`; added `d.Type()` `os.ModeSocket` pre-filter before `d.Info()` in `ScanUnixDomainSockets` (`scanners/sockets.go`); added `strings.HasPrefix` fast-path before `reImport.FindStringSubmatch` in `parseFirstImport` (`scanners/python_hijack.go`).
+  - **Defensive `nil` guards:** Added `if r == nil { return nil }` in `parsePostrotateScripts` (`scanners/logrotate.go`), `parseModprobeInstallTargets` (`scanners/modprobe.go`), `parseSudoListOutput` (`scanners/sudo.go`), and `parseSystemdExecTargets` (`scanners/systemd_overrides.go`), plus `if info == nil || userCtx == nil { return false }` in `isFileInfoWritable` (`scanners/systemd_overrides.go`).
+  - **Test polish:** Added trailing-backslash line continuation and `nil` reader tests in `scanners/logrotate_test.go`, `nil` reader tests in `modprobe_test.go` / `sudo_test.go` / `systemd_overrides_test.go`, and `TestWalkManyFiles` (2,000 files across 40 subdirs) in `internal/walkpool/pool_test.go`.
+
+**Files changed:** `internal/walkpool/pool_test.go`, `scanners/logrotate.go`, `scanners/logrotate_test.go`, `scanners/modprobe.go`, `scanners/modprobe_test.go`, `scanners/proc_env.go`, `scanners/proc_snapshot.go`, `scanners/proc_snapshot_test.go`, `scanners/python_hijack.go`, `scanners/sockets.go`, `scanners/sudo.go`, `scanners/sudo_test.go`, `scanners/systemd_overrides.go`, `scanners/systemd_overrides_test.go`, `CHANGELOG.md`
+
+---
+
 ### #235 — M12.12 (Batch C, 12/12): Decompose `ScanSudoPrivileges` (`scanners/sudo.go`, `scanners/sudo_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Twelfth and final Batch C decomposition in **Milestone M12** (`T3.0.1–T3.0.7`, `T3.1.C1`, `R13/R14/R15`) — shrinks `ScanSudoPrivileges` from 98 lines to 7 lines via pure `sudo -l` `io.Reader` parser and privilege classifier extraction and removes `scanners/sudo.go:ScanSudoPrivileges 98` from `scripts/length_baseline.txt` with zero golden or behavioral changes
 

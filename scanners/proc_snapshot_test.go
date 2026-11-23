@@ -484,3 +484,10 @@ func TestCaptureProcEntrySynthetic(t *testing.T) {
 		}
 	})
 }
+
+// InvalidateProcSnapshot forces eviction of the cached snapshot.
+func InvalidateProcSnapshot() {
+	procSnapMu.Lock()
+	defer procSnapMu.Unlock()
+	cachedSnapshot = nil
+}

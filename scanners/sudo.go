@@ -62,6 +62,9 @@ func execSudoList(timeout time.Duration, password string) ([]byte, error) {
 
 // parseSudoListOutput parses the output of `sudo -l` into classified privilege results.
 func parseSudoListOutput(r io.Reader) []SudoPrivilegeResult {
+	if r == nil {
+		return nil
+	}
 	var lines []string
 	scanner := newLineScanner(r)
 	for scanner.Scan() {

@@ -109,6 +109,9 @@ func ScanUnixDomainSockets() ([]SocketResult, error) {
 			d := entry.Entry
 
 			// 2. Only check Socket files
+			if d.Type() != 0 && (d.Type()&os.ModeSocket) == 0 {
+				continue
+			}
 			info, err := d.Info()
 			if err != nil || (info.Mode()&os.ModeSocket) == 0 {
 				continue

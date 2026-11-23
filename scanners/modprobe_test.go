@@ -720,6 +720,9 @@ func TestModprobeDecomposedHelpers(t *testing.T) {
 }
 
 func testModprobeParserEmptyAndComments(t *testing.T) {
+	if res := parseModprobeInstallTargets(nil); res != nil {
+		t.Fatalf("expected nil for nil reader, got %+v", res)
+	}
 	if res := parseModprobeInstallTargets(strings.NewReader("")); len(res) != 0 {
 		t.Fatalf("expected 0 directives for empty reader, got %d", len(res))
 	}

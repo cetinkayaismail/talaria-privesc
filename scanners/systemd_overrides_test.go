@@ -896,6 +896,12 @@ func TestSystemdOverridesParseExecTargets(t *testing.T) {
 			t.Fatalf("got %#v, want %#v", got, want)
 		}
 	})
+
+	t.Run("nil_reader", func(t *testing.T) {
+		if got := parseSystemdExecTargets(nil); got != nil {
+			t.Fatalf("parseSystemdExecTargets(nil) = %#v, want nil", got)
+		}
+	})
 }
 
 // TestSystemdOverridesExtractServiceName covers T3.0.4 boundary table for extractOverrideServiceName.

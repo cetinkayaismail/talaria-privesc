@@ -2,6 +2,7 @@ package walkpool
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -281,6 +282,48 @@ func TestWalkOrderIndependence(t *testing.T) {
 
 	if len(received) != len(expected) {
 		t.Fatalf("Expected %d entries, received %d", len(expected), len(received))
+	}
+	for path := range expected {
+		if !received[path] {
+			t.Errorf("Missing expected path: %s", path)
+		}
+	}
+}
+
+func TestWalkManyFiles(t *testing.T) {
+	tempDir := t.TempDir()
+	const numDirs = 40
+	const filesPerDir = 50
+	expected := make(map[string]bool, numDirs*filesPerDir)
+
+	for i := 0; i < numDirs; i++ {
+		dir := filepath.Join(tempDir, fmt.Sprintf("sub_%02d", i))
+		if err := os.MkdirAll(dir, 0750); err != nil {
+			t.Fatal(err)
+		}
+		for j := 0; j < filesPerDir; j++ {
+			p := filepath.Join(dir, fmt.Sprintf("file_%02d.txt", j))
+			if err := os.WriteFile(p, []byte("x"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			expected[p] = true
+		}
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	ch := Walk(ctx, tempDir, 8, nil)
+	received := make(map[string]bool, len(expected))
+	for entry := range ch {
+		received[entry.Path] = true
+	}
+
+	if err := ctx.Err(); err != nil {
+		t.Fatalf("Walk timed out or cancelled unexpectedly: %v", err)
+	}
+	if len(received) != len(expected) {
+		t.Fatalf("Expected %d files, received %d", len(expected), len(received))
 	}
 	for path := range expected {
 		if !received[path] {

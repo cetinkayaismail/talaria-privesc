@@ -54,13 +54,6 @@ func GetProcSnapshot() (*ProcSnapshot, error) {
 	return cachedSnapshot, nil
 }
 
-// InvalidateProcSnapshot forces eviction of the cached snapshot.
-func InvalidateProcSnapshot() {
-	procSnapMu.Lock()
-	defer procSnapMu.Unlock()
-	cachedSnapshot = nil
-}
-
 // captureProcSnapshot executes a single coordinated traversal across /proc.
 func captureProcSnapshot() (*ProcSnapshot, error) {
 	procDir, err := os.Open("/proc")

@@ -14,8 +14,6 @@ import (
 // PythonHijackResult represents a detected Python library or path hijacking vulnerability.
 type PythonHijackResult = models.PythonHijackResult
 
-var commonHijackModules = []string{"os", "sys", "requests", "yaml", "json", "subprocess", "shutil", "urllib", "logging"}
-
 // ScanPythonHijack audits system Python search paths and root-owned Python scripts for library hijacking vectors.
 func ScanPythonHijack() ([]PythonHijackResult, error) {
 	userCtx := GetUserContext()
@@ -61,7 +59,7 @@ func buildSearchPathFinding(dirPath string) PythonHijackResult {
 		Path:          dirPath,
 		RiskLevel:     "HIGH",
 		Reason:        fmt.Sprintf("System-wide Python module path '%s' is writable by unprivileged user", dirPath),
-		ExploitHint:   fmt.Sprintf("Plant a malicious '%s.py' in %s: echo 'import os; os.setuid(0); os.system(\"/bin/bash\")' > %s/requests.py", commonHijackModules[2], dirPath, dirPath),
+		ExploitHint:   fmt.Sprintf("Plant a malicious 'requests.py' in %s: echo 'import os; os.setuid(0); os.system(\"/bin/bash\")' > %s/requests.py", dirPath, dirPath),
 		Remediation:   fmt.Sprintf("chown root:root %s && chmod 0755 %s", dirPath, dirPath),
 		ComplianceTag: "CIS-Linux-6.2.8 / NIST-AC-6",
 		IsDangerous:   true,
@@ -240,6 +238,9 @@ func parseFirstImport(r io.Reader) string {
 	for scanner.Scan() {
 		line := strings.TrimPrefix(strings.TrimSpace(scanner.Text()), "\ufeff")
 		if strings.HasPrefix(line, "#") || line == "" {
+			continue
+		}
+		if !strings.HasPrefix(line, "import") && !strings.HasPrefix(line, "from") {
 			continue
 		}
 		if match := reImport.FindStringSubmatch(line); len(match) > 1 {

@@ -152,6 +152,9 @@ func extractPostrotateScripts(cfgPath string) []string {
 // are not shell builtins or variable expansions. Inline shell snippets like
 // "kill -HUP $(cat /run/foo.pid)" are skipped since they are not writable files.
 func parsePostrotateScripts(r io.Reader) []string {
+	if r == nil {
+		return nil
+	}
 	var scripts []string
 	inBlock := false
 	scanner := newLineScanner(r)

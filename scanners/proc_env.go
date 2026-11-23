@@ -132,15 +132,16 @@ func parseProcEnviron(pid int, procName string, environRaw []byte, maskSecrets b
 	return results
 }
 
+var falsePositiveEnvNoise = [...]string{
+	"null", "none", "false", "true", "0", "1", "undefined", "dummy", "placeholder", "xxx", "your_secret",
+}
+
 func isFalsePositiveEnvValue(val string) bool {
 	vLower := strings.ToLower(val)
 	if val == "" || len(val) < 3 {
 		return true
 	}
-	noise := []string{
-		"null", "none", "false", "true", "0", "1", "undefined", "dummy", "placeholder", "xxx", "your_secret",
-	}
-	for _, n := range noise {
+	for _, n := range falsePositiveEnvNoise {
 		if vLower == n {
 			return true
 		}

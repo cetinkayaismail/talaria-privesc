@@ -25,6 +25,9 @@ type modprobeInstallDirective struct {
 
 // parseModprobeInstallTargets extracts install commands referencing absolute executable paths.
 func parseModprobeInstallTargets(r io.Reader) []modprobeInstallDirective {
+	if r == nil {
+		return nil
+	}
 	var targets []modprobeInstallDirective
 	scanner := newLineScanner(r)
 	for scanner.Scan() {
