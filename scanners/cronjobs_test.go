@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -568,5 +569,381 @@ func testCronJobsHostScannersNoPanic(t *testing.T) {
 	_, err = ScanSystemdTimers()
 	if err != nil {
 		t.Errorf("ScanSystemdTimers failed: %v", err)
+	}
+}
+
+// TestStripCronWrappers covers boundary and wrapper stripping cases (T3.0.4).
+func TestStripCronWrappers(t *testing.T) {
+	cases := []struct {
+		name     string
+		tokens   []string
+		wantIdx  int
+		wantSudo bool
+	}{
+		{
+			name:     "empty_tokens",
+			tokens:   nil,
+			wantIdx:  0,
+			wantSudo: false,
+		},
+		{
+			name:     "only_env_assignments",
+			tokens:   []string{"FOO=bar", "BAZ=123"},
+			wantIdx:  2,
+			wantSudo: false,
+		},
+		{
+			name:     "env_assignments_before_command",
+			tokens:   []string{"FOO=bar", "BAZ=1", "/usr/local/bin/backup", "--fast"},
+			wantIdx:  2,
+			wantSudo: false,
+		},
+		{
+			name:     "sudo_with_user_flag",
+			tokens:   []string{"sudo", "-u", "www-data", "/usr/bin/php", "index.php"},
+			wantIdx:  3,
+			wantSudo: true,
+		},
+		{
+			name:     "sudo_with_group_and_short_flag",
+			tokens:   []string{"/usr/bin/sudo", "-g", "adm", "-E", "/bin/sh", "run.sh"},
+			wantIdx:  4,
+			wantSudo: true,
+		},
+		{
+			name:     "env_and_nice_flags",
+			tokens:   []string{"env", "-i", "nice", "-10", "/opt/agent"},
+			wantIdx:  4,
+			wantSudo: false,
+		},
+		{
+			name:     "only_wrappers_truncated_sudo",
+			tokens:   []string{"sudo", "-u"},
+			wantIdx:  3,
+			wantSudo: true,
+		},
+		{
+			name:     "only_wrappers_env_nohup",
+			tokens:   []string{"env", "-i", "nohup"},
+			wantIdx:  3,
+			wantSudo: false,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			gotIdx, gotSudo := stripCronWrappers(tc.tokens)
+			if gotIdx != tc.wantIdx || gotSudo != tc.wantSudo {
+				t.Errorf("stripCronWrappers(%v) = (%d, %v), want (%d, %v)",
+					tc.tokens, gotIdx, gotSudo, tc.wantIdx, tc.wantSudo)
+			}
+		})
+	}
+}
+
+// TestClassifySuspiciousRootCron covers suspicious root cron heuristics and benign boundaries (T3.0.4).
+func TestClassifySuspiciousRootCron(t *testing.T) {
+	cases := []struct {
+		name        string
+		tgt         cronExtractedTarget
+		command     string
+		wantFlagged bool
+		wantSubstr  string
+	}{
+		{
+			name:        "hidden_dotfile",
+			tgt:         cronExtractedTarget{path: "/opt/scripts/.hidden.sh"},
+			command:     "/opt/scripts/.hidden.sh",
+			wantFlagged: true,
+			wantSubstr:  "hidden script execution",
+		},
+		{
+			name:        "tmp_directory",
+			tgt:         cronExtractedTarget{path: "/tmp/runner.sh"},
+			command:     "/tmp/runner.sh",
+			wantFlagged: true,
+			wantSubstr:  "non-standard/web directory: /tmp/runner.sh",
+		},
+		{
+			name:        "var_www_working_dir",
+			tgt:         cronExtractedTarget{path: "/var/www/html/job.php", workingDir: "/var/www/html"},
+			command:     "cd /var/www/html && php job.php",
+			wantFlagged: true,
+			wantSubstr:  "non-standard/web directory: /var/www/html",
+		},
+		{
+			name:        "secret_keyword_in_command",
+			tgt:         cronExtractedTarget{path: "/opt/bin/dump.sh"},
+			command:     "/opt/bin/dump.sh --secret-token",
+			wantFlagged: true,
+			wantSubstr:  "suspicious script keyword",
+		},
+		{
+			name:        "backdoor_keyword_in_target",
+			tgt:         cronExtractedTarget{path: "/opt/bin/backdoor.sh"},
+			command:     "/opt/bin/backdoor.sh",
+			wantFlagged: true,
+			wantSubstr:  "suspicious script keyword",
+		},
+		{
+			name:        "has_sudo_from_root",
+			tgt:         cronExtractedTarget{path: "/usr/local/bin/backup.sh", hasSudo: true},
+			command:     "sudo /usr/local/bin/backup.sh",
+			wantFlagged: true,
+			wantSubstr:  "invokes sudo from root",
+		},
+		{
+			name:        "benign_standard_binary",
+			tgt:         cronExtractedTarget{path: "/usr/local/bin/backup.sh"},
+			command:     "/usr/local/bin/backup.sh --quiet",
+			wantFlagged: false,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			reason, flagged := classifySuspiciousRootCron(tc.tgt, tc.command)
+			if flagged != tc.wantFlagged {
+				t.Fatalf("classifySuspiciousRootCron(%+v, %q) flagged=%v (reason=%q), want %v",
+					tc.tgt, tc.command, flagged, reason, tc.wantFlagged)
+			}
+			if tc.wantFlagged && !strings.Contains(reason, tc.wantSubstr) {
+				t.Errorf("reason %q missing expected substring %q", reason, tc.wantSubstr)
+			}
+		})
+	}
+}
+
+// TestDetectCronWildcardInjection covers wildcard injection triggers and safe boundaries (T3.0.4).
+func TestDetectCronWildcardInjection(t *testing.T) {
+	cases := []struct {
+		name        string
+		command     string
+		wantFlagged bool
+		wantCmd     string
+	}{
+		{
+			name:        "tar_wildcard",
+			command:     "/bin/tar czf /opt/backup.tgz *",
+			wantFlagged: true,
+			wantCmd:     "tar",
+		},
+		{
+			name:        "chown_wildcard",
+			command:     "chown root:root /var/data/*",
+			wantFlagged: true,
+			wantCmd:     "chown",
+		},
+		{
+			name:        "rsync_wildcard",
+			command:     "rsync -a /srv/src/* /srv/dst/",
+			wantFlagged: true,
+			wantCmd:     "rsync",
+		},
+		{
+			name:        "benign_tar_without_wildcard",
+			command:     "/bin/tar czf /opt/backup.tgz /var/log/syslog",
+			wantFlagged: false,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			reason, flagged := detectCronWildcardInjection(tc.command)
+			if flagged != tc.wantFlagged {
+				t.Fatalf("detectCronWildcardInjection(%q) flagged=%v (reason=%q), want %v",
+					tc.command, flagged, reason, tc.wantFlagged)
+			}
+			if tc.wantFlagged && !strings.Contains(reason, "'"+tc.wantCmd+"'") {
+				t.Errorf("reason %q missing expected command %q", reason, tc.wantCmd)
+			}
+		})
+	}
+}
+
+// TestParseSystemdExecTargets covers T3.0.1, T3.0.2, T3.0.3, and nil safety for parseSystemdUnitExecTargets.
+func TestParseSystemdExecTargets(t *testing.T) {
+	t.Run("T3.0.1_ParserFormatsAndEdgeInputs", func(t *testing.T) {
+		cases := []struct {
+			name  string
+			input string
+			want  []string
+		}{
+			{
+				name:  "empty",
+				input: "",
+				want:  nil,
+			},
+			{
+				name:  "comments_and_blank_lines",
+				input: "# comment\n   # indented\n\n\t\n",
+				want:  nil,
+			},
+			{
+				name:  "crlf_tabs_spaces_and_modifiers",
+				input: "[Service]\r\n\tExecStartPre=-/opt/pre.sh --init\r\n  ExecStart=@/opt/main.sh arg1\r\nExecStartPost=+/opt/post.sh\r\nExecStart=!/opt/cap.sh\r\n",
+				want:  []string{"/opt/pre.sh", "/opt/main.sh", "/opt/post.sh", "/opt/cap.sh"},
+			},
+			{
+				name:  "utf8_bom",
+				input: "\uFEFFExecStart=/usr/local/bin/bom-worker --run\n",
+				want:  []string{"/usr/local/bin/bom-worker"},
+			},
+			{
+				name:  "relative_paths_ignored",
+				input: "ExecStart=bin/relative.sh\nExecStartPre=-local/pre.sh\nExecStart=/usr/bin/abs.sh\n",
+				want:  []string{"/usr/bin/abs.sh"},
+			},
+		}
+
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				got := parseSystemdUnitExecTargets(strings.NewReader(tc.input))
+				if !reflect.DeepEqual(got, tc.want) {
+					t.Errorf("parseSystemdUnitExecTargets(%q) = %#v, want %#v", tc.input, got, tc.want)
+				}
+			})
+		}
+	})
+
+	t.Run("T3.0.2_LineLongerThan64KiB", func(t *testing.T) {
+		longComment := "# " + strings.Repeat("A", 70*1024)
+		longExec := "ExecStart=/usr/bin/oversized " + strings.Repeat("--opt=1 ", 9000)
+		input := longComment + "\n" + longExec + "\nExecStartPost=/usr/bin/after_long\n"
+		got := parseSystemdUnitExecTargets(strings.NewReader(input))
+		want := []string{"/usr/bin/oversized", "/usr/bin/after_long"}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("got %#v, want %#v", got, want)
+		}
+	})
+
+	t.Run("T3.0.3_NonUTF8AndNULBytes", func(t *testing.T) {
+		raw := append([]byte{0x00, 0xff, 0xfe, 0x01, '\n'}, []byte("ExecStart=/usr/bin/after_nul\n")...)
+		got := parseSystemdUnitExecTargets(bytes.NewReader(raw))
+		want := []string{"/usr/bin/after_nul"}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("got %#v, want %#v", got, want)
+		}
+	})
+
+	t.Run("nil_reader", func(t *testing.T) {
+		if got := parseSystemdUnitExecTargets(nil); got != nil {
+			t.Fatalf("parseSystemdUnitExecTargets(nil) = %#v, want nil", got)
+		}
+	})
+}
+
+// TestScanSystemdTimersInternal covers T3.0.6, T3.0.7, and T3.1.A8 on temp systemd unit trees.
+func TestScanSystemdTimersInternal(t *testing.T) {
+	tmpDir := t.TempDir()
+	systemdDir := filepath.Join(tmpDir, "systemd")
+	externalDir := filepath.Join(tmpDir, "external")
+	if err := os.MkdirAll(systemdDir, 0755); err != nil {
+		t.Fatalf("mkdir systemdDir: %v", err)
+	}
+	if err := os.MkdirAll(externalDir, 0755); err != nil {
+		t.Fatalf("mkdir externalDir: %v", err)
+	}
+
+	// 1. Writable unit file (world-writable 0666; Chmod explicitly to bypass umask)
+	writableUnit := filepath.Join(systemdDir, "writable.timer")
+	if err := os.WriteFile(writableUnit, []byte("[Timer]\nOnBootSec=1min\n"), 0666); err != nil {
+		t.Fatalf("write writableUnit: %v", err)
+	}
+	if err := os.Chmod(writableUnit, 0666); err != nil {
+		t.Fatalf("chmod writableUnit: %v", err)
+	}
+
+	// 2. Symlink to writable target vs symlink to /dev/null (masked unit)
+	writableTarget := filepath.Join(externalDir, "target.service")
+	if err := os.WriteFile(writableTarget, []byte("[Service]\nExecStart=/bin/true\n"), 0666); err != nil {
+		t.Fatalf("write writableTarget: %v", err)
+	}
+	if err := os.Chmod(writableTarget, 0666); err != nil {
+		t.Fatalf("chmod writableTarget: %v", err)
+	}
+	symWritable := filepath.Join(systemdDir, "sym_writable.service")
+	if err := os.Symlink(writableTarget, symWritable); err != nil {
+		t.Fatalf("symlink symWritable: %v", err)
+	}
+	symDevNull := filepath.Join(systemdDir, "masked.service")
+	if err := os.Symlink("/dev/null", symDevNull); err != nil {
+		t.Fatalf("symlink symDevNull: %v", err)
+	}
+
+	// 3. Read-only unit executing a writable ExecStart script
+	writableScript := filepath.Join(externalDir, "exec_writable.sh")
+	if err := os.WriteFile(writableScript, []byte("#!/bin/sh\necho hi\n"), 0777); err != nil {
+		t.Fatalf("write writableScript: %v", err)
+	}
+	if err := os.Chmod(writableScript, 0777); err != nil {
+		t.Fatalf("chmod writableScript: %v", err)
+	}
+	roUnitWritableExec := filepath.Join(systemdDir, "ro_exec.service")
+	if err := os.WriteFile(roUnitWritableExec, []byte("[Service]\nExecStart="+writableScript+"\n"), 0644); err != nil {
+		t.Fatalf("write roUnitWritableExec: %v", err)
+	}
+
+	// 4. Benign read-only unit (0644) + non-writable binary (0755)
+	benignBin := filepath.Join(externalDir, "benign_bin")
+	if err := os.WriteFile(benignBin, []byte("#!/bin/sh\n"), 0755); err != nil {
+		t.Fatalf("write benignBin: %v", err)
+	}
+	benignUnit := filepath.Join(systemdDir, "benign.service")
+	if err := os.WriteFile(benignUnit, []byte("[Service]\nExecStart="+benignBin+"\n"), 0644); err != nil {
+		t.Fatalf("write benignUnit: %v", err)
+	}
+
+	InitUserContext()
+	origCtx := cachedUserCtx
+	t.Cleanup(func() {
+		cachedUserCtx = origCtx
+	})
+
+	// Use a non-owner unprivileged UID/GID so 0644/0755 owned by test runner UID are read-only
+	// while 0666/0777 remain world-writable regardless of whether tests run as root or user.
+	cachedUserCtx = &UserContext{
+		UID:  os.Getuid() + 1,
+		GID:  os.Getgid() + 1,
+		GIDs: map[int]bool{os.Getgid() + 1: true},
+	}
+
+	results, err := scanSystemdTimersInternal([]string{systemdDir, filepath.Join(tmpDir, "missing")})
+	if err != nil {
+		t.Fatalf("scanSystemdTimersInternal failed: %v", err)
+	}
+
+	if len(results) != 3 {
+		t.Fatalf("expected 3 findings (writable unit, writable symlink target, writable ExecStart), got %d: %+v", len(results), results)
+	}
+
+	foundReasons := make(map[string]string)
+	for _, r := range results {
+		foundReasons[r.Path] = r.Reason
+	}
+	if !strings.Contains(foundReasons[writableUnit], "Writable systemd unit file (world-writeable)") {
+		t.Errorf("unexpected reason for writableUnit: %q", foundReasons[writableUnit])
+	}
+	if !strings.Contains(foundReasons[symWritable], "Systemd symlink target is writable: "+writableTarget) {
+		t.Errorf("unexpected reason for symWritable: %q", foundReasons[symWritable])
+	}
+	if !strings.Contains(foundReasons[roUnitWritableExec], "Service executes a writable script/binary: "+writableScript) {
+		t.Errorf("unexpected reason for roUnitWritableExec: %q", foundReasons[roUnitWritableExec])
+	}
+	if _, exists := foundReasons[symDevNull]; exists {
+		t.Errorf("/dev/null symlink should be skipped, got finding: %q", foundReasons[symDevNull])
+	}
+	if _, exists := foundReasons[benignUnit]; exists {
+		t.Errorf("benign 0644 unit + 0755 binary should not be flagged, got finding: %q", foundReasons[benignUnit])
+	}
+
+	// Nil userCtx safety
+	if ok, rsn := isSystemdPathWritable(writableUnit, nil); ok || rsn != "" {
+		t.Errorf("isSystemdPathWritable with nil userCtx returned (%v, %q), want (false, \"\")", ok, rsn)
+	}
+	cachedUserCtx = nil
+	nilRes, err := scanSystemdTimersInternal([]string{systemdDir})
+	if err != nil || len(nilRes) != 0 {
+		t.Errorf("scanSystemdTimersInternal with nil userCtx = (%+v, %v), want empty/nil", nilRes, err)
 	}
 }

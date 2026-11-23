@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #253 — M14.6 (Batch A, 6/10): Decompose `scanners/cronjobs.go` (`extractCronTargets`, `analyzeCronLine`, `ScanSystemdTimers`)
+**Impact:** 🔧 Sixth Batch A decomposition in **Milestone M14** (`T3.0.1–T3.0.4`, `T3.0.6–T3.0.7`, `T3.1.A8`, `R13/R14`) — decomposes `extractCronTargets` (`103L -> 16L`), `analyzeCronLine` (`137L -> 52L`), and `ScanSystemdTimers` (`130L -> 8L`) and removes all 3 `scanners/cronjobs.go` entries from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M14.6 — `scanners/cronjobs.go` Decomposition (`scanners/cronjobs.go`, `scanners/cronjobs_test.go`, `scripts/length_baseline.txt`):** Hoisted `cronInterpreters`, `cronSuspiciousDirs`, and `cronWildcardCmds` to package level; extracted `stripCronWrappers` (33L) and `extractCronSubCmdTarget` (55L) from `extractCronTargets` (16L); extracted `parseCronJobOwnerAndCommand` (6L), `classifySuspiciousRootCron` (43L), `evaluateCronTargetRisk` (33L), and `detectCronWildcardInjection` (8L) from `analyzeCronLine` (52L); extracted `isSystemdPathWritable` (23L), nil-safe `io.Reader` parser `parseSystemdUnitExecTargets` (38L, backed by `newLineScanner`), `auditSystemdUnitEntry` (54L), and `scanSystemdTimersInternal` (17L) from `ScanSystemdTimers` (8L). Added `TestStripCronWrappers`, `TestClassifySuspiciousRootCron`, `TestDetectCronWildcardInjection`, `TestParseSystemdExecTargets`, and `TestScanSystemdTimersInternal` (`-race -count=20` clean). Removed all 3 `scanners/cronjobs.go` entries from `scripts/length_baseline.txt`.
+
+**Files changed:** `scanners/cronjobs.go`, `scanners/cronjobs_test.go`, `scripts/length_baseline.txt`, `CHANGELOG.md`
+
+---
+
 ### #252 — M14.5 (Batch A, 5/10): Decompose `scanGitHooksInternal` (`scanners/git_hooks.go`, `scanners/git_hooks_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 Fifth Batch A decomposition in **Milestone M14** (`T3.0.4`, `T3.0.6`, `T3.1.A4`, `R13/R14`) — shrinks `scanGitHooksInternal` from 160 lines to 24 lines via repository-discovery, writability, and finding helpers and removes `scanners/git_hooks.go:scanGitHooksInternal 160` from `scripts/length_baseline.txt` with zero golden or behavioral changes
 
