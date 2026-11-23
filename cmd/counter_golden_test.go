@@ -191,7 +191,7 @@ func TestT0_2_4_SeparateLegacySeverityCounterGoldens(t *testing.T) {
 }
 
 // TestT1_0_2_ReconciledSeverityCountersEqualAcrossCmdCoreAndModels verifies that
-// cmd.countFindingsBySeverity (called by EvaluatePolicyGate), core.PrintSummary, and
+// models.ScanReport.CountBySeverity, core.PrintSummary, and
 // models.CountFindingsBySeverity produce identical counts across the full fixture and every section (T1.0.2).
 func TestT1_0_2_ReconciledSeverityCountersEqualAcrossCmdCoreAndModels(t *testing.T) {
 	cmdSnap := buildCmdPolicyCounterSnapshot()
@@ -218,12 +218,12 @@ func TestT1_0_2_ReconciledSeverityCountersEqualAcrossCmdCoreAndModels(t *testing
 		t.Fatalf("T1.0.2: models.CountFindingsBySeverity Audit=%d/%d/%d != %+v", aC, aH, aM, cmdSnap.TotalAudit)
 	}
 
-	// Verify EvaluatePolicy reflects the reconciled count including DockerSockets/TmpfilesD.
+	// Verify CountBySeverity reflects the reconciled count including DockerSockets/TmpfilesD.
 	onlyDocker := &models.ScanReport{}
 	onlyDocker.DockerSockets = ctfReport.DockerSockets
-	failed, msg := EvaluatePolicy(onlyDocker, "critical")
-	if !failed || !strings.Contains(msg, "2 CRITICAL findings detected (threshold: CRITICAL)") {
-		t.Fatalf("T1.0.2: expected EvaluatePolicy to fail on DockerSockets CRITICAL findings, got failed=%v msg=%q", failed, msg)
+	c, _, _ := onlyDocker.CountBySeverity()
+	if c != 2 {
+		t.Fatalf("T1.0.2: expected DockerSockets CRITICAL count to be 2, got %d", c)
 	}
 }
 

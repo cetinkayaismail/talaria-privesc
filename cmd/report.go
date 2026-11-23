@@ -126,32 +126,3 @@ func writeTextReportSummaryCounts(sb *strings.Builder, report *models.ScanReport
 		len(report.SnapAudit), len(report.GitHooks), len(report.Xinetd)))
 }
 
-// EvaluatePolicy checks if any finding meets or exceeds the specified failOn threshold (Phase 4).
-// Returns true if the policy failed (i.e. process should terminate with exit code 1).
-func EvaluatePolicy(report *models.ScanReport, failOn string) (bool, string) {
-	if failOn == "" {
-		return false, ""
-	}
-
-	threshold := strings.ToUpper(failOn)
-
-	criticalCount, highCount, mediumCount := report.CountBySeverity()
-
-	switch threshold {
-	case "CRITICAL":
-		if criticalCount > 0 {
-			return true, fmt.Sprintf("CI/CD Policy Gate Violated: %d CRITICAL findings detected (threshold: %s)", criticalCount, threshold)
-		}
-	case "HIGH":
-		if criticalCount > 0 || highCount > 0 {
-			return true, fmt.Sprintf("CI/CD Policy Gate Violated: %d CRITICAL and %d HIGH findings detected (threshold: %s)", criticalCount, highCount, threshold)
-		}
-	case "MEDIUM":
-		if criticalCount > 0 || highCount > 0 || mediumCount > 0 {
-			return true, fmt.Sprintf("CI/CD Policy Gate Violated: %d CRITICAL, %d HIGH, and %d MEDIUM findings detected (threshold: %s)", criticalCount, highCount, mediumCount, threshold)
-		}
-	}
-
-	return false, fmt.Sprintf("CI/CD Policy Gate Passed: 0 findings exceeded threshold '%s'", threshold)
-}
-

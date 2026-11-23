@@ -21,7 +21,6 @@ type Config struct {
 	ShowUI            bool
 	NoColor           bool
 	QuietMode         bool   // Phase 4: Suppress interactive banners for CI/CD pipelines
-	FailOn            string // Phase 4: CI/CD policy threshold: CRITICAL, HIGH, MEDIUM
 	DeepELF           bool   // Deep ELF string analysis & PATH hijack auditing on custom SUID binaries
 	IncludeKernelCVEs bool   // Include active kernel CVE alerts in audit/compliance mode
 }
@@ -55,7 +54,6 @@ func ParseFlags(args []string) (*Config, error) {
 	fs.BoolVar(&deepElfFlag, "deep-elf", false, "Enable deep ELF string analysis and PATH hijack auditing on custom SUID binaries.")
 
 	// Phase 4 CI/CD Flags
-	fs.StringVar(&cfg.FailOn, "fail-on", "", "CI/CD Policy Gate: Exit code 1 if findings meet or exceed severity (CRITICAL, HIGH, MEDIUM).")
 	fs.BoolVar(&cfg.QuietMode, "quiet", false, "Pipeline mode: suppress ASCII banners and animated headers.")
 	fs.BoolVar(&cfg.QuietMode, "q", false, "Alias for --quiet (shorthand).")
 	fs.BoolVar(&cfg.IncludeKernelCVEs, "include-kernel-cves", false, "Include kernel CVE vulnerability alerts in audit/compliance mode (advisory heuristic).")
@@ -98,15 +96,6 @@ func ParseFlags(args []string) (*Config, error) {
 
 // validateConfig validates CLI configuration constraints and mutually exclusive flags.
 func validateConfig(cfg *Config) error {
-	// Validate FailOn flag if provided
-	if cfg.FailOn != "" {
-		normalized := strings.ToUpper(cfg.FailOn)
-		if normalized != "CRITICAL" && normalized != "HIGH" && normalized != "MEDIUM" {
-			return fmt.Errorf("invalid --fail-on value '%s': must be CRITICAL, HIGH, or MEDIUM", cfg.FailOn)
-		}
-		cfg.FailOn = normalized
-	}
-
 	// Validate mode mutual exclusivity
 	if cfg.CTFMode && cfg.AuditMode {
 		return fmt.Errorf("cannot specify both --ctf and --audit modes")
@@ -147,7 +136,6 @@ func PrintUsage() {
 	fmt.Println("  --ctf                CTF / offensive mode: rapid root escalation and GTFOBins exploits")
 	fmt.Println("  --deep-elf           Enable deep ELF string analysis and PATH hijack auditing on custom SUID binaries (auto in CTF)")
 	fmt.Println("\nCI/CD & AUTOMATION (PHASE 4):")
-	fmt.Println("  --fail-on=SEVERITY   Exit code 1 if findings meet or exceed threshold (CRITICAL, HIGH, MEDIUM)")
 	fmt.Println("  --quiet, -q          Pipeline mode: suppress banner and decorative output for CI/CD logs")
 	fmt.Println("  --include-kernel-cves Include kernel CVE vulnerability alerts in audit/compliance mode (advisory heuristic)")
 	fmt.Println("\nPRESENTATION FLAGS:")

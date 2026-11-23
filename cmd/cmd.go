@@ -15,7 +15,7 @@ import (
 )
 
 // Execute acts as the central command orchestrator for the Talaria application.
-// Returns an exit code: 0 for success/compliant, 1 for CI/CD policy violation, 2 for CLI usage errors.
+// Returns an exit code: 0 for success, 2 for CLI usage errors.
 func Execute() int {
 	startTime := time.Now()
 
@@ -31,7 +31,7 @@ func Execute() int {
 	configurePresentation(cfg)
 	ctx := setupDispatchContext(cfg, startTime)
 	DispatchRegistry(ctx, BuildModuleRegistry())
-	return postScanReportingAndPolicy(cfg, ctx.Report, startTime)
+	return postScanReporting(cfg, ctx.Report, startTime)
 }
 
 func configurePresentation(cfg *Config) {
@@ -111,7 +111,7 @@ func setupDispatchContext(cfg *Config, startTime time.Time) *DispatchContext {
 	}
 }
 
-func postScanReportingAndPolicy(cfg *Config, rep *models.ScanReport, startTime time.Time) int {
+func postScanReporting(cfg *Config, rep *models.ScanReport, startTime time.Time) int {
 	core.RunIntelligenceEngine(rep)
 	core.PrintSummary(rep, time.Since(startTime).String())
 
@@ -121,16 +121,6 @@ func postScanReportingAndPolicy(cfg *Config, rep *models.ScanReport, startTime t
 		}
 	}
 
-	if cfg.FailOn != "" {
-		failed, msg := EvaluatePolicy(rep, cfg.FailOn)
-		if failed {
-			fmt.Fprintf(os.Stderr, "\n\033[1;31m[-] %s\033[0m\n", msg)
-			return 1
-		}
-		if !cfg.QuietMode {
-			fmt.Printf("\n\033[1;32m[+] %s\033[0m\n", msg)
-		}
-	}
 	return 0
 }
 

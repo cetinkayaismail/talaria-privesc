@@ -7,6 +7,16 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #260 — Post-M14 Cleanup (Option C): Remove `--fail-on` Flag & `EvaluatePolicy` (`cmd/cli.go`, `cmd/cmd.go`, `cmd/report.go`, `cmd/cli_test.go`, `cmd/report_test.go`, `cmd/counter_golden_test.go`)
+**Impact:** 🔧 Post-M14 cleanup per Decision Option C — removes the deprecated `--fail-on` CLI flag and `EvaluatePolicy` gate while preserving `--format=sarif`, `--format=json`, `--format=text`, and `ScanReport.CountBySeverity()`
+
+- **CLI & Policy Gate Removal (`cmd/cli.go`, `cmd/cmd.go`, `cmd/report.go`):** Removed `Config.FailOn`, `--fail-on` flag registration/validation/usage entry, `EvaluatePolicy` in `cmd/report.go`, and the post-scan `cfg.FailOn` exit-code check in `cmd/cmd.go` (renamed `postScanReportingAndPolicy` to `postScanReporting`; `Execute` now returns `0` on success or `2` on CLI usage errors). Preserved `--format=sarif`, `--format=json`, `--format=text`, `--quiet`, and `--include-kernel-cves`.
+- **Tests (`cmd/cli_test.go`, `cmd/report_test.go`, `cmd/counter_golden_test.go`):** Added `TestParseFlagsFailOnRemoved` and updated `TestT2_1_13_ExecuteTableDrivenFlagValidation` to assert `--fail-on` is rejected as an unknown flag; removed obsolete `EvaluatePolicy` unit tests in `cmd/report_test.go`; updated `TestT1_0_2_ReconciledSeverityCountersEqualAcrossCmdCoreAndModels` to assert `onlyDocker.CountBySeverity()` directly.
+
+**Files changed:** `cmd/cli.go`, `cmd/cmd.go`, `cmd/report.go`, `cmd/cli_test.go`, `cmd/report_test.go`, `cmd/counter_golden_test.go`, `CHANGELOG.md`
+
+---
+
 ### #259 — M14 Complete: Scanner Decomposition Batch A & Strict Empty-Baseline Gate (`docs/refactor/M14-scanners-batch-a.md`, `docs/refactor/STATE.json`, `refactoring_plan.md`)
 **Impact:** 🔧 Completes **Milestone M14** (`15/15` milestones done) — all 13 Batch A functions across 10 scanner files decomposed `<= 80` lines, `scripts/length_baseline.txt` emptied (`1,022` functions repo-wide `<= 80` lines), all 5 `audit-orchestrator` specialists `PASS`, and `refactor.py done M14` gate passed
 

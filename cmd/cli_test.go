@@ -11,7 +11,7 @@ import (
 )
 
 func TestParseFlagsValid(t *testing.T) {
-	cfg, err := ParseFlags([]string{"--scan", "cronjobs,sudo", "--fail-on", "CRITICAL", "--quiet"})
+	cfg, err := ParseFlags([]string{"--scan", "cronjobs,sudo", "--quiet"})
 	if err != nil {
 		t.Fatalf("ParseFlags failed: %v", err)
 	}
@@ -19,28 +19,15 @@ func TestParseFlagsValid(t *testing.T) {
 	if cfg.ScanModules != "cronjobs,sudo" {
 		t.Errorf("Expected ScanModules 'cronjobs,sudo', got %q", cfg.ScanModules)
 	}
-	if cfg.FailOn != "CRITICAL" {
-		t.Errorf("Expected FailOn 'CRITICAL', got %q", cfg.FailOn)
-	}
 	if !cfg.QuietMode {
 		t.Errorf("Expected QuietMode to be true")
 	}
 }
 
-func TestParseFlagsFailOnCaseInsensitive(t *testing.T) {
-	cfg, err := ParseFlags([]string{"--fail-on", "high"})
-	if err != nil {
-		t.Fatalf("ParseFlags failed: %v", err)
-	}
-	if cfg.FailOn != "HIGH" {
-		t.Errorf("Expected FailOn normalized to 'HIGH', got %q", cfg.FailOn)
-	}
-}
-
-func TestParseFlagsInvalidFailOn(t *testing.T) {
-	_, err := ParseFlags([]string{"--fail-on", "INVALID"})
+func TestParseFlagsFailOnRemoved(t *testing.T) {
+	_, err := ParseFlags([]string{"--fail-on", "CRITICAL"})
 	if err == nil {
-		t.Fatal("Expected error for invalid --fail-on value, got nil")
+		t.Fatal("Expected error for removed --fail-on flag, got nil")
 	}
 }
 
@@ -189,7 +176,7 @@ func TestT2_1_13_ExecuteTableDrivenFlagValidation(t *testing.T) {
 		{name: "conflicting ctf and audit", args: []string{"--ctf", "--audit"}, wantError: true},
 		{name: "encrypt without output file", args: []string{"--encrypt", "password123"}, wantError: true},
 		{name: "invalid output format", args: []string{"--format", "invalid_fmt"}, wantError: true},
-		{name: "invalid fail-on level", args: []string{"--fail-on", "SUPER_CRITICAL"}, wantError: true},
+		{name: "removed fail-on flag rejected", args: []string{"--fail-on", "SUPER_CRITICAL"}, wantError: true},
 		{name: "unknown flag", args: []string{"--non-existent-flag-xyz"}, wantError: true},
 		{name: "missing output flag argument", args: []string{"-o"}, wantError: true},
 		{name: "valid minimal flags", args: []string{"--quiet", "--no-color"}, wantError: false},
