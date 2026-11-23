@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #249 — M14.2 (Batch A, 2/10): Decompose `scanAtJobsInternal` (`scanners/at_jobs.go`, `scanners/at_jobs_test.go`, `scripts/length_baseline.txt`)
+**Impact:** 🔧 Second Batch A decomposition in **Milestone M14** (`T3.0.1–T3.0.4`, `T3.1.A9`, `R13/R14`) — shrinks `scanAtJobsInternal` from 136 lines to 27 lines via streaming `at.allow`/`at.deny` parser and spool/access classifiers and removes `scanners/at_jobs.go:scanAtJobsInternal 136` from `scripts/length_baseline.txt` with zero golden or behavioral changes
+
+- **M14.2 — `scanAtJobsInternal` Decomposition (`scanners/at_jobs.go`, `scanners/at_jobs_test.go`, `scripts/length_baseline.txt`):** Extracted nil-safe `isAtSpoolDirWritable` (16L), `auditAtSpoolEntries` (41L), `auditAtSpoolDir` (19L), pure streaming `io.Reader` parser `parseAtAccessListContains` (12L, backed by `newLineScanner`), `userInAtAccessFile` (8L, `os.Open` + `defer Close()`), and `classifyAtAccessControl` (33L, preserving `at.allow` > `at.deny` precedence), reducing `scanAtJobsInternal` from 136L to 27L. Added `TestParseAtAccessListContains`, `TestUserInAtAccessFile`, `TestIsAtSpoolDirWritable`, `TestClassifyAtAccessControl`, and `TestScanAtJobsInternalAccessAndSpoolEntries` (`T3.0.1–T3.0.4`, `T3.1.A9`). Removed `scanners/at_jobs.go:scanAtJobsInternal 136` from `scripts/length_baseline.txt`.
+
+**Files changed:** `scanners/at_jobs.go`, `scanners/at_jobs_test.go`, `scripts/length_baseline.txt`, `CHANGELOG.md`
+
+---
+
 ### #248 — M14.1 (Batch A, 1/10): Decompose `scanFstabInternal` (`scanners/fstab.go`, `scanners/fstab_test.go`, `scripts/length_baseline.txt`)
 **Impact:** 🔧 First Batch A decomposition in **Milestone M14** (`T3.0.1–T3.0.4`, `T3.1.A10`, `R13/R14`) — shrinks `scanFstabInternal` from 132 lines to 16 lines via pure `io.Reader` parser and mount-option classifiers and removes `scanners/fstab.go:scanFstabInternal 132` from `scripts/length_baseline.txt` with zero golden or behavioral changes
 
