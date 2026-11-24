@@ -38,6 +38,8 @@ func TestModprobeRules(t *testing.T) {
 	t.Run("T0.5.8_HostExecution", testModprobeHostExecution)
 	t.Run("T0.5.9_DACModes", testModprobeDACModes)
 	t.Run("T0.5.10_GoldenJSON", testModprobeGoldenJSON)
+	t.Run("T0.5.11_WrapperAndChainedCommands", testModprobeWrapperAndChainedCommands)
+	t.Run("T0.5.12_ScanModprobeRulesInternal_E2E", testModprobeRulesInternalE2E)
 }
 
 // setupModprobeTestEnvironment creates a temp directory, overrides modprobeDirs,
@@ -263,7 +265,7 @@ func testModprobePositiveWritableInstallTarget(t *testing.T) {
 	}
 }
 
-// testModprobeNegativeBoundary tests T0.5.2 negative edge cases and known scanner gaps.
+// testModprobeNegativeBoundary tests T0.5.2 negative edge cases and verifies fixed remove/tab behavior.
 func testModprobeNegativeBoundary(t *testing.T) {
 	tmpDir := setupModprobeTestEnvironment(t)
 
@@ -276,33 +278,38 @@ func testModprobeNegativeBoundary(t *testing.T) {
 	roBin := filepath.Join(tmpDir, "bin", "safe_bin")
 	createModprobeFile(t, roBin, "#!/bin/sh\nexit 0\n", 0555)
 
-	// 1. Valid read-only configuration with read-only target binary
-	createModprobeFile(t, filepath.Join(roDir, "01-safe.conf"), "install bluetooth "+roBin+"\n", 0444)
+	// 1. Valid read-only configuration with read-only target binary (install & remove)
+	createModprobeFile(t, filepath.Join(roDir, "01-safe.conf"), "install bluetooth "+roBin+"\nremove bluetooth "+roBin+"\n", 0444)
 
 	// 2. Commented out lines
-	createModprobeFile(t, filepath.Join(roDir, "02-commented.conf"), "# install bluetooth "+writableBin+"\n", 0444)
+	createModprobeFile(t, filepath.Join(roDir, "02-commented.conf"), "# install bluetooth "+writableBin+"\n# remove bluetooth "+writableBin+"\n", 0444)
 
-	// 3. Other modprobe directives (blacklist, options)
-	optionsContent := "blacklist bluetooth\noptions dummy numdummies=2\n"
+	// 3. Other modprobe directives (blacklist, options, alias, softdep)
+	optionsContent := "blacklist bluetooth\noptions dummy numdummies=2\nalias eth0 e1000\nsoftdep foo pre: bar\n"
 	createModprobeFile(t, filepath.Join(roDir, "03-options.conf"), optionsContent, 0444)
 
-	// 4. Characterize gap: "remove" directive is ignored by ScanModprobeRules
-	createModprobeFile(t, filepath.Join(roDir, "04-remove.conf"), "remove bluetooth "+writableBin+"\n", 0444)
+	// 4. Fixed gap: "remove" directive with writable target is now detected
+	removeDirective := "remove bluetooth " + writableBin
+	createModprobeFile(t, filepath.Join(roDir, "04-remove.conf"), removeDirective+"\n", 0444)
 
-	// 5. Characterize gap: tab separator after "install" is ignored by ScanModprobeRules
-	createModprobeFile(t, filepath.Join(roDir, "05-tab.conf"), "install\tbluetooth "+writableBin+"\n", 0444)
+	// 5. Fixed gap: tab separator after "install" with writable target is now detected
+	tabDirective := "install\tbluetooth " + writableBin
+	createModprobeFile(t, filepath.Join(roDir, "05-tab.conf"), tabDirective+"\n", 0444)
 
-	// 6. Relative command target (ignored because strings.HasPrefix(cmdTarget, "/") is false)
+	// 6. Relative command target (ignored because absolute path is required)
 	createModprobeFile(t, filepath.Join(roDir, "06-rel.conf"), "install bluetooth relative/payload.sh\n", 0444)
 
 	// 7. Non-existent target binary (os.Stat fails)
 	createModprobeFile(t, filepath.Join(roDir, "07-missing.conf"), "install bluetooth /nonexistent/payload.sh\n", 0444)
 
-	// 8. Non-.conf files inside modprobe directory (even if writable)
+	// 8. Safe system /bin/false and non-regular /dev/null redirection
+	createModprobeFile(t, filepath.Join(roDir, "08-false.conf"), "install dccp /bin/false\ninstall sctp /bin/true > /dev/null 2>&1\n", 0444)
+
+	// 9. Non-.conf files inside modprobe directory (even if writable)
 	createModprobeFile(t, filepath.Join(roDir, "evil.txt"), "install bluetooth "+writableBin+"\n", 0777)
 	createModprobeFile(t, filepath.Join(roDir, "evil.conf.bak"), "install bluetooth "+writableBin+"\n", 0777)
 
-	// 9. Subdirectory ending in .conf (skipped because entry.IsDir() is true)
+	// 10. Subdirectory ending in .conf (skipped because entry.IsDir() is true)
 	createModprobeDir(t, filepath.Join(roDir, "subdir.conf"), 0777)
 
 	chmodModprobePath(t, roDir, 0555)
@@ -313,8 +320,19 @@ func testModprobeNegativeBoundary(t *testing.T) {
 		t.Fatalf("ScanModprobeRules failed: %v", err)
 	}
 
-	if len(results) != 0 {
-		t.Fatalf("expected 0 findings for negative boundaries, got %d: %+v", len(results), results)
+	if len(results) != 2 {
+		t.Fatalf("expected exactly 2 findings (04-remove.conf and 05-tab.conf) and 0 for negative boundaries, got %d: %+v", len(results), results)
+	}
+
+	seen := make(map[string]bool)
+	for _, r := range results {
+		if r.Path != writableBin {
+			t.Errorf("unexpected Path %q, want %q", r.Path, writableBin)
+		}
+		seen[r.Directive] = true
+	}
+	if !seen[removeDirective] || !seen[tabDirective] {
+		t.Fatalf("expected directives %q and %q, got %+v", removeDirective, tabDirective, seen)
 	}
 }
 
@@ -761,16 +779,23 @@ func testModprobeParserEmptyAndComments(t *testing.T) {
 func testModprobeParserWhitespaceAndBOM(t *testing.T) {
 	wsContent := `  install   dccp 	 /bin/true 	 extra_arg1 extra_arg2   
 install	sctp /bin/false
+remove	usb-storage	/tmp/cleanup.sh
 `
 	res := parseModprobeInstallTargets(strings.NewReader(wsContent))
-	if len(res) != 1 {
-		t.Fatalf("expected 1 directive (tab immediately after install is skipped by strings.HasPrefix(\"install \")), got %d", len(res))
+	if len(res) != 3 {
+		t.Fatalf("expected 3 directives (spaces and tabs for install and remove), got %d: %+v", len(res), res)
 	}
 	if res[0].Target != "/bin/true" {
 		t.Errorf("expected target /bin/true, got %s", res[0].Target)
 	}
+	if res[1].Target != "/bin/false" {
+		t.Errorf("expected target /bin/false, got %s", res[1].Target)
+	}
+	if res[2].Target != "/tmp/cleanup.sh" {
+		t.Errorf("expected target /tmp/cleanup.sh, got %s", res[2].Target)
+	}
 
-	bomContent := "\xef\xbb\xbf# UTF-8 BOM comment\ninstall net-pf-10 /bin/true\n"
+	bomContent := "\xef\xbb\xbf# UTF-8 BOM comment\n\xef\xbb\xbfinstall net-pf-10 /bin/true\n"
 	bomRes := parseModprobeInstallTargets(strings.NewReader(bomContent))
 	if len(bomRes) != 1 || bomRes[0].Target != "/bin/true" {
 		t.Fatalf("expected 1 directive after BOM comment, got %+v", bomRes)
@@ -826,44 +851,72 @@ func testModprobeDirectiveBoundaryTable(t *testing.T) {
 			wantTarget: "/tmp/payload.sh",
 		},
 		{
-			name:       "relative target skipped",
-			input:      "install foo bar.sh\n",
-			wantCount:  0,
+			name:      "relative target skipped",
+			input:     "install foo bar.sh\n",
+			wantCount: 0,
 		},
 		{
-			name:       "relative dot-slash target skipped",
-			input:      "install foo ./bar.sh\n",
-			wantCount:  0,
+			name:      "relative dot-slash target skipped",
+			input:     "install foo ./bar.sh\n",
+			wantCount: 0,
 		},
 		{
-			name:       "2-token install skipped",
-			input:      "install foo\n",
-			wantCount:  0,
+			name:      "2-token install skipped",
+			input:     "install foo\n",
+			wantCount: 0,
 		},
 		{
-			name:       "1-token install skipped",
-			input:      "install\n",
-			wantCount:  0,
+			name:      "1-token install skipped",
+			input:     "install\n",
+			wantCount: 0,
 		},
 		{
-			name:       "blacklist directive skipped",
-			input:      "blacklist foo\n",
-			wantCount:  0,
+			name:      "blacklist directive skipped",
+			input:     "blacklist foo\n",
+			wantCount: 0,
 		},
 		{
-			name:       "options directive skipped",
-			input:      "options snd-hda-intel model=auto\n",
-			wantCount:  0,
+			name:      "options directive skipped",
+			input:     "options snd-hda-intel model=auto\n",
+			wantCount: 0,
 		},
 		{
-			name:       "alias directive skipped",
-			input:      "alias eth0 e1000\n",
-			wantCount:  0,
+			name:      "alias directive skipped",
+			input:     "alias eth0 e1000\n",
+			wantCount: 0,
 		},
 		{
-			name:       "softdep directive skipped",
-			input:      "softdep foo pre: bar\n",
-			wantCount:  0,
+			name:      "softdep directive skipped",
+			input:     "softdep foo pre: bar\n",
+			wantCount: 0,
+		},
+		{
+			name:       "remove directive parsed",
+			input:      "remove dccp /tmp/cleanup.sh\n",
+			wantCount:  1,
+			wantTarget: "/tmp/cleanup.sh",
+		},
+		{
+			name:       "tab-separated remove directive parsed",
+			input:      "remove\tdccp\t/tmp/cleanup.sh\n",
+			wantCount:  1,
+			wantTarget: "/tmp/cleanup.sh",
+		},
+		{
+			name:       "wrapper sh with script parsed",
+			input:      "install mod sh /tmp/payload.sh\n",
+			wantCount:  1,
+			wantTarget: "/tmp/payload.sh",
+		},
+		{
+			name:      "bare root slash skipped",
+			input:     "install mod /\n",
+			wantCount: 0,
+		},
+		{
+			name:      "flag with path value skipped",
+			input:     "install mod sh --arg=/tmp/not_a_target\n",
+			wantCount: 0,
 		},
 	}
 
@@ -1005,5 +1058,122 @@ func testModprobeInstallTargetsTargetChecks(t *testing.T) {
 	}
 	if f.ComplianceTag != "CIS-Linux-1.1.1 / NIST-SI-7" {
 		t.Errorf("expected ComplianceTag CIS-Linux-1.1.1 / NIST-SI-7, got %s", f.ComplianceTag)
+	}
+}
+
+// testModprobeWrapperAndChainedCommands verifies wrapper commands and chained shell expressions in install/remove directives.
+func testModprobeWrapperAndChainedCommands(t *testing.T) {
+	cases := []struct {
+		name        string
+		input       string
+		wantTargets []string
+	}{
+		{
+			name:        "sh wrapper",
+			input:       "install mod sh /tmp/payload.sh\n",
+			wantTargets: []string{"/tmp/payload.sh"},
+		},
+		{
+			name:        "/bin/sh -c wrapper",
+			input:       "install mod /bin/sh -c /tmp/payload.sh\n",
+			wantTargets: []string{"/bin/sh", "/tmp/payload.sh"},
+		},
+		{
+			name:        "quoted /bin/sh -c command with args",
+			input:       "install mod /bin/sh -c \"/tmp/payload.sh --flag\"\n",
+			wantTargets: []string{"/bin/sh", "/tmp/payload.sh"},
+		},
+		{
+			name:        "/usr/bin/env wrapper",
+			input:       "install mod /usr/bin/env /tmp/payload.sh\n",
+			wantTargets: []string{"/usr/bin/env", "/tmp/payload.sh"},
+		},
+		{
+			name:        "semicolon chained with space",
+			input:       "install mod /bin/true; /tmp/payload.sh\n",
+			wantTargets: []string{"/bin/true", "/tmp/payload.sh"},
+		},
+		{
+			name:        "semicolon chained without space",
+			input:       "remove mod /bin/true;/tmp/payload.sh\n",
+			wantTargets: []string{"/bin/true", "/tmp/payload.sh"},
+		},
+		{
+			name:        "logical AND chained",
+			input:       "install mod /bin/true && /tmp/payload.sh\n",
+			wantTargets: []string{"/bin/true", "/tmp/payload.sh"},
+		},
+		{
+			name:        "duplicate target on same line deduplicated",
+			input:       "install mod /tmp/payload.sh /tmp/payload.sh\n",
+			wantTargets: []string{"/tmp/payload.sh"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := parseModprobeInstallTargets(strings.NewReader(tc.input))
+			if len(got) != len(tc.wantTargets) {
+				t.Fatalf("parseModprobeInstallTargets(%q) got %d targets (%+v), want %d (%v)", tc.input, len(got), got, len(tc.wantTargets), tc.wantTargets)
+			}
+			for i, want := range tc.wantTargets {
+				if got[i].Target != want {
+					t.Errorf("target[%d] = %q, want %q", i, got[i].Target, want)
+				}
+			}
+		})
+	}
+}
+
+// testModprobeRulesInternalE2E verifies scanModprobeRulesInternal end-to-end across positive and negative fixtures.
+func testModprobeRulesInternalE2E(t *testing.T) {
+	tmpDir := setupModprobeTestEnvironment(t)
+
+	roDir := filepath.Join(tmpDir, "e2e.d")
+	createModprobeDir(t, roDir, 0755)
+
+	roWrapper := filepath.Join(tmpDir, "bin", "wrapper_sh")
+	createModprobeFile(t, roWrapper, "#!/bin/sh\nexit 0\n", 0555)
+
+	payload1 := filepath.Join(tmpDir, "bin", "p1.sh")
+	payload2 := filepath.Join(tmpDir, "bin", "p2.sh")
+	payload3 := filepath.Join(tmpDir, "bin", "p3.sh")
+	roScript := filepath.Join(tmpDir, "bin", "safe.sh")
+	createModprobeFile(t, payload1, "#!/bin/sh\n", 0777)
+	createModprobeFile(t, payload2, "#!/bin/sh\n", 0777)
+	createModprobeFile(t, payload3, "#!/bin/sh\n", 0777)
+	createModprobeFile(t, roScript, "#!/bin/sh\n", 0555)
+
+	conf := strings.Join([]string{
+		"# comment",
+		"options dummy numdummies=1",
+		"blacklist dccp",
+		"alias net-pf-10 off",
+		"install safe_mod /bin/false",
+		"install safe_ro " + roScript,
+		"install wrap_mod " + roWrapper + " -c " + payload1,
+		"remove\trem_mod\t" + roWrapper + "; " + payload2,
+		"install env_mod env " + payload3 + " --arg",
+	}, "\n") + "\n"
+
+	createModprobeFile(t, filepath.Join(roDir, "e2e.conf"), conf, 0444)
+	chmodModprobePath(t, roDir, 0555)
+
+	results, err := scanModprobeRulesInternal([]string{roDir, filepath.Join(tmpDir, "nonexistent.d")})
+	if err != nil {
+		t.Fatalf("scanModprobeRulesInternal returned error: %v", err)
+	}
+	if len(results) != 3 {
+		t.Fatalf("expected 3 findings from scanModprobeRulesInternal, got %d: %+v", len(results), results)
+	}
+
+	gotPaths := map[string]bool{}
+	for _, r := range results {
+		gotPaths[r.Path] = true
+	}
+	for _, want := range []string{payload1, payload2, payload3} {
+		if !gotPaths[want] {
+			t.Errorf("expected finding for %q in %+v", want, results)
+		}
 	}
 }

@@ -519,6 +519,22 @@ func TestParsePAMConfigRefs(t *testing.T) {
 				{kind: pamTargetModule, value: "pam_permit.so"},
 			},
 		},
+		{
+			name:  "backslash_line_continuation_pam_exec",
+			input: "auth optional pam_exec.so \\\n    /tmp/hook.sh\n",
+			want: []pamTargetRef{
+				{kind: pamTargetExec, value: "/tmp/hook.sh"},
+				{kind: pamTargetModule, value: "pam_exec.so"},
+			},
+		},
+		{
+			name:  "backslash_line_continuation_ignores_comments",
+			input: "# commented continuation \\\nauth optional pam_exec.so \\\n# mid-continuation comment\n    /tmp/hook2.sh\n",
+			want: []pamTargetRef{
+				{kind: pamTargetExec, value: "/tmp/hook2.sh"},
+				{kind: pamTargetModule, value: "pam_exec.so"},
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -605,6 +621,20 @@ func TestBuildPAMResults(t *testing.T) {
 				ExploitHint:   "Overwrite /opt/pam/custom.so with a malicious shared library",
 				Remediation:   "chown root:root /opt/pam/custom.so && chmod 0755 /opt/pam/custom.so",
 				ComplianceTag: "CIS-Linux-5.3.3 / NIST-SI-7",
+				IsDangerous:   true,
+			},
+		},
+		{
+			name: "nullok_enabled",
+			got:  buildPAMNullokResult("/etc/pam.d/common-auth"),
+			want: PAMResult{
+				Path:          "/etc/pam.d/common-auth",
+				Type:          "pam_nullok",
+				RiskLevel:     "HIGH",
+				Reason:        "PAM configuration permits empty passwords via 'nullok' option",
+				ExploitHint:   "Authenticate to accounts with empty or blank passwords without providing credentials",
+				Remediation:   "Remove 'nullok' from /etc/pam.d/common-auth (or run pam-auth-update)",
+				ComplianceTag: "CIS-Linux-5.3.3.2.4 / DISA-STIG-V-230363",
 				IsDangerous:   true,
 			},
 		},
@@ -728,5 +758,224 @@ func TestScanPAMInternalEndToEnd(t *testing.T) {
 	missingDir := filepath.Join(t.TempDir(), "does-not-exist")
 	if _, err := scanPAMInternal(missingDir); err == nil {
 		t.Fatalf("scanPAMInternal(%s) expected error for missing dir, got nil", missingDir)
+	}
+}
+
+// TestPAMContinuationsIncludesAndNullok tests '\' continuations, @include traversal/cycles, and nullok boundaries.
+func TestPAMContinuationsIncludesAndNullok(t *testing.T) {
+	pamDir := t.TempDir()
+	outsideDir := t.TempDir()
+	origDirs := pamSecurityDirs
+	pamSecurityDirs = []string{t.TempDir()}
+	t.Cleanup(func() { pamSecurityDirs = origDirs })
+
+	fi, err := os.Stat(pamDir)
+	if err != nil {
+		t.Fatalf("stat pamDir failed: %v", err)
+	}
+	dirUID, dirGID := getFileOwnership(fi)
+
+	InitUserContext()
+	origCtx := cachedUserCtx
+	testUID := dirUID
+	if testUID == 0 {
+		testUID = 1000
+	}
+	cachedUserCtx = &UserContext{
+		UID:  testUID,
+		GID:  dirGID,
+		GIDs: map[int]bool{dirGID: true},
+	}
+	t.Cleanup(func() { cachedUserCtx = origCtx })
+
+	writeWithMode := func(path, content string, mode os.FileMode) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(content), mode); err != nil {
+			t.Fatalf("WriteFile(%s) failed: %v", path, err)
+		}
+		if err := os.Chmod(path, mode); err != nil {
+			t.Fatalf("Chmod(%s) failed: %v", path, err)
+		}
+	}
+
+	contScript := filepath.Join(outsideDir, "cont_hook.sh")
+	writeWithMode(contScript, "#!/bin/sh\n", 0775)
+
+	absIncHook := filepath.Join(outsideDir, "abs_inc_hook.sh")
+	writeWithMode(absIncHook, "#!/bin/sh\n", 0775)
+
+	absIncFile := filepath.Join(outsideDir, "external.pam")
+	writeWithMode(absIncFile, "auth optional pam_exec.so \\\n    "+absIncHook+"\n", 0664)
+
+	relIncFile := filepath.Join(pamDir, "common-inc")
+	writeWithMode(relIncFile, "auth sufficient \\\n    pam_unix.so \\\n    nullok\n", 0444)
+
+	safeSvc := filepath.Join(pamDir, "safe-svc")
+	writeWithMode(safeSvc, strings.Join([]string{
+		"# auth sufficient pam_unix.so nullok",
+		"auth sufficient pam_unix.so nullok_secure",
+		"auth required pam_unix.so # nullok",
+		"auth optional pam_exec.so \\",
+		"    " + contScript,
+		"@include common-inc",
+		"@include " + absIncFile,
+	}, "\n")+"\n", 0444)
+
+	// Mutual @include cycle must not loop or duplicate findings.
+	cycleA := filepath.Join(pamDir, "cycle-a")
+	cycleB := filepath.Join(pamDir, "cycle-b")
+	writeWithMode(cycleA, "@include cycle-b\nauth required pam_unix.so nullok\n", 0444)
+	writeWithMode(cycleB, "@include cycle-a\n", 0444)
+
+	results, err := scanPAMInternal(pamDir)
+	if err != nil {
+		t.Fatalf("scanPAMInternal(%s) error: %v", pamDir, err)
+	}
+
+	type findingKey struct {
+		path string
+		kind string
+	}
+	got := make(map[findingKey]int, len(results))
+	for _, r := range results {
+		got[findingKey{path: r.Path, kind: r.Type}]++
+	}
+
+	want := map[findingKey]int{
+		{path: contScript, kind: "pam_exec_writable"}:   1,
+		{path: absIncFile, kind: "pam_config_writable"}: 1,
+		{path: absIncHook, kind: "pam_exec_writable"}:   1,
+		{path: relIncFile, kind: "pam_nullok"}:          1,
+		{path: cycleA, kind: "pam_nullok"}:              1,
+	}
+
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("findings mismatch:\n got: %+v\nwant: %+v", got, want)
+	}
+}
+
+// TestPAMIncludeNonRegularSkipped verifies FIFOs and /dev/* symlink @include targets are skipped without blocking.
+func TestPAMIncludeNonRegularSkipped(t *testing.T) {
+	pamDir := t.TempDir()
+	outsideDir := t.TempDir()
+	origDirs := pamSecurityDirs
+	pamSecurityDirs = []string{t.TempDir()}
+	t.Cleanup(func() { pamSecurityDirs = origDirs })
+
+	fifoInc := filepath.Join(outsideDir, "inc.fifo")
+	if err := syscall.Mkfifo(fifoInc, 0666); err != nil {
+		t.Fatalf("Mkfifo(%s) failed: %v", fifoInc, err)
+	}
+	directFifo := filepath.Join(pamDir, "direct.fifo")
+	if err := syscall.Mkfifo(directFifo, 0666); err != nil {
+		t.Fatalf("Mkfifo(%s) failed: %v", directFifo, err)
+	}
+	devNullSym := filepath.Join(outsideDir, "devnull.pam")
+	if err := os.Symlink("/dev/null", devNullSym); err != nil {
+		t.Fatalf("Symlink(/dev/null) failed: %v", err)
+	}
+
+	validInc := filepath.Join(pamDir, "valid-inc")
+	if err := os.WriteFile(validInc, []byte("auth required pam_unix.so nullok\n"), 0444); err != nil {
+		t.Fatalf("WriteFile(%s) failed: %v", validInc, err)
+	}
+	_ = os.Chmod(validInc, 0444)
+
+	svc := filepath.Join(pamDir, "svc")
+	svcContent := strings.Join([]string{
+		"@include " + fifoInc,
+		"@include " + devNullSym,
+		"@include /dev/null",
+		"@include valid-inc",
+	}, "\n") + "\n"
+	if err := os.WriteFile(svc, []byte(svcContent), 0444); err != nil {
+		t.Fatalf("WriteFile(%s) failed: %v", svc, err)
+	}
+	_ = os.Chmod(svc, 0444)
+
+	type scanOut struct {
+		results []PAMResult
+		err     error
+	}
+	ch := make(chan scanOut, 1)
+	go func() {
+		res, err := scanPAMInternal(pamDir)
+		ch <- scanOut{results: res, err: err}
+	}()
+
+	var out scanOut
+	select {
+	case out = <-ch:
+	case <-time.After(2 * time.Second):
+		t.Fatal("scanPAMInternal blocked on non-regular @include target")
+	}
+
+	if out.err != nil {
+		t.Fatalf("scanPAMInternal(%s) error: %v", pamDir, out.err)
+	}
+
+	var gotNullok []string
+	for _, r := range out.results {
+		if r.Path == fifoInc || r.Path == directFifo || r.Path == devNullSym || strings.HasPrefix(r.Path, "/dev/") {
+			t.Errorf("non-regular target should be skipped, got finding: %+v", r)
+		}
+		if r.Type == "pam_nullok" {
+			gotNullok = append(gotNullok, r.Path)
+		}
+	}
+	if len(gotNullok) != 1 || gotNullok[0] != validInc {
+		t.Fatalf("expected single pam_nullok finding for %s, got %v", validInc, gotNullok)
+	}
+}
+
+// TestPAMIncludeDepthBound verifies recursive @include traversal stops cleanly at maxPAMIncludeDepth.
+func TestPAMIncludeDepthBound(t *testing.T) {
+	pamDir := t.TempDir()
+	incDir := t.TempDir()
+	origDirs := pamSecurityDirs
+	pamSecurityDirs = []string{t.TempDir()}
+	t.Cleanup(func() { pamSecurityDirs = origDirs })
+
+	total := maxPAMIncludeDepth + 2
+	paths := make([]string, total+1)
+	paths[0] = filepath.Join(pamDir, "entry")
+	for i := 1; i <= total; i++ {
+		paths[i] = filepath.Join(incDir, fmt.Sprintf("inc-%d", i))
+	}
+
+	for i := 0; i <= total; i++ {
+		var lines []string
+		if i >= maxPAMIncludeDepth {
+			lines = append(lines, "auth required pam_unix.so nullok")
+		}
+		if i < total {
+			lines = append(lines, "@include "+paths[i+1])
+		}
+		content := strings.Join(lines, "\n") + "\n"
+		if err := os.WriteFile(paths[i], []byte(content), 0444); err != nil {
+			t.Fatalf("WriteFile(%s) failed: %v", paths[i], err)
+		}
+		_ = os.Chmod(paths[i], 0444)
+	}
+
+	results, err := scanPAMInternal(pamDir)
+	if err != nil {
+		t.Fatalf("scanPAMInternal(%s) error: %v", pamDir, err)
+	}
+
+	found := make(map[string]bool, len(results))
+	for _, r := range results {
+		if r.Type == "pam_nullok" {
+			found[r.Path] = true
+		}
+	}
+
+	if !found[paths[maxPAMIncludeDepth]] {
+		t.Errorf("expected depth %d file %s to be audited", maxPAMIncludeDepth, paths[maxPAMIncludeDepth])
+	}
+	for i := maxPAMIncludeDepth + 1; i <= total; i++ {
+		if found[paths[i]] {
+			t.Errorf("depth %d file %s exceeded maxPAMIncludeDepth (%d) and should not be audited", i, paths[i], maxPAMIncludeDepth)
+		}
 	}
 }

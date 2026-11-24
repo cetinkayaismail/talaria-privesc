@@ -20,21 +20,35 @@ type shellRCTarget struct {
 	isCreatableCheck bool
 }
 
+const maxShellRCSourceDepth = 4
+
+var defaultSystemShellRCTargets = []string{
+	"/etc/bash.bashrc",
+	"/etc/profile",
+	"/etc/environment",
+}
+
 // buildShellRCTargets returns the ordered list of root and system shell startup targets.
-func buildShellRCTargets(rootHome string) []shellRCTarget {
-	return []shellRCTarget{
+func buildShellRCTargets(rootHome string, systemTargets []string) []shellRCTarget {
+	targets := []shellRCTarget{
 		// Root personal shell startup files
 		{path: filepath.Join(rootHome, ".bashrc"), isRoot: true, isCreatableCheck: true},
 		{path: filepath.Join(rootHome, ".bash_profile"), isRoot: true, isCreatableCheck: false},
 		{path: filepath.Join(rootHome, ".profile"), isRoot: true, isCreatableCheck: false},
 		{path: filepath.Join(rootHome, ".bash_login"), isRoot: true, isCreatableCheck: false},
 		{path: filepath.Join(rootHome, ".zshrc"), isRoot: true, isCreatableCheck: false},
-
-		// System-wide shell startup and environment files
-		{path: "/etc/bash.bashrc", isRoot: false, isCreatableCheck: false},
-		{path: "/etc/profile", isRoot: false, isCreatableCheck: false},
-		{path: "/etc/environment", isRoot: false, isCreatableCheck: false},
 	}
+	for _, sysPath := range systemTargets {
+		if sysPath == "" {
+			continue
+		}
+		targets = append(targets, shellRCTarget{
+			path:             sysPath,
+			isRoot:           false,
+			isCreatableCheck: false,
+		})
+	}
+	return targets
 }
 
 // parseRootHomeFromPasswd parses passwd-formatted lines from r to find UID 0's home directory, defaulting to /root.
@@ -87,20 +101,32 @@ func isShellRCWritable(info os.FileInfo, userCtx *UserContext) bool {
 	return (mode&syscall.S_IWOTH != 0) || (gid != 0 && (mode&syscall.S_IWGRP != 0))
 }
 
-// checkCreatableShellRC checks whether a missing target can be created inside a writable parent directory.
-func checkCreatableShellRC(target shellRCTarget, checkedDirs map[string]bool, userCtx *UserContext) (ShellRCResult, bool) {
-	if !target.isCreatableCheck || userCtx == nil {
-		return ShellRCResult{}, false
+// isParentDirCreatable checks if targetPath's parent directory is writable by userCtx and not yet checked.
+func isParentDirCreatable(targetPath string, checkedDirs map[string]bool, userCtx *UserContext) (string, bool) {
+	if userCtx == nil {
+		return "", false
 	}
-	parentDir := filepath.Dir(target.path)
+	parentDir := filepath.Dir(targetPath)
 	if checkedDirs != nil {
 		if checkedDirs[parentDir] {
-			return ShellRCResult{}, false
+			return "", false
 		}
 		checkedDirs[parentDir] = true
 	}
 	pInfo, pErr := os.Stat(parentDir)
 	if pErr != nil || !isShellRCWritable(pInfo, userCtx) {
+		return "", false
+	}
+	return parentDir, true
+}
+
+// checkCreatableShellRC checks whether a missing target can be created inside a writable parent directory.
+func checkCreatableShellRC(target shellRCTarget, checkedDirs map[string]bool, userCtx *UserContext) (ShellRCResult, bool) {
+	if !target.isCreatableCheck {
+		return ShellRCResult{}, false
+	}
+	parentDir, ok := isParentDirCreatable(target.path, checkedDirs, userCtx)
+	if !ok {
 		return ShellRCResult{}, false
 	}
 	return ShellRCResult{
@@ -167,13 +193,353 @@ func classifyWritableShellRC(target shellRCTarget, resolvedPath string) ShellRCR
 	}
 }
 
-// ScanShellRC audits root shell startup scripts and system-wide environment files for unauthorized writability.
-func ScanShellRC() ([]ShellRCResult, error) {
-	return scanShellRCInternal("/etc/passwd", "")
+// classifyWritableSourcedShellRC builds the ShellRCResult finding for a writable sourced script.
+func classifyWritableSourcedShellRC(parentPath, resolvedPath string, isRoot bool) ShellRCResult {
+	risk := "HIGH"
+	reason := fmt.Sprintf("System startup file '%s' sources writable script '%s' — executes commands on user or administrator interactive shell sessions", parentPath, resolvedPath)
+	exploit := fmt.Sprintf("echo 'echo \"hacked\"' >> %s", resolvedPath)
+	if isRoot {
+		risk = "CRITICAL"
+		reason = fmt.Sprintf("Root shell startup script '%s' sources writable script '%s' — payload executes as root on next root interactive shell or su/sudo session", parentPath, resolvedPath)
+		exploit = fmt.Sprintf("echo 'chmod +s /bin/bash' >> %s", resolvedPath)
+	}
+	return ShellRCResult{
+		Path:          resolvedPath,
+		RiskLevel:     risk,
+		Reason:        reason,
+		ExploitHint:   exploit,
+		Remediation:   fmt.Sprintf("chown root:root %s && chmod 0644 %s", resolvedPath, resolvedPath),
+		ComplianceTag: "CIS-Linux-5.4.4 / DISA-STIG-V-230356",
+		IsDangerous:   true,
+	}
 }
 
-// scanShellRCInternal audits root and system-wide shell startup files using passwdPath and optional customRootHome.
-func scanShellRCInternal(passwdPath string, customRootHome string) ([]ShellRCResult, error) {
+// classifyCreatableSourcedShellRC builds the ShellRCResult finding for a missing sourced script in a writable directory.
+func classifyCreatableSourcedShellRC(parentPath, sourcedPath, parentDir string, isRoot bool) ShellRCResult {
+	risk := "HIGH"
+	exploit := fmt.Sprintf("echo 'echo \"hacked\"' > %s", sourcedPath)
+	remediation := fmt.Sprintf("chmod 0755 %s", parentDir)
+	if isRoot {
+		risk = "CRITICAL"
+		exploit = fmt.Sprintf("echo 'chmod +s /bin/bash' > %s", sourcedPath)
+		remediation = fmt.Sprintf("chmod 0700 %s", parentDir)
+	}
+	return ShellRCResult{
+		Path:          sourcedPath,
+		RiskLevel:     risk,
+		Reason:        fmt.Sprintf("Shell startup script '%s' sources missing file '%s' inside writable directory '%s' — attacker can create malicious script", parentPath, sourcedPath, parentDir),
+		ExploitHint:   exploit,
+		Remediation:   remediation,
+		ComplianceTag: "CIS-Linux-5.4.4",
+		IsDangerous:   true,
+	}
+}
+
+type parsedShellWord struct {
+	text  string
+	valid bool
+}
+
+func isShellVarChar(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_'
+}
+
+func matchHomeVar(s string, idx int) (int, bool) {
+	if strings.HasPrefix(s[idx:], "${HOME}") {
+		return len("${HOME}"), true
+	}
+	if strings.HasPrefix(s[idx:], "$HOME") {
+		next := idx + len("$HOME")
+		if next == len(s) || !isShellVarChar(s[next]) {
+			return len("$HOME"), true
+		}
+	}
+	return 0, false
+}
+
+func skipSubshell(s string, start int) int {
+	i := start + 2
+	depth := 1
+	inSingle, inDouble := false, false
+	for i < len(s) && depth > 0 {
+		ch := s[i]
+		if !inSingle && ch == '\\' && i+1 < len(s) {
+			i += 2
+			continue
+		}
+		if !inDouble && ch == '\'' {
+			inSingle = !inSingle
+		} else if !inSingle && ch == '"' {
+			inDouble = !inDouble
+		} else if !inSingle && !inDouble {
+			if ch == '(' {
+				depth++
+			} else if ch == ')' {
+				depth--
+			}
+		}
+		i++
+	}
+	return i
+}
+
+func skipBacktick(s string, start int) int {
+	i := start + 1
+	for i < len(s) {
+		if s[i] == '\\' && i+1 < len(s) {
+			i += 2
+			continue
+		}
+		if s[i] == '`' {
+			return i + 1
+		}
+		i++
+	}
+	return i
+}
+
+func handleShellDollar(line string, idx int, homeDir string, sb *strings.Builder) (int, bool) {
+	if idx+1 < len(line) && line[idx+1] == '(' {
+		return skipSubshell(line, idx), false
+	}
+	if consumed, ok := matchHomeVar(line, idx); ok {
+		if homeDir == "" {
+			return idx + consumed, false
+		}
+		sb.WriteString(strings.TrimRight(homeDir, "/"))
+		return idx + consumed, true
+	}
+	return idx + 1, false
+}
+
+func readShellSingleQuoted(line string, start int, sb *strings.Builder) (int, bool, bool) {
+	i, valid := start, true
+	for i < len(line) {
+		ch := line[i]
+		if ch == '\'' {
+			return i + 1, valid, true
+		}
+		if ch == '$' || ch == '`' {
+			valid = false
+		}
+		sb.WriteByte(ch)
+		i++
+	}
+	return i, false, false
+}
+
+func readShellDoubleQuoted(line string, start int, homeDir string, sb *strings.Builder) (int, bool, bool) {
+	i, valid := start, true
+	for i < len(line) {
+		ch := line[i]
+		if ch == '"' {
+			return i + 1, valid, true
+		}
+		if ch == '\\' && i+1 < len(line) {
+			sb.WriteByte(line[i+1])
+			i += 2
+			continue
+		}
+		if ch == '`' {
+			i = skipBacktick(line, i)
+			valid = false
+		} else if ch == '$' {
+			nextI, ok := handleShellDollar(line, i, homeDir, sb)
+			valid = valid && ok
+			i = nextI
+		} else {
+			sb.WriteByte(ch)
+			i++
+		}
+	}
+	return i, false, false
+}
+
+func readShellWord(line string, start int, homeDir string) (parsedShellWord, int, bool) {
+	var sb strings.Builder
+	i, valid, atStart := start, true, true
+	for i < len(line) {
+		ch := line[i]
+		if ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n' || ch == ';' || ch == '&' || ch == '|' || ch == '<' || ch == '>' {
+			break
+		}
+		if ch == '#' && atStart {
+			return parsedShellWord{}, len(line), true
+		}
+		switch {
+		case ch == '\\' && i+1 < len(line):
+			sb.WriteByte(line[i+1])
+			i += 2
+		case ch == '\'':
+			nextI, segValid, closed := readShellSingleQuoted(line, i+1, &sb)
+			if !closed {
+				return parsedShellWord{}, nextI, false
+			}
+			valid = valid && segValid
+			i = nextI
+		case ch == '"':
+			nextI, segValid, closed := readShellDoubleQuoted(line, i+1, homeDir, &sb)
+			if !closed {
+				return parsedShellWord{}, nextI, false
+			}
+			valid = valid && segValid
+			i = nextI
+		case ch == '`':
+			i = skipBacktick(line, i)
+			valid = false
+		case ch == '$':
+			nextI, ok := handleShellDollar(line, i, homeDir, &sb)
+			valid = valid && ok
+			i = nextI
+		case atStart && strings.HasPrefix(line[i:], "~/"):
+			if homeDir == "" {
+				valid = false
+			} else {
+				sb.WriteString(strings.TrimRight(homeDir, "/"))
+			}
+			sb.WriteByte('/')
+			i += 2
+		default:
+			sb.WriteByte(ch)
+			i++
+		}
+		atStart = false
+	}
+	return parsedShellWord{text: sb.String(), valid: valid}, i, true
+}
+
+func splitShellSegments(line, homeDir string) [][]parsedShellWord {
+	var segments [][]parsedShellWord
+	var current []parsedShellWord
+	i := 0
+	for i < len(line) {
+		for i < len(line) && (line[i] == ' ' || line[i] == '\t' || line[i] == '\r' || line[i] == '\n') {
+			i++
+		}
+		if i >= len(line) || line[i] == '#' {
+			break
+		}
+		if line[i] == ';' || line[i] == '&' || line[i] == '|' {
+			if len(current) > 0 {
+				segments = append(segments, current)
+				current = nil
+			}
+			for i < len(line) && (line[i] == ';' || line[i] == '&' || line[i] == '|') {
+				i++
+			}
+			continue
+		}
+		if line[i] == '<' || line[i] == '>' {
+			for i < len(line) && (line[i] == '<' || line[i] == '>') {
+				i++
+			}
+			for i < len(line) && (line[i] == ' ' || line[i] == '\t') {
+				i++
+			}
+			if i < len(line) {
+				_, nextI, ok := readShellWord(line, i, homeDir)
+				if !ok {
+					return segments
+				}
+				i = nextI
+			}
+			continue
+		}
+		word, nextI, ok := readShellWord(line, i, homeDir)
+		if !ok {
+			return segments
+		}
+		if word.text != "" || !word.valid {
+			current = append(current, word)
+		}
+		i = nextI
+	}
+	if len(current) > 0 {
+		segments = append(segments, current)
+	}
+	return segments
+}
+
+func extractSourcedPathsFromLine(line, homeDir string) []string {
+	var paths []string
+	for _, seg := range splitShellSegments(line, homeDir) {
+		for len(seg) > 0 && (seg[0].text == "then" || seg[0].text == "else" || seg[0].text == "do" || seg[0].text == "builtin") {
+			seg = seg[1:]
+		}
+		if len(seg) < 2 {
+			continue
+		}
+		if seg[0].text != "source" && seg[0].text != "." {
+			continue
+		}
+		arg := seg[1]
+		if !arg.valid || arg.text == "" || strings.ContainsAny(arg.text, "*?") {
+			continue
+		}
+		if !filepath.IsAbs(arg.text) {
+			continue
+		}
+		paths = append(paths, filepath.Clean(arg.text))
+	}
+	return paths
+}
+
+func extractSourcedPathsFromFile(filePath, homeDir string) []string {
+	f, err := os.Open(filePath)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+
+	var sourced []string
+	scanner := newLineScanner(f)
+	for scanner.Scan() {
+		sourced = append(sourced, extractSourcedPathsFromLine(scanner.Text(), homeDir)...)
+	}
+	return sourced
+}
+
+func scanRCSourcedFiles(parentPath string, isRoot bool, rootHome string, depth int, userCtx *UserContext, visited, reported, checkedDirs map[string]bool, results *[]ShellRCResult) {
+	if depth >= maxShellRCSourceDepth || visited[parentPath] {
+		return
+	}
+	visited[parentPath] = true
+
+	for _, sourcedPath := range extractSourcedPathsFromFile(parentPath, rootHome) {
+		lstat, err := os.Lstat(sourcedPath)
+		if err != nil {
+			if os.IsNotExist(err) && !reported[sourcedPath] {
+				if parentDir, ok := isParentDirCreatable(sourcedPath, checkedDirs, userCtx); ok {
+					*results = append(*results, classifyCreatableSourcedShellRC(parentPath, sourcedPath, parentDir, isRoot))
+					reported[sourcedPath] = true
+				}
+			}
+			continue
+		}
+		resolvedPath, info, ok := resolveShellRCFile(sourcedPath, lstat)
+		if !ok {
+			continue
+		}
+		if isShellRCWritable(info, userCtx) && !reported[resolvedPath] {
+			*results = append(*results, classifyWritableSourcedShellRC(parentPath, resolvedPath, isRoot))
+			reported[resolvedPath] = true
+		}
+		scanRCSourcedFiles(resolvedPath, isRoot, rootHome, depth+1, userCtx, visited, reported, checkedDirs, results)
+	}
+}
+
+type readableShellRC struct {
+	path   string
+	isRoot bool
+}
+
+// ScanShellRC audits root shell startup scripts and system-wide environment files for unauthorized writability.
+func ScanShellRC() ([]ShellRCResult, error) {
+	return scanShellRCInternal("/etc/passwd", "", defaultSystemShellRCTargets)
+}
+
+// scanShellRCInternal audits root and system-wide shell startup files using passwdPath, optional customRootHome, and systemTargets.
+func scanShellRCInternal(passwdPath string, customRootHome string, systemTargets []string) ([]ShellRCResult, error) {
 	var results []ShellRCResult
 	userCtx := GetUserContext()
 	if userCtx == nil {
@@ -185,14 +551,18 @@ func scanShellRCInternal(passwdPath string, customRootHome string) ([]ShellRCRes
 		rootHome = resolveRootHome(passwdPath)
 	}
 
-	targets := buildShellRCTargets(rootHome)
+	targets := buildShellRCTargets(rootHome, systemTargets)
 	checkedDirs := make(map[string]bool)
+	reported := make(map[string]bool)
+	visited := make(map[string]bool)
+	var readableRCs []readableShellRC
 
 	for _, target := range targets {
 		lstat, err := os.Lstat(target.path)
 		if err != nil {
-			if finding, ok := checkCreatableShellRC(target, checkedDirs, userCtx); ok {
+			if finding, ok := checkCreatableShellRC(target, checkedDirs, userCtx); ok && !reported[finding.Path] {
 				results = append(results, finding)
+				reported[finding.Path] = true
 			}
 			continue
 		}
@@ -202,9 +572,17 @@ func scanShellRCInternal(passwdPath string, customRootHome string) ([]ShellRCRes
 			continue
 		}
 
-		if isShellRCWritable(info, userCtx) {
+		if isShellRCWritable(info, userCtx) && !reported[resolvedPath] {
 			results = append(results, classifyWritableShellRC(target, resolvedPath))
+			reported[resolvedPath] = true
 		}
+		if filepath.Base(target.path) != "environment" {
+			readableRCs = append(readableRCs, readableShellRC{path: resolvedPath, isRoot: target.isRoot})
+		}
+	}
+
+	for _, rc := range readableRCs {
+		scanRCSourcedFiles(rc.path, rc.isRoot, rootHome, 0, userCtx, visited, reported, checkedDirs, &results)
 	}
 
 	return results, nil

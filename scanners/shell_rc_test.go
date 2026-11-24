@@ -37,7 +37,7 @@ func TestScanShellRC(t *testing.T) {
 		t.Fatalf("failed to symlink: %v", err)
 	}
 
-	res, err := scanShellRCInternal(mockPasswd, customRoot)
+	res, err := scanShellRCInternal(mockPasswd, customRoot, nil)
 	if err != nil {
 		t.Fatalf("scan failed: %v", err)
 	}
@@ -54,7 +54,7 @@ func TestScanShellRC(t *testing.T) {
 		t.Fatalf("failed to write bashrc: %v", err)
 	}
 
-	res, err = scanShellRCInternal(mockPasswd, customRoot)
+	res, err = scanShellRCInternal(mockPasswd, customRoot, nil)
 	if err != nil {
 		t.Fatalf("scan failed: %v", err)
 	}
@@ -80,7 +80,7 @@ func TestScanShellRC(t *testing.T) {
 	if err := os.Chmod(realBashrc, 0644); err != nil {
 		t.Fatalf("failed to chmod: %v", err)
 	}
-	res, err = scanShellRCInternal(mockPasswd, customRoot)
+	res, err = scanShellRCInternal(mockPasswd, customRoot, nil)
 	if err != nil {
 		t.Fatalf("scan failed: %v", err)
 	}
@@ -495,7 +495,7 @@ func TestScanShellRCInternalCreatableAndSymlink(t *testing.T) {
 		t.Fatalf("write passwd: %v", err)
 	}
 
-	res, err := scanShellRCInternal(mockPasswd, "")
+	res, err := scanShellRCInternal(mockPasswd, "", nil)
 	if err != nil {
 		t.Fatalf("scanShellRCInternal failed: %v", err)
 	}
@@ -519,5 +519,215 @@ func TestScanShellRCInternalCreatableAndSymlink(t *testing.T) {
 	}
 	if !foundSymlinkProfile {
 		t.Errorf("expected writable symlink target finding for %s, got %+v", linkedProfileTarget, res)
+	}
+}
+
+func TestExtractSourcedPathsFromLine(t *testing.T) {
+	home := "/home/rootuser"
+	cases := []struct {
+		name string
+		line string
+		want []string
+	}{
+		{name: "SourceDoubleQuoted", line: `  source "/opt/my dir/script.sh"`, want: []string{"/opt/my dir/script.sh"}},
+		{name: "SourceSingleQuoted", line: `source '/opt/plain.sh'`, want: []string{"/opt/plain.sh"}},
+		{name: "DotTilde", line: `  . ~/custom.sh`, want: []string{"/home/rootuser/custom.sh"}},
+		{name: "DotDoubleQuotedHome", line: `. "$HOME/env.sh"`, want: []string{"/home/rootuser/env.sh"}},
+		{name: "SourceBracedHome", line: `source ${HOME}/sub/env.sh # trailing comment`, want: []string{"/home/rootuser/sub/env.sh"}},
+		{name: "ConditionalIfThen", line: `if [ -f ~/.bash_aliases ]; then . ~/.bash_aliases; fi`, want: []string{"/home/rootuser/.bash_aliases"}},
+		{name: "ConditionalAndAnd", line: `[ -r /opt/cond.sh ] && source /opt/cond.sh`, want: []string{"/opt/cond.sh"}},
+		{name: "RedirectIgnored", line: `source /opt/quiet.sh >/dev/null 2>&1`, want: []string{"/opt/quiet.sh"}},
+		{name: "CommentSkipped", line: `  # source /opt/evil.sh`, want: nil},
+		{name: "EchoQuotedSkipped", line: `echo "source /opt/evil.sh"`, want: nil},
+		{name: "RelativeDotSlashSkipped", line: `./evil.sh`, want: nil},
+		{name: "RelativeSourceSkipped", line: `source local_helper.sh`, want: nil},
+		{name: "OtherUserTildeSkipped", line: `source ~alice/.bashrc`, want: nil},
+		{name: "SubshellSkipped", line: `source "$(echo /tmp/evil.sh; . /tmp/evil2.sh)"`, want: nil},
+		{name: "BacktickSkipped", line: ". `which evil.sh`", want: nil},
+		{name: "UnknownVarSkipped", line: `source "$CUSTOM_DIR/evil.sh"`, want: nil},
+		{name: "HomePrefixVarSkipped", line: `source "$HOME_EXTRA/evil.sh"`, want: nil},
+		{name: "SingleQuotedHomeSkipped", line: `source '$HOME/evil.sh'`, want: nil},
+		{name: "GlobSkipped", line: `source /etc/profile.d/*.sh`, want: nil},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := extractSourcedPathsFromLine(tc.line, home)
+			if len(got) != len(tc.want) {
+				t.Fatalf("extractSourcedPathsFromLine(%q) = %v, want %v", tc.line, got, tc.want)
+			}
+			for i := range got {
+				if got[i] != tc.want[i] {
+					t.Errorf("idx %d = %q, want %q", i, got[i], tc.want[i])
+				}
+			}
+		})
+	}
+}
+
+func TestScanShellRCSourcedScripts(t *testing.T) {
+	InitUserContext()
+	userCtx := GetUserContext()
+	origUID := userCtx.UID
+	userCtx.UID = 0
+	defer func() { userCtx.UID = origUID }()
+
+	tmpDir := t.TempDir()
+	rootHome := filepath.Join(tmpDir, "root")
+	if err := os.Mkdir(rootHome, 0755); err != nil {
+		t.Fatalf("mkdir rootHome: %v", err)
+	}
+	passwdPath := filepath.Join(tmpDir, "passwd")
+	if err := os.WriteFile(passwdPath, []byte("root:x:0:0:root:"+rootHome+":/bin/bash\n"), 0644); err != nil {
+		t.Fatalf("write passwd: %v", err)
+	}
+
+	// Positive targets
+	quotedScript := filepath.Join(tmpDir, "quoted script.sh")
+	if err := os.WriteFile(quotedScript, []byte("#!/bin/sh\n"), 0666); err != nil {
+		t.Fatalf("write quotedScript: %v", err)
+	}
+	_ = os.Chmod(quotedScript, 0666)
+
+	tildeScript := filepath.Join(rootHome, "custom.sh")
+	if err := os.WriteFile(tildeScript, []byte("#!/bin/sh\n"), 0666); err != nil {
+		t.Fatalf("write tildeScript: %v", err)
+	}
+	_ = os.Chmod(tildeScript, 0666)
+
+	homeEnvScript := filepath.Join(rootHome, "env.sh")
+	if err := os.WriteFile(homeEnvScript, []byte("#!/bin/sh\n"), 0666); err != nil {
+		t.Fatalf("write homeEnvScript: %v", err)
+	}
+	_ = os.Chmod(homeEnvScript, 0666)
+
+	writableDir := filepath.Join(tmpDir, "writable_drop")
+	if err := os.Mkdir(writableDir, 0777); err != nil {
+		t.Fatalf("mkdir writableDir: %v", err)
+	}
+	_ = os.Chmod(writableDir, 0777)
+	missingSourced := filepath.Join(writableDir, "missing.sh")
+
+	// Negative read-only sourced file
+	readonlyScript := filepath.Join(tmpDir, "readonly.sh")
+	if err := os.WriteFile(readonlyScript, []byte("#!/bin/sh\n"), 0644); err != nil {
+		t.Fatalf("write readonlyScript: %v", err)
+	}
+	_ = os.Chmod(readonlyScript, 0644)
+
+	// Negative decoy files referenced inside comments, $(), backticks, unknown $VAR
+	decoyDir := filepath.Join(tmpDir, "decoys")
+	if err := os.Mkdir(decoyDir, 0755); err != nil {
+		t.Fatalf("mkdir decoyDir: %v", err)
+	}
+	commentDecoy := filepath.Join(decoyDir, "comment.sh")
+	subshellDecoy := filepath.Join(decoyDir, "subshell.sh")
+	backtickDecoy := filepath.Join(decoyDir, "backtick.sh")
+	for _, p := range []string{commentDecoy, subshellDecoy, backtickDecoy} {
+		if err := os.WriteFile(p, []byte("#!/bin/sh\n"), 0666); err != nil {
+			t.Fatalf("write decoy %s: %v", p, err)
+		}
+		_ = os.Chmod(p, 0666)
+	}
+
+	// Cycle: cycleA -> cycleB -> cycleA (read-only cycleA, writable cycleB)
+	cycleA := filepath.Join(tmpDir, "cycle_a.sh")
+	cycleB := filepath.Join(tmpDir, "cycle_b.sh")
+	if err := os.WriteFile(cycleA, []byte("source "+cycleB+"\n"), 0644); err != nil {
+		t.Fatalf("write cycleA: %v", err)
+	}
+	if err := os.WriteFile(cycleB, []byte(". "+cycleA+"\n"), 0666); err != nil {
+		t.Fatalf("write cycleB: %v", err)
+	}
+	_ = os.Chmod(cycleB, 0666)
+
+	// Depth boundary: d1 -> d2 -> d3 -> d4 -> d5 (maxShellRCSourceDepth == 4)
+	d5 := filepath.Join(tmpDir, "depth5.sh")
+	d4 := filepath.Join(tmpDir, "depth4.sh")
+	d3 := filepath.Join(tmpDir, "depth3.sh")
+	d2 := filepath.Join(tmpDir, "depth2.sh")
+	d1 := filepath.Join(tmpDir, "depth1.sh")
+	if err := os.WriteFile(d5, []byte("# depth 5\n"), 0666); err != nil {
+		t.Fatalf("write d5: %v", err)
+	}
+	_ = os.Chmod(d5, 0666)
+	for _, pair := range [][2]string{{d4, d5}, {d3, d4}, {d2, d3}, {d1, d2}} {
+		if err := os.WriteFile(pair[0], []byte("source "+pair[1]+"\n"), 0644); err != nil {
+			t.Fatalf("write %s: %v", pair[0], err)
+		}
+		_ = os.Chmod(pair[0], 0644)
+	}
+	_ = os.Chmod(d4, 0666)
+
+	bashrc := filepath.Join(rootHome, ".bashrc")
+	bashrcBody := strings.Join([]string{
+		`source "` + quotedScript + `"`,
+		`. ~/custom.sh`,
+		`. "$HOME/env.sh"`,
+		`source ` + missingSourced,
+		`source ` + readonlyScript,
+		`# source ` + commentDecoy,
+		`source $(echo ` + subshellDecoy + `)`,
+		". `echo " + backtickDecoy + "`",
+		`source $UNKNOWN_VAR/nope.sh`,
+		`source ` + cycleA,
+		`source ` + d1,
+	}, "\n") + "\n"
+	if err := os.WriteFile(bashrc, []byte(bashrcBody), 0644); err != nil {
+		t.Fatalf("write bashrc: %v", err)
+	}
+
+	// Parameterized system target in tmpDir (100% isolated from host /etc)
+	sysTarget := filepath.Join(tmpDir, "etc_profile")
+	sysSourced := filepath.Join(tmpDir, "sys_sourced.sh")
+	if err := os.WriteFile(sysSourced, []byte("# sys\n"), 0666); err != nil {
+		t.Fatalf("write sysSourced: %v", err)
+	}
+	_ = os.Chmod(sysSourced, 0666)
+	if err := os.WriteFile(sysTarget, []byte("  . "+sysSourced+"\n"), 0644); err != nil {
+		t.Fatalf("write sysTarget: %v", err)
+	}
+
+	res, err := scanShellRCInternal(passwdPath, "", []string{sysTarget})
+	if err != nil {
+		t.Fatalf("scanShellRCInternal failed: %v", err)
+	}
+
+	byPath := make(map[string]ShellRCResult, len(res))
+	for _, r := range res {
+		byPath[r.Path] = r
+	}
+
+	expectedPositive := []struct {
+		path       string
+		risk       string
+		parentHint string
+	}{
+		{quotedScript, "CRITICAL", bashrc},
+		{tildeScript, "CRITICAL", bashrc},
+		{homeEnvScript, "CRITICAL", bashrc},
+		{missingSourced, "CRITICAL", bashrc},
+		{cycleB, "CRITICAL", cycleA},
+		{d4, "CRITICAL", d3},
+		{sysSourced, "HIGH", sysTarget},
+	}
+	for _, exp := range expectedPositive {
+		r, ok := byPath[exp.path]
+		if !ok {
+			t.Errorf("expected finding for %s, got results: %+v", exp.path, res)
+			continue
+		}
+		if !r.IsDangerous || r.RiskLevel != exp.risk {
+			t.Errorf("unexpected risk/dangerous for %s: %+v", exp.path, r)
+		}
+		if !strings.Contains(r.Reason, exp.parentHint) {
+			t.Errorf("reason for %s should reference parent %q, got %q", exp.path, exp.parentHint, r.Reason)
+		}
+	}
+
+	for _, neg := range []string{bashrc, readonlyScript, commentDecoy, subshellDecoy, backtickDecoy, cycleA, d5} {
+		if r, ok := byPath[neg]; ok {
+			t.Errorf("negative boundary %s should NOT be flagged, got: %+v", neg, r)
+		}
 	}
 }

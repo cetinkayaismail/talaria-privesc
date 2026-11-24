@@ -23,7 +23,29 @@ type modprobeInstallDirective struct {
 	Target    string
 }
 
-// parseModprobeInstallTargets extracts install commands referencing absolute executable paths.
+// extractModprobeTargets extracts unique absolute target paths from directive command arguments.
+func extractModprobeTargets(args []string) []string {
+	var targets []string
+	seen := make(map[string]bool)
+	for _, arg := range args {
+		if arg == "#" {
+			break
+		}
+		parts := strings.FieldsFunc(arg, func(r rune) bool {
+			return r == ';' || r == '&' || r == '|'
+		})
+		for _, part := range parts {
+			candidate := strings.Trim(part, "\"'")
+			if len(candidate) > 1 && strings.HasPrefix(candidate, "/") && !seen[candidate] {
+				seen[candidate] = true
+				targets = append(targets, candidate)
+			}
+		}
+	}
+	return targets
+}
+
+// parseModprobeInstallTargets extracts install and remove commands referencing absolute executable paths.
 func parseModprobeInstallTargets(r io.Reader) []modprobeInstallDirective {
 	if r == nil {
 		return nil
@@ -31,21 +53,25 @@ func parseModprobeInstallTargets(r io.Reader) []modprobeInstallDirective {
 	var targets []modprobeInstallDirective
 	scanner := newLineScanner(r)
 	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if strings.HasPrefix(line, "install ") {
-			fields := strings.Fields(line)
-			if len(fields) >= 3 && strings.HasPrefix(fields[2], "/") {
-				targets = append(targets, modprobeInstallDirective{
-					Directive: line,
-					Target:    fields[2],
-				})
-			}
+		line := strings.TrimSpace(strings.TrimPrefix(scanner.Text(), "\xef\xbb\xbf"))
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) < 3 || (fields[0] != "install" && fields[0] != "remove") {
+			continue
+		}
+		for _, target := range extractModprobeTargets(fields[2:]) {
+			targets = append(targets, modprobeInstallDirective{
+				Directive: line,
+				Target:    target,
+			})
 		}
 	}
 	return targets
 }
 
-// scanModprobeInstallTargets audits absolute binaries invoked by install directives in confPath.
+// scanModprobeInstallTargets audits absolute binaries invoked by install/remove directives in confPath.
 func scanModprobeInstallTargets(confPath string, userCtx *UserContext) []ModprobeResult {
 	file, err := os.Open(confPath)
 	if err != nil {
@@ -57,7 +83,7 @@ func scanModprobeInstallTargets(confPath string, userCtx *UserContext) []Modprob
 	var results []ModprobeResult
 	for _, d := range directives {
 		targetInfo, err := os.Stat(d.Target)
-		if err != nil {
+		if err != nil || !targetInfo.Mode().IsRegular() {
 			continue
 		}
 		if isStatWritable(targetInfo, userCtx) {
@@ -105,15 +131,20 @@ func scanModprobeConfEntry(dir string, entry os.DirEntry, userCtx *UserContext) 
 	return results
 }
 
-// ScanModprobeRules audits kernel module loading rules and custom install directives.
+// ScanModprobeRules audits kernel module loading rules and custom install/remove directives.
 func ScanModprobeRules() ([]ModprobeResult, error) {
+	return scanModprobeRulesInternal(modprobeDirs)
+}
+
+// scanModprobeRulesInternal audits kernel module loading rules across the provided directories.
+func scanModprobeRulesInternal(dirs []string) ([]ModprobeResult, error) {
 	var results []ModprobeResult
 	userCtx := GetUserContext()
 	if userCtx == nil {
 		return results, nil
 	}
 
-	for _, dir := range modprobeDirs {
+	for _, dir := range dirs {
 		info, err := os.Stat(dir)
 		if err != nil {
 			continue

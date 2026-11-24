@@ -247,49 +247,74 @@ func ScanWriteable(root string) ([]WriteableResult, error) {
 	return results, nil
 }
 
-// ScanSystemdGenerators checks for writeable directories in systemd generator paths.
-func ScanSystemdGenerators() ([]WriteableResult, error) {
-	var results []WriteableResult
-	generatorPaths := []string{
-		"/lib/systemd/system-generators",
-		"/usr/lib/systemd/system-generators",
-		"/etc/systemd/system-generators",
-		"/run/systemd/system-generators",
-		"/lib/systemd/user-generators",
-		"/usr/lib/systemd/user-generators",
-		"/etc/systemd/user-generators",
-		"/run/systemd/user-generators",
-	}
+// defaultSystemdGeneratorPaths lists standard systemd generator directories audited for writability.
+var defaultSystemdGeneratorPaths = []string{
+	"/lib/systemd/system-generators",
+	"/usr/lib/systemd/system-generators",
+	"/etc/systemd/system-generators",
+	"/run/systemd/system-generators",
+	"/lib/systemd/user-generators",
+	"/usr/lib/systemd/user-generators",
+	"/etc/systemd/user-generators",
+	"/run/systemd/user-generators",
+}
 
+// auxWriteableSkipBasenames lists VCS, dependency, and cache directory names pruned in auxiliary writable walks.
+var auxWriteableSkipBasenames = map[string]bool{
+	".git":         true,
+	".svn":         true,
+	".hg":          true,
+	"node_modules": true,
+	"__pycache__":  true,
+	".cache":       true,
+	"vendor":       true,
+}
+
+// shouldSkipAuxWriteableSubdir reports whether an auxiliary writable-path walk should prune dirPath.
+func shouldSkipAuxWriteableSubdir(dirPath string) bool {
+	if dirPath == "" {
+		return false
+	}
+	if auxWriteableSkipBasenames[filepath.Base(dirPath)] {
+		return true
+	}
+	cleanPath := filepath.Clean(dirPath)
+	for _, ignore := range GlobalIgnoreDirs {
+		// Exclude /etc and /run prefixes so /etc/systemd/system, /etc/profile.d,
+		// /etc/update-motd.d, and /run/systemd/... remain auditable.
+		if ignore == "" || ignore == "/etc" || strings.HasPrefix(ignore, "/etc/") || ignore == "/run" || strings.HasPrefix(ignore, "/run/") {
+			continue
+		}
+		if cleanPath == ignore || strings.HasPrefix(cleanPath, ignore+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+// scanSystemdGeneratorsInternal checks the provided systemd generator directories for writability.
+func scanSystemdGeneratorsInternal(generatorPaths []string) []WriteableResult {
+	var results []WriteableResult
 	userCtx := GetUserContext()
 	if userCtx == nil {
-		return results, nil
+		return results
 	}
 	uid := userCtx.UID
 
 	for _, path := range generatorPaths {
 		info, err := os.Stat(path)
-		if err != nil {
-			continue // Path doesn't exist or not accessible
-		}
-
-		if !info.IsDir() {
+		if err != nil || !info.IsDir() {
 			continue
 		}
-
 		stat, ok := info.Sys().(*syscall.Stat_t)
 		if !ok {
 			continue
 		}
-
-		// Check Write Permission
-		canWrite := userCtx.CanWrite(int(stat.Uid), int(stat.Gid), stat.Mode)
-
-		if canWrite {
+		if userCtx.CanWrite(int(stat.Uid), int(stat.Gid), stat.Mode) {
 			results = append(results, WriteableResult{
 				Path:            path,
 				OwnerUID:        int(stat.Uid),
-				CurrentUserOwns: (uid == int(stat.Uid)),
+				CurrentUserOwns: uid == int(stat.Uid),
 				IsExecutable:    true,
 				IsDangerous:     true,
 				Type:            "Systemd Generator Writable",
@@ -299,68 +324,77 @@ func ScanSystemdGenerators() ([]WriteableResult, error) {
 		}
 	}
 
-	return results, nil
+	return results
+}
+
+// ScanSystemdGenerators checks for writeable directories in systemd generator paths.
+func ScanSystemdGenerators() ([]WriteableResult, error) {
+	return scanSystemdGeneratorsInternal(defaultSystemdGeneratorPaths), nil
+}
+
+// checkWritableServiceRoot walks root and returns findings for writable non-symlink .service files.
+func checkWritableServiceRoot(root string, userCtx *UserContext) []WriteableResult {
+	if _, err := os.Stat(root); err != nil {
+		return nil
+	}
+
+	var results []WriteableResult
+	uid := userCtx.UID
+	for entry := range walkpool.Walk(context.Background(), root, poolWorkers(), shouldSkipAuxWriteableSubdir) {
+		path := entry.Path
+		d := entry.Entry
+
+		// Only check .service files
+		if !strings.HasSuffix(path, ".service") {
+			continue
+		}
+		// Skip symlinks
+		if d.Type()&os.ModeSymlink != 0 {
+			continue
+		}
+		info, err := d.Info()
+		if err != nil {
+			continue
+		}
+		stat, ok := info.Sys().(*syscall.Stat_t)
+		if !ok {
+			continue
+		}
+		if userCtx.CanWrite(int(stat.Uid), int(stat.Gid), stat.Mode) {
+			results = append(results, WriteableResult{
+				Path:            path,
+				OwnerUID:        int(stat.Uid),
+				CurrentUserOwns: uid == int(stat.Uid),
+				IsExecutable:    false,
+				IsDangerous:     true,
+				Type:            "Writable Systemd Service",
+				RiskLevel:       "CRITICAL",
+				Reason:          "Systemd service unit file is writable. Modify ExecStart to execute code as root on restart.",
+			})
+		}
+	}
+	return results
+}
+
+// scanWritableServicesInternal checks the provided systemd service roots for writable .service unit files.
+func scanWritableServicesInternal(serviceRoots []string) []WriteableResult {
+	var results []WriteableResult
+	userCtx := GetUserContext()
+	if userCtx == nil {
+		return results
+	}
+	for _, root := range serviceRoots {
+		results = append(results, checkWritableServiceRoot(root, userCtx)...)
+	}
+	return results
 }
 
 // ScanWritableServices checks for writable systemd service unit files in /etc/systemd/system
 func ScanWritableServices() ([]WriteableResult, error) {
-	var results []WriteableResult
-
-	userCtx := GetUserContext()
-	if userCtx == nil {
-		return results, nil
-	}
-	uid := userCtx.UID
-
-	checkDir := func(root string) {
-		for entry := range walkpool.Walk(context.Background(), root, poolWorkers(), nil) {
-			path := entry.Path
-			d := entry.Entry
-
-			// Only check .service files
-			if !strings.HasSuffix(path, ".service") {
-				continue
-			}
-			// Skip symlinks
-			if d.Type()&os.ModeSymlink != 0 {
-				continue
-			}
-			info, err := d.Info()
-			if err != nil {
-				continue
-			}
-			stat, ok := info.Sys().(*syscall.Stat_t)
-			if !ok {
-				continue
-			}
-			canWrite := userCtx.CanWrite(int(stat.Uid), int(stat.Gid), stat.Mode)
-			if canWrite {
-				results = append(results, WriteableResult{
-					Path:            path,
-					OwnerUID:        int(stat.Uid),
-					CurrentUserOwns: (uid == int(stat.Uid)),
-					IsExecutable:    false,
-					IsDangerous:     true,
-					Type:            "Writable Systemd Service",
-					RiskLevel:       "CRITICAL",
-					Reason:          "Systemd service unit file is writable. Modify ExecStart to execute code as root on restart.",
-				})
-			}
-		}
-	}
-
-	// Check /etc/systemd/system for writable service files
-	if _, err := os.Stat("/etc/systemd/system"); err == nil {
-		checkDir("/etc/systemd/system")
-	}
-
-	// Check /etc/systemd/system/*.d/ override directories
+	serviceRoots := []string{"/etc/systemd/system"}
 	sysdDirs, _ := filepath.Glob("/etc/systemd/system/*.d")
-	for _, d := range sysdDirs {
-		checkDir(d)
-	}
-
-	return results, nil
+	serviceRoots = append(serviceRoots, sysdDirs...)
+	return scanWritableServicesInternal(serviceRoots), nil
 }
 
 // checkMotdHijackPath checks whether a single MOTD/profile.d directory or script path is writable.
@@ -411,7 +445,7 @@ func auditMotdHijackTarget(target motdHijackTarget, userCtx *UserContext) []Writ
 		results = append(results, res)
 	}
 
-	for entry := range walkpool.Walk(context.Background(), target.path, poolWorkers(), nil) {
+	for entry := range walkpool.Walk(context.Background(), target.path, poolWorkers(), shouldSkipAuxWriteableSubdir) {
 		// Skip Symlinks
 		if entry.Entry.Type()&os.ModeSymlink != 0 {
 			continue

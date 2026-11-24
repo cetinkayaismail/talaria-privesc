@@ -650,3 +650,172 @@ func TestSessionsAuditScreenDir(t *testing.T) {
 		}
 	})
 }
+
+func TestSessionsShouldSkipTmuxSubdir(t *testing.T) {
+	tests := []struct {
+		name string
+		path string
+		want bool
+	}{
+		{name: "TmpRoot", path: "/tmp", want: false},
+		{name: "TmpTmuxDir", path: "/tmp/tmux-1000", want: false},
+		{name: "TmpTmuxNested", path: "/tmp/tmux-1000/sockets", want: false},
+		{name: "GitDir", path: "/tmp/tmux-1000/.git", want: true},
+		{name: "NodeModules", path: "/tmp/tmux-1000/node_modules", want: true},
+		{name: "PyCache", path: "/tmp/tmux-1000/__pycache__", want: true},
+		{name: "ProcIgnore", path: "/proc/1", want: true},
+		{name: "RunIgnore", path: "/run/user/1000", want: true},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := shouldSkipTmuxSubdir(tc.path); got != tc.want {
+				t.Errorf("shouldSkipTmuxSubdir(%q) = %v, want %v", tc.path, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestSessionHijackInternalTempDir(t *testing.T) {
+	ownUID := os.Getuid()
+	ownGID := os.Getgid()
+
+	InitUserContext()
+	origCtx := cachedUserCtx
+	cachedUserCtx = &UserContext{
+		UID:      ownUID + 7777,
+		GID:      ownGID + 7777,
+		Username: "scanneruser",
+		GIDs:     map[int]bool{ownGID: true},
+	}
+	t.Cleanup(func() {
+		cachedUserCtx = origCtx
+	})
+
+	origVal, loaded := uidNameCache.Load(ownUID)
+	uidNameCache.Store(ownUID, "victimuser")
+	t.Cleanup(func() {
+		if loaded {
+			uidNameCache.Store(ownUID, origVal)
+		} else {
+			uidNameCache.Delete(ownUID)
+		}
+	})
+
+	t.Run("Positive_TmuxAndScreenTempDir", func(t *testing.T) {
+		root := t.TempDir()
+		tmuxDir := filepath.Join(root, "tmux-9999")
+		if err := os.MkdirAll(filepath.Join(tmuxDir, ".git"), 0755); err != nil {
+			t.Fatalf("mkdir .git: %v", err)
+		}
+		if err := os.MkdirAll(filepath.Join(tmuxDir, "node_modules"), 0755); err != nil {
+			t.Fatalf("mkdir node_modules: %v", err)
+		}
+
+		tmuxSock := filepath.Join(tmuxDir, "default")
+		if err := os.WriteFile(tmuxSock, []byte(""), 0660); err != nil {
+			t.Fatalf("write tmuxSock: %v", err)
+		}
+		_ = os.Chmod(tmuxSock, 0660)
+
+		// Sockets inside pruned heavy directories must be skipped.
+		for _, ignored := range []string{
+			filepath.Join(tmuxDir, ".git", "ignored_sock"),
+			filepath.Join(tmuxDir, "node_modules", "ignored_sock"),
+		} {
+			if err := os.WriteFile(ignored, []byte(""), 0666); err != nil {
+				t.Fatalf("write ignored sock %s: %v", ignored, err)
+			}
+			_ = os.Chmod(ignored, 0666)
+		}
+
+		screenRoot := filepath.Join(root, "screen")
+		victimScreenDir := filepath.Join(screenRoot, "S-victimuser")
+		if err := os.MkdirAll(victimScreenDir, 0755); err != nil {
+			t.Fatalf("mkdir victimScreenDir: %v", err)
+		}
+		screenSock := filepath.Join(victimScreenDir, "123.pts-0.host")
+		if err := os.WriteFile(screenSock, []byte(""), 0660); err != nil {
+			t.Fatalf("write screenSock: %v", err)
+		}
+		_ = os.Chmod(screenSock, 0660)
+
+		results, err := scanSessionHijackInternal(filepath.Join(root, "tmux-*"), screenRoot)
+		if err != nil {
+			t.Fatalf("scanSessionHijackInternal error: %v", err)
+		}
+		if len(results) != 2 {
+			t.Fatalf("expected 2 findings (1 tmux + 1 screen), got %d: %+v", len(results), results)
+		}
+
+		seen := make(map[string]SessionHijackResult, len(results))
+		for _, r := range results {
+			seen[r.Path] = r
+			if !r.IsDangerous || r.TargetUser != "victimuser" {
+				t.Errorf("unexpected result metadata: %+v", r)
+			}
+		}
+		if _, ok := seen[tmuxSock]; !ok {
+			t.Errorf("missing expected tmux socket %s in %+v", tmuxSock, results)
+		}
+		if _, ok := seen[screenSock]; !ok {
+			t.Errorf("missing expected screen socket %s in %+v", screenSock, results)
+		}
+	})
+
+	t.Run("NegativeBoundary_SafeAndOwnTempDir", func(t *testing.T) {
+		root := t.TempDir()
+
+		// Non-writable socket in another user's tmux dir
+		otherTmux := filepath.Join(root, "tmux-9999")
+		if err := os.MkdirAll(otherTmux, 0755); err != nil {
+			t.Fatalf("mkdir otherTmux: %v", err)
+		}
+		roTmux := filepath.Join(otherTmux, "ro_sock")
+		if err := os.WriteFile(roTmux, []byte(""), 0400); err != nil {
+			t.Fatalf("write roTmux: %v", err)
+		}
+		_ = os.Chmod(roTmux, 0400)
+
+		// Own tmux dir (should be skipped by UID suffix even if 0666)
+		ownTmux := filepath.Join(root, fmt.Sprintf("tmux-%d", cachedUserCtx.UID))
+		if err := os.MkdirAll(ownTmux, 0755); err != nil {
+			t.Fatalf("mkdir ownTmux: %v", err)
+		}
+		ownTmuxSock := filepath.Join(ownTmux, "own_sock")
+		if err := os.WriteFile(ownTmuxSock, []byte(""), 0666); err != nil {
+			t.Fatalf("write ownTmuxSock: %v", err)
+		}
+		_ = os.Chmod(ownTmuxSock, 0666)
+
+		// Screen root with own user dir and victim read-only socket
+		screenRoot := filepath.Join(root, "screen")
+		ownScreenDir := filepath.Join(screenRoot, "S-scanneruser")
+		victimScreenDir := filepath.Join(screenRoot, "S-victimuser")
+		if err := os.MkdirAll(ownScreenDir, 0755); err != nil {
+			t.Fatalf("mkdir ownScreenDir: %v", err)
+		}
+		if err := os.MkdirAll(victimScreenDir, 0755); err != nil {
+			t.Fatalf("mkdir victimScreenDir: %v", err)
+		}
+		ownScreenSock := filepath.Join(ownScreenDir, "own_screen")
+		if err := os.WriteFile(ownScreenSock, []byte(""), 0666); err != nil {
+			t.Fatalf("write ownScreenSock: %v", err)
+		}
+		_ = os.Chmod(ownScreenSock, 0666)
+
+		roScreenSock := filepath.Join(victimScreenDir, "ro_screen")
+		if err := os.WriteFile(roScreenSock, []byte(""), 0400); err != nil {
+			t.Fatalf("write roScreenSock: %v", err)
+		}
+		_ = os.Chmod(roScreenSock, 0400)
+
+		results, err := scanSessionHijackInternal(filepath.Join(root, "tmux-*"), screenRoot)
+		if err != nil {
+			t.Fatalf("scanSessionHijackInternal error: %v", err)
+		}
+		if len(results) != 0 {
+			t.Errorf("expected 0 findings for safe/own temp sessions, got %d: %+v", len(results), results)
+		}
+	})
+}

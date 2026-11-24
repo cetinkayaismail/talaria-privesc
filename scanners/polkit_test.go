@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -33,6 +34,11 @@ func TestPolkit(t *testing.T) {
 	t.Run("T3.0.4_IsPrivilegedPolkitSubject", testPolkitPrivilegedSubjectT304)
 	t.Run("T3.0.4_FormatPolkitAuthorized", testPolkitFormatAuthorizedT304)
 	t.Run("T3.1.B8_AuditRuleBlockDirectAndEdge", testPolkitAuditRuleBlockT31B8)
+	t.Run("PKLA_PositiveTriggers", testPolkitPKLAPositiveTriggers)
+	t.Run("PKLA_NegativeBoundary", testPolkitPKLANegativeBoundary)
+	t.Run("PKLA_LongLine64KiBAndMalformed", testPolkitPKLALongLine64KiBAndMalformed)
+	t.Run("Internal_VendorRulesAndPKLA_E2E", testPolkitScanInternalE2E)
+	t.Run("NegativeBoundary_NonRegularFilesSkipped", testPolkitNonRegularFilesSkipped)
 }
 
 // normalizePolkitResult strips host-dependent temp paths for deterministic assertions.
@@ -837,5 +843,342 @@ func testPolkitAuditRuleBlockT31B8(t *testing.T) {
 				t.Errorf("Authorized = %q, want %q", got.Authorized, tc.wantAuthorized)
 			}
 		})
+	}
+}
+
+// testPolkitPKLAPositiveTriggers tests .pkla INI section parsing for passwordless grants.
+func testPolkitPKLAPositiveTriggers(t *testing.T) {
+	ctx := &UserContext{UID: 1000, GID: 1000, Username: "pentester"}
+	cases := []struct {
+		name           string
+		content        string
+		wantCount      int
+		wantAction     string
+		wantAuthorized string
+		wantReasonSub  string
+	}{
+		{
+			name: "result_any_yes_wildcard_user",
+			content: `[Allow All]
+Identity=unix-user:*
+Action=org.freedesktop.policykit.exec
+ResultAny=yes
+ResultInactive=no
+ResultActive=auth_admin`,
+			wantCount:      1,
+			wantAction:     "org.freedesktop.policykit.exec",
+			wantAuthorized: "Any User",
+			wantReasonSub:  "CRITICAL:",
+		},
+		{
+			name: "result_active_yes_group_users_case_insensitive",
+			content: `[Mount Disks]
+Identity=unix-group:users
+Action=org.freedesktop.udisks2.*
+ResultActive=YES`,
+			wantCount:      1,
+			wantAction:     "org.freedesktop.udisks2.*",
+			wantAuthorized: "unix-group:users",
+			wantReasonSub:  "ResultActive=yes",
+		},
+		{
+			name: "result_inactive_yes_wheel_and_sudo",
+			content: `[Wheel Sudo Passwordless]
+Identity=unix-group:wheel;unix-group:sudo
+Action=org.freedesktop.systemd1.manage-units
+ResultInactive=YeS`,
+			wantCount:      1,
+			wantAction:     "org.freedesktop.systemd1.manage-units",
+			wantAuthorized: "unix-group:wheel; unix-group:sudo",
+			wantReasonSub:  "ResultInactive=yes",
+		},
+		{
+			name: "current_user_match",
+			content: `[Current User Grant]
+Identity=unix-user:pentester
+Action=org.libvirt.unix.manage
+ResultAny=yes`,
+			wantCount:      1,
+			wantAction:     "org.libvirt.unix.manage",
+			wantAuthorized: "unix-user:pentester",
+			wantReasonSub:  "current user (pentester)",
+		},
+		{
+			name: "multi_section_mixed_safe_and_dangerous",
+			content: `[Safe Section]
+Identity=unix-user:*
+Action=org.safe.action
+ResultAny=auth_admin
+
+[Dangerous Section]
+Identity=unix-group:users
+Action=org.evil.action
+ResultAny=yes
+ResultActive=yes`,
+			wantCount:      1,
+			wantAction:     "org.evil.action",
+			wantAuthorized: "unix-group:users",
+			wantReasonSub:  "ResultAny/ResultActive=yes",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			res := parsePKLAReader(strings.NewReader(tc.content), "/etc/polkit-1/localauthority/50-local.d/test.pkla", ctx)
+			if len(res) != tc.wantCount {
+				t.Fatalf("expected %d findings, got %d: %+v", tc.wantCount, len(res), res)
+			}
+			got := res[0]
+			if !got.IsDangerous {
+				t.Errorf("expected IsDangerous=true")
+			}
+			if got.Action != tc.wantAction {
+				t.Errorf("Action = %q, want %q", got.Action, tc.wantAction)
+			}
+			if got.Authorized != tc.wantAuthorized {
+				t.Errorf("Authorized = %q, want %q", got.Authorized, tc.wantAuthorized)
+			}
+			if !strings.Contains(got.Reason, tc.wantReasonSub) {
+				t.Errorf("Reason %q missing %q", got.Reason, tc.wantReasonSub)
+			}
+			if got.ComplianceTag == "" || !strings.Contains(got.Remediation, "auth_admin") {
+				t.Errorf("unexpected metadata: tag=%q rem=%q", got.ComplianceTag, got.Remediation)
+			}
+		})
+	}
+}
+
+// testPolkitPKLANegativeBoundary verifies safe .pkla configs and comments produce zero findings.
+func testPolkitPKLANegativeBoundary(t *testing.T) {
+	ctx := &UserContext{UID: 1000, GID: 1000, Username: "pentester"}
+	cases := []struct {
+		name    string
+		content string
+	}{
+		{
+			name: "result_any_auth_admin",
+			content: `[Admin Auth Required]
+Identity=unix-user:*
+Action=org.freedesktop.policykit.exec
+ResultAny=auth_admin
+ResultInactive=auth_admin
+ResultActive=auth_admin_keep`,
+		},
+		{
+			name: "result_active_auth_self_keep",
+			content: `[Self Auth Keep]
+Identity=unix-group:users
+Action=org.freedesktop.udisks2.filesystem-mount
+ResultAny=no
+ResultActive=auth_self_keep`,
+		},
+		{
+			name: "commented_lines_ignored",
+			content: `# [Commented Rule]
+# Identity=unix-user:*
+; Action=*
+# ResultAny=yes
+; ResultActive=yes`,
+		},
+		{
+			name: "root_only_identity",
+			content: `[Root Only]
+Identity=unix-user:root;unix-group:root
+Action=*
+ResultAny=yes`,
+		},
+		{
+			name: "keys_without_section_header",
+			content: `Identity=unix-user:*
+Action=*
+ResultAny=yes`,
+		},
+		{
+			name:    "empty_file",
+			content: "   \n\t\n",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			res := parsePKLAReader(strings.NewReader(tc.content), "/etc/polkit-1/localauthority/10-vendor.d/safe.pkla", ctx)
+			if len(res) != 0 {
+				t.Fatalf("expected 0 findings for %s, got %d: %+v", tc.name, len(res), res)
+			}
+		})
+	}
+}
+
+// testPolkitPKLALongLine64KiBAndMalformed tests >64KiB line resilience and malformed INI lines.
+func testPolkitPKLALongLine64KiBAndMalformed(t *testing.T) {
+	ctx := &UserContext{UID: 1000, GID: 1000, Username: "pentester"}
+	longComment := "# " + strings.Repeat("Z", 70000) + "\n"
+	content := longComment + "malformed_line_without_equals\n[After Long Comment]\nIdentity=unix-user:*\nAction=org.test.long\nResultActive=yes\n"
+	res := parsePKLAReader(strings.NewReader(content), "/etc/polkit-1/localauthority/50-local.d/long.pkla", ctx)
+	if len(res) != 1 || res[0].Action != "org.test.long" {
+		t.Fatalf("expected 1 finding for org.test.long after >64KiB comment, got %+v", res)
+	}
+}
+
+// testPolkitScanInternalE2E verifies scanPolkitRulesInternal across /usr/share/polkit-1/rules.d and .pkla dirs.
+func testPolkitScanInternalE2E(t *testing.T) {
+	tmpRoot := t.TempDir()
+	etcRulesDir := filepath.Join(tmpRoot, "etc", "polkit-1", "rules.d")
+	usrRulesDir := filepath.Join(tmpRoot, "usr", "share", "polkit-1", "rules.d")
+	pklaRoot := filepath.Join(tmpRoot, "etc", "polkit-1", "localauthority")
+	pklaVendorSub := filepath.Join(pklaRoot, "10-vendor.d")
+	pklaLocalSub := filepath.Join(pklaRoot, "50-local.d")
+	missingDir := filepath.Join(tmpRoot, "nonexistent")
+
+	for _, d := range []string{etcRulesDir, usrRulesDir, pklaVendorSub, pklaLocalSub} {
+		if err := os.MkdirAll(d, 0755); err != nil {
+			t.Fatalf("mkdir %s: %v", d, err)
+		}
+	}
+
+	vendorRule := filepath.Join(usrRulesDir, "10-vendor-nopass.rules")
+	if err := os.WriteFile(vendorRule, []byte(`polkit.addRule(function(action, subject) {
+	if (action.id == "org.vendor.exec") { return polkit.Result.YES; }
+});`), 0444); err != nil {
+		t.Fatalf("write vendor rule: %v", err)
+	}
+
+	safeRule := filepath.Join(etcRulesDir, "90-safe.rules")
+	if err := os.WriteFile(safeRule, []byte(`polkit.addRule(function(action, subject) {
+	if (action.id == "org.safe.exec") { return polkit.Result.AUTH_ADMIN; }
+});`), 0444); err != nil {
+		t.Fatalf("write safe rule: %v", err)
+	}
+
+	safePKLA := filepath.Join(pklaVendorSub, "10-safe.pkla")
+	if err := os.WriteFile(safePKLA, []byte("[Safe]\nIdentity=unix-user:*\nAction=org.safe.pkla\nResultActive=auth_self_keep\n"), 0444); err != nil {
+		t.Fatalf("write safe pkla: %v", err)
+	}
+
+	evilPKLA := filepath.Join(pklaLocalSub, "50-evil.pkla")
+	if err := os.WriteFile(evilPKLA, []byte("[Evil]\nIdentity=unix-group:users\nAction=org.evil.pkla\nResultAny=yes\n"), 0444); err != nil {
+		t.Fatalf("write evil pkla: %v", err)
+	}
+
+	if os.Getuid() != 0 {
+		for _, roDir := range []string{etcRulesDir, usrRulesDir, pklaVendorSub, pklaLocalSub, pklaRoot} {
+			if err := os.Chmod(roDir, 0555); err != nil {
+				t.Fatalf("chmod 0555 %s: %v", roDir, err)
+			}
+			t.Cleanup(func(p string) func() { return func() { _ = os.Chmod(p, 0755) } }(roDir))
+		}
+	}
+
+	results, err := scanPolkitRulesInternal(
+		[]string{etcRulesDir, usrRulesDir, usrRulesDir, missingDir},
+		[]string{pklaRoot, missingDir},
+	)
+	if err != nil {
+		t.Fatalf("scanPolkitRulesInternal error: %v", err)
+	}
+
+	foundVendorJS := false
+	foundEvilPKLA := false
+	for _, r := range results {
+		if r.FilePath == vendorRule && r.Action == "org.vendor.exec" {
+			foundVendorJS = true
+		}
+		if r.FilePath == evilPKLA && r.Action == "org.evil.pkla" {
+			foundEvilPKLA = true
+		}
+		if os.Getuid() != 0 && (r.Action == "org.safe.exec" || r.Action == "org.safe.pkla") {
+			t.Errorf("unexpected finding for safe rule: %+v", r)
+		}
+	}
+	if !foundVendorJS {
+		t.Errorf("expected finding for /usr/share/polkit-1/rules.d rule %s, got %+v", vendorRule, results)
+	}
+	if !foundEvilPKLA {
+		t.Errorf("expected finding for .pkla rule %s, got %+v", evilPKLA, results)
+	}
+
+	if os.Getuid() != 0 {
+		// Positive writability test on a writable .pkla file
+		wwDir := t.TempDir()
+		wwFile := filepath.Join(wwDir, "60-writable.pkla")
+		if err := os.WriteFile(wwFile, []byte("[SafeContent]\nIdentity=unix-user:*\nAction=org.test\nResultAny=auth_admin\n"), 0644); err != nil {
+			t.Fatalf("write wwFile: %v", err)
+		}
+		wwResults, err := scanPolkitRulesInternal(nil, []string{wwDir})
+		if err != nil {
+			t.Fatalf("scanPolkitRulesInternal writable error: %v", err)
+		}
+		foundWritableDir, foundWritableFile := false, false
+		for _, r := range wwResults {
+			if r.FilePath == wwDir && strings.Contains(r.Reason, "writable") {
+				foundWritableDir = true
+			}
+			if r.FilePath == wwFile && strings.Contains(r.Reason, "writable") {
+				foundWritableFile = true
+			}
+		}
+		if !foundWritableDir || !foundWritableFile {
+			t.Errorf("expected writable dir and file findings, got dir=%v file=%v (%+v)", foundWritableDir, foundWritableFile, wwResults)
+		}
+	}
+}
+
+// testPolkitNonRegularFilesSkipped verifies FIFOs, devices, and dangling symlinks are skipped without blocking.
+func testPolkitNonRegularFilesSkipped(t *testing.T) {
+	tmpRoot := t.TempDir()
+	rulesDir := filepath.Join(tmpRoot, "rules.d")
+	pklaDir := filepath.Join(tmpRoot, "localauthority")
+	for _, d := range []string{rulesDir, pklaDir} {
+		if err := os.MkdirAll(d, 0755); err != nil {
+			t.Fatalf("mkdir %s: %v", d, err)
+		}
+	}
+
+	fifoRule := filepath.Join(rulesDir, "10-fifo.rules")
+	if err := syscall.Mkfifo(fifoRule, 0644); err != nil {
+		t.Fatalf("mkfifo rules: %v", err)
+	}
+	devNullRule := filepath.Join(rulesDir, "20-devnull.rules")
+	if err := os.Symlink("/dev/null", devNullRule); err != nil {
+		t.Fatalf("symlink /dev/null rules: %v", err)
+	}
+	danglingRule := filepath.Join(rulesDir, "30-dangling.rules")
+	if err := os.Symlink(filepath.Join(rulesDir, "missing.rules"), danglingRule); err != nil {
+		t.Fatalf("symlink dangling rules: %v", err)
+	}
+
+	fifoPKLA := filepath.Join(pklaDir, "10-fifo.pkla")
+	if err := syscall.Mkfifo(fifoPKLA, 0644); err != nil {
+		t.Fatalf("mkfifo pkla: %v", err)
+	}
+	devNullPKLA := filepath.Join(pklaDir, "20-devnull.pkla")
+	if err := os.Symlink("/dev/null", devNullPKLA); err != nil {
+		t.Fatalf("symlink /dev/null pkla: %v", err)
+	}
+
+	if os.Getuid() != 0 {
+		for _, roDir := range []string{rulesDir, pklaDir} {
+			if err := os.Chmod(roDir, 0555); err != nil {
+				t.Fatalf("chmod 0555 %s: %v", roDir, err)
+			}
+			t.Cleanup(func(p string) func() { return func() { _ = os.Chmod(p, 0755) } }(roDir))
+		}
+	}
+
+	results, err := scanPolkitRulesInternal([]string{rulesDir}, []string{pklaDir})
+	if err != nil {
+		t.Fatalf("scanPolkitRulesInternal error: %v", err)
+	}
+	if os.Getuid() != 0 && len(results) != 0 {
+		t.Fatalf("expected 0 findings for non-regular files, got %+v", results)
+	}
+	skippedPaths := map[string]bool{
+		fifoRule: true, devNullRule: true, danglingRule: true,
+		fifoPKLA: true, devNullPKLA: true,
+	}
+	for _, r := range results {
+		if skippedPaths[r.FilePath] {
+			t.Errorf("unexpected finding for non-regular file %s: %+v", r.FilePath, r)
+		}
 	}
 }

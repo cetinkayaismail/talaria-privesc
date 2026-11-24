@@ -29,10 +29,11 @@ var (
 
 // ScanHistoryFiles audits all local user shell histories for leaked credentials
 func ScanHistoryFiles() ([]HistorySecretResult, error) {
-	var results []HistorySecretResult
+	return scanHistoryFilesInternal(CachedSystemUsers())
+}
 
-	// Discover users and their home directories from cached system users
-	users := CachedSystemUsers()
+func scanHistoryFilesInternal(users []SystemUserInfo) ([]HistorySecretResult, error) {
+	var results []HistorySecretResult
 
 	historyFiles := []string{
 		".bash_history",
@@ -76,11 +77,43 @@ func ScanHistoryFiles() ([]HistorySecretResult, error) {
 	return results, nil
 }
 
+// stripZshExtendedPrefix strips valid zsh extended history prefixes (": <timestamp>:<elapsed>;<cmd>").
+// Returns the trimmed command after ";", or the original line if it does not match.
+func stripZshExtendedPrefix(line string) string {
+	if !strings.HasPrefix(line, ": ") {
+		return line
+	}
+	rest := line[2:]
+	colonIdx := strings.IndexByte(rest, ':')
+	if colonIdx <= 0 || !isASCIIDigits(rest[:colonIdx]) {
+		return line
+	}
+	afterColon := rest[colonIdx+1:]
+	semiIdx := strings.IndexByte(afterColon, ';')
+	if semiIdx <= 0 || !isASCIIDigits(afterColon[:semiIdx]) {
+		return line
+	}
+	return strings.TrimSpace(afterColon[semiIdx+1:])
+}
+
+func isASCIIDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 // auditHistoryLine checks a single history line for hardcoded credentials and masks them
 func auditHistoryLine(line string, username string, path string, lineNum int) *HistorySecretResult {
+	line = stripZshExtendedPrefix(line)
 	trimmed := strings.TrimSpace(line)
-	// Skip comments (often templates or examples in history)
-	if strings.HasPrefix(trimmed, "#") {
+	// Skip empty lines and comments (often templates or examples in history)
+	if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 		return nil
 	}
 

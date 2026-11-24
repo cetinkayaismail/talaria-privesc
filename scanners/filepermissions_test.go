@@ -897,3 +897,157 @@ func testCheckShadowReadable(t *testing.T) {
 	}
 }
 
+func TestFilePermissionsDefaultLookupOwnerUsesCache(t *testing.T) {
+	const syntheticUID = 999888777
+	origVal, loaded := uidNameCache.Load(syntheticUID)
+	uidNameCache.Store(syntheticUID, "cached_owner_name")
+	t.Cleanup(func() {
+		if loaded {
+			uidNameCache.Store(syntheticUID, origVal)
+		} else {
+			uidNameCache.Delete(syntheticUID)
+		}
+	})
+
+	if got := defaultLookupOwner(syntheticUID); got != "cached_owner_name" {
+		t.Errorf("defaultLookupOwner(%d) = %q, want %q", syntheticUID, got, "cached_owner_name")
+	}
+}
+
+func TestFilePermissionsInternalTempDir(t *testing.T) {
+	ownUID := os.Getuid()
+	ownGID := os.Getgid()
+
+	InitUserContext()
+	origCtx := cachedUserCtx
+	cachedUserCtx = &UserContext{
+		UID:      ownUID + 8888,
+		GID:      ownGID + 8888,
+		Username: "scanneruser",
+		GIDs:     map[int]bool{ownGID: true},
+	}
+	t.Cleanup(func() {
+		cachedUserCtx = origCtx
+	})
+
+	origVal, loaded := uidNameCache.Load(ownUID)
+	uidNameCache.Store(ownUID, "mockowner")
+	t.Cleanup(func() {
+		if loaded {
+			uidNameCache.Store(ownUID, origVal)
+		} else {
+			uidNameCache.Delete(ownUID)
+		}
+	})
+
+	t.Run("Positive_AllVectors", func(t *testing.T) {
+		root := t.TempDir()
+		critFile := createPermFile(t, root, "mock_crontab", 0664)
+
+		wwDir := filepath.Join(root, "ww_dir")
+		if err := os.Mkdir(wwDir, 0777); err != nil {
+			t.Fatalf("mkdir wwDir: %v", err)
+		}
+		if err := os.Chmod(wwDir, 0777); err != nil {
+			t.Fatalf("chmod wwDir: %v", err)
+		}
+
+		shadowFile := createPermFile(t, root, "mock_shadow", 0644)
+
+		confDir := filepath.Join(root, "sudoers.d")
+		if err := os.Mkdir(confDir, 0755); err != nil {
+			t.Fatalf("mkdir confDir: %v", err)
+		}
+		writableDropin := createPermFile(t, confDir, "custom", 0666)
+
+		cfg := filePermissionsConfig{
+			CriticalFiles: []criticalFileSpec{
+				{Path: critFile, ExpectedPerms: 0644, Description: "Mock Crontab"},
+			},
+			WWPaths:    []string{wwDir},
+			ShadowPath: shadowFile,
+			ConfigDirs: []writableConfigDirSpec{
+				{
+					Dir:           confDir,
+					Expected:      0440,
+					FormatIssue:   func(p string) string { return "Writable drop-in: " + p },
+					ChmodStr:      "0440",
+					ComplianceTag: "CIS-Linux-5.3.4 / DISA-STIG-V-230534",
+				},
+			},
+		}
+
+		results, err := scanFilePermissionsInternal(cfg)
+		if err != nil {
+			t.Fatalf("scanFilePermissionsInternal error: %v", err)
+		}
+		if len(results) != 4 {
+			t.Fatalf("expected 4 findings, got %d: %+v", len(results), results)
+		}
+
+		byPath := make(map[string]FilePermissionResult, len(results))
+		for _, r := range results {
+			byPath[r.Path] = r
+		}
+
+		if r, ok := byPath[critFile]; !ok || r.Owner != "mockowner" || !r.IsGroupWritable {
+			t.Errorf("unexpected critical file finding: %+v (ok=%v)", r, ok)
+		}
+		if r, ok := byPath[wwDir]; !ok || !r.IsWorldWritable || r.Issue != "World-writable directory detected" {
+			t.Errorf("unexpected world-writable dir finding: %+v (ok=%v)", r, ok)
+		}
+		if r, ok := byPath[shadowFile]; !ok || !r.IsWorldReadable || !r.IsDangerous {
+			t.Errorf("unexpected shadow finding: %+v (ok=%v)", r, ok)
+		}
+		if r, ok := byPath[writableDropin]; !ok || !r.IsDangerous || !r.CanWrite || r.Issue != "Writable drop-in: "+writableDropin {
+			t.Errorf("unexpected config dir finding: %+v (ok=%v)", r, ok)
+		}
+	})
+
+	t.Run("NegativeBoundary_SafeAndSticky", func(t *testing.T) {
+		root := t.TempDir()
+		safeFile := createPermFile(t, root, "safe.conf", 0600)
+
+		stickyDir := filepath.Join(root, "sticky_dir")
+		if err := os.Mkdir(stickyDir, 0755); err != nil {
+			t.Fatalf("mkdir stickyDir: %v", err)
+		}
+		if err := os.Chmod(stickyDir, os.ModeSticky|0755); err != nil {
+			t.Fatalf("chmod stickyDir: %v", err)
+		}
+
+		confDir := filepath.Join(root, "conf.d")
+		if err := os.Mkdir(confDir, 0755); err != nil {
+			t.Fatalf("mkdir confDir: %v", err)
+		}
+		_ = createPermFile(t, confDir, "readonly.conf", 0444)
+
+		missingShadow := filepath.Join(root, "missing_shadow")
+
+		cfg := filePermissionsConfig{
+			CriticalFiles: []criticalFileSpec{
+				{Path: safeFile, ExpectedPerms: 0600, Description: "Safe Config"},
+			},
+			WWPaths:    []string{stickyDir},
+			ShadowPath: missingShadow,
+			ConfigDirs: []writableConfigDirSpec{
+				{
+					Dir:           confDir,
+					Expected:      0644,
+					FormatIssue:   func(p string) string { return "Writable: " + p },
+					ChmodStr:      "0644",
+					ComplianceTag: "CIS-Linux-5.4.2",
+				},
+			},
+		}
+
+		results, err := scanFilePermissionsInternal(cfg)
+		if err != nil {
+			t.Fatalf("scanFilePermissionsInternal error: %v", err)
+		}
+		if len(results) != 0 {
+			t.Errorf("expected 0 findings for safe temp setup, got %d: %+v", len(results), results)
+		}
+	})
+}
+

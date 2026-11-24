@@ -205,54 +205,86 @@ func testVenvWrapPositiveMultiplePackages(t *testing.T) {
 	}
 }
 
-// testVenvWrapNegativeBoundary validates read-only venvs and site-packages without activate (T0.5.2).
+// testVenvWrapNegativeBoundary validates read-only venvs/lib64/site-packages and standalone site-packages without activate (T0.5.2).
 func testVenvWrapNegativeBoundary(t *testing.T) {
 	tmpDir := setupVenvWrapTestEnvironment(t)
 
-	// Case 1: Read-only activate and read-only site-packages
+	// Case 1: Read-only activate and read-only site-packages/dist-packages across lib and lib64
 	app1 := filepath.Join(tmpDir, "app_ro")
 	createVenvWrapFile(t, filepath.Join(app1, "bin", "activate"), "#!/bin/sh\n", 0444)
 	createVenvWrapDir(t, filepath.Join(app1, "lib", "python3.11", "site-packages"), 0555)
+	createVenvWrapDir(t, filepath.Join(app1, "lib", "python3.11", "dist-packages"), 0555)
+	createVenvWrapDir(t, filepath.Join(app1, "lib64", "python3.11", "site-packages"), 0555)
+	createVenvWrapDir(t, filepath.Join(app1, "lib64", "python3.11", "dist-packages"), 0555)
 
-	// Case 2: Writable site-packages without bin/activate
+	// Case 2: Read-only standalone site-packages without bin/activate
+	appROStandalone := filepath.Join(tmpDir, "app_ro_standalone")
+	createVenvWrapDir(t, filepath.Join(appROStandalone, "python3.11", "site-packages"), 0555)
+	createVenvWrapDir(t, filepath.Join(appROStandalone, "site-packages"), 0555)
+
+	// Case 3: Writable site-packages without bin/activate (gap fixed: now detected)
 	app2 := filepath.Join(tmpDir, "app_no_activate")
-	createVenvWrapDir(t, filepath.Join(app2, "lib", "python3.11", "site-packages"), 0777)
+	spNoAct := filepath.Join(app2, "lib", "python3.11", "site-packages")
+	createVenvWrapDir(t, spNoAct, 0777)
+
+	// Case 4: Writable standalone site-packages without bin/activate
+	appStandalone := filepath.Join(tmpDir, "app_standalone")
+	spDirect := filepath.Join(appStandalone, "site-packages")
+	createVenvWrapDir(t, spDirect, 0777)
 
 	raw, err := ScanVirtualEnvsAndWrappers()
 	if err != nil {
 		t.Fatalf("ScanVirtualEnvsAndWrappers failed: %v", err)
 	}
 	results := filterVenvWrapResults(raw, tmpDir)
-	if len(results) != 0 {
-		t.Fatalf("expected 0 findings for negative boundaries, got %d: %+v", len(results), results)
+	if len(results) != 2 {
+		t.Fatalf("expected 2 SitePackages findings (no-activate + standalone), got %d: %+v", len(results), results)
+	}
+	if results[0].TargetType != "SitePackages" || results[0].Path != spNoAct {
+		t.Errorf("unexpected finding 0: %+v", results[0])
+	}
+	if results[1].TargetType != "SitePackages" || results[1].Path != spDirect {
+		t.Errorf("unexpected finding 1: %+v", results[1])
 	}
 }
 
-// testVenvWrapNegativeStructureVariants validates non-python libs, files in root, and lib64 (T0.5.2).
+// testVenvWrapNegativeStructureVariants validates non-python libs, regular files, and lib64 detection (T0.5.2).
 func testVenvWrapNegativeStructureVariants(t *testing.T) {
 	tmpDir := setupVenvWrapTestEnvironment(t)
 
-	// Case 1: Non-python subdirectories in lib
+	// Case 1: Non-python subdirectories in lib and lib64 (must be ignored)
 	app1 := filepath.Join(tmpDir, "app_non_python")
 	createVenvWrapFile(t, filepath.Join(app1, "bin", "activate"), "#!/bin/sh\n", 0444)
 	createVenvWrapDir(t, filepath.Join(app1, "lib", "ruby3.0", "site-packages"), 0777)
 	createVenvWrapDir(t, filepath.Join(app1, "lib", "node_modules"), 0777)
+	createVenvWrapDir(t, filepath.Join(app1, "lib64", "perl5", "site-packages"), 0777)
+	createVenvWrapDir(t, filepath.Join(app1, "ruby3.0", "site-packages"), 0777)
 
-	// Case 2: Regular file directly under baseDir
+	// Case 2: Regular files directly under baseDir or named site-packages (must be ignored)
 	createVenvWrapFile(t, filepath.Join(tmpDir, "regular_file.sh"), "#!/bin/sh\n", 0777)
+	createVenvWrapFile(t, filepath.Join(app1, "site-packages"), "not a dir", 0777)
 
-	// Case 3: lib64 directory (unsupported by current implementation)
+	// Case 3: Writable lib64 site-packages and dist-packages (gap fixed: now detected)
 	app2 := filepath.Join(tmpDir, "app_lib64")
 	createVenvWrapFile(t, filepath.Join(app2, "bin", "activate"), "#!/bin/sh\n", 0444)
-	createVenvWrapDir(t, filepath.Join(app2, "lib64", "python3.11", "site-packages"), 0777)
+	spLib64 := filepath.Join(app2, "lib64", "python3.11", "site-packages")
+	dpLib64 := filepath.Join(app2, "lib64", "python3.11", "dist-packages")
+	createVenvWrapDir(t, spLib64, 0777)
+	createVenvWrapDir(t, dpLib64, 0777)
 
 	raw, err := ScanVirtualEnvsAndWrappers()
 	if err != nil {
 		t.Fatalf("ScanVirtualEnvsAndWrappers failed: %v", err)
 	}
 	results := filterVenvWrapResults(raw, tmpDir)
-	if len(results) != 0 {
-		t.Fatalf("expected 0 findings for structural negative controls, got %d: %+v", len(results), results)
+	if len(results) != 2 {
+		t.Fatalf("expected 2 lib64 findings, got %d: %+v", len(results), results)
+	}
+	if results[0].TargetType != "SitePackages" || results[0].Path != spLib64 {
+		t.Errorf("unexpected finding 0: %+v", results[0])
+	}
+	if results[1].TargetType != "SitePackages" || results[1].Path != dpLib64 {
+		t.Errorf("unexpected finding 1: %+v", results[1])
 	}
 }
 
@@ -378,41 +410,50 @@ func testVenvWrapPermissionDenied(t *testing.T) {
 	}
 }
 
-// testVenvWrapSymlinks validates dangling, circular, directory, and valid symlinks (T0.5.7).
+// testVenvWrapSymlinks validates dangling, circular, loop, deduplicated, and valid symlinks (T0.5.7).
 func testVenvWrapSymlinks(t *testing.T) {
 	tmpDir := setupVenvWrapTestEnvironment(t)
 
-	// 1. Dangling symlink at bin/activate
+	// 1. Dangling symlink at bin/activate and broken app directory symlink
 	app1 := filepath.Join(tmpDir, "app_dangling")
 	createVenvWrapDir(t, filepath.Join(app1, "bin"), 0755)
 	_ = os.Symlink(filepath.Join(tmpDir, "nonexistent"), filepath.Join(app1, "bin", "activate"))
+	_ = os.Symlink(filepath.Join(tmpDir, "nonexistent_dir"), filepath.Join(tmpDir, "broken_app_link"))
 
-	// 2. Circular symlink at bin/activate
+	// 2. Circular symlink at bin/activate, self-loop to baseDir, and mutual symlink loop
 	app2 := filepath.Join(tmpDir, "app_circular")
 	createVenvWrapDir(t, filepath.Join(app2, "bin"), 0755)
 	act2 := filepath.Join(app2, "bin", "activate")
 	_ = os.Symlink(act2, act2)
+	_ = os.Symlink(tmpDir, filepath.Join(tmpDir, "loop_to_base"))
+	_ = os.Symlink(filepath.Join(tmpDir, "loop_b"), filepath.Join(tmpDir, "loop_a"))
+	_ = os.Symlink(filepath.Join(tmpDir, "loop_a"), filepath.Join(tmpDir, "loop_b"))
 
-	// 3. Symlinked app directory (os.ReadDir entry.IsDir() returns false for symlinks)
+	// 3. Symlinked app directory (gap fixed: auditVenvBaseDir now follows directory symlinks safely)
 	realApp := filepath.Join(t.TempDir(), "real_external_app")
 	createVenvWrapFile(t, filepath.Join(realApp, "bin", "activate"), "#!/bin/sh\n", 0666)
+	symlinkAct := filepath.Join(tmpDir, "symlink_app", "bin", "activate")
 	_ = os.Symlink(realApp, filepath.Join(tmpDir, "symlink_app"))
 
-	// 4. Valid symlink at bin/activate pointing to writable target
+	// 4. Valid symlink at bin/activate pointing to writable target + duplicate directory symlink
 	app4 := filepath.Join(tmpDir, "app_valid_link")
 	createVenvWrapDir(t, filepath.Join(app4, "bin"), 0755)
 	validTarget := filepath.Join(tmpDir, "target_activate.sh")
 	createVenvWrapFile(t, validTarget, "#!/bin/sh\n", 0666)
 	act4 := filepath.Join(app4, "bin", "activate")
 	_ = os.Symlink(validTarget, act4)
+	_ = os.Symlink(app4, filepath.Join(tmpDir, "z_dup_app4_link"))
 
 	raw, err := ScanVirtualEnvsAndWrappers()
 	if err != nil {
 		t.Fatalf("ScanVirtualEnvsAndWrappers failed on symlinks: %v", err)
 	}
 	results := filterVenvWrapResults(raw, tmpDir)
-	if len(results) != 1 || results[0].Path != act4 {
-		t.Fatalf("expected exactly 1 finding for valid symlink activate, got %d: %+v", len(results), results)
+	if len(results) != 2 {
+		t.Fatalf("expected 2 findings (valid symlink activate + symlinked app), got %d: %+v", len(results), results)
+	}
+	if results[0].Path != act4 || results[1].Path != symlinkAct {
+		t.Fatalf("unexpected symlink findings order/paths: got [%s, %s], want [%s, %s]", results[0].Path, results[1].Path, act4, symlinkAct)
 	}
 }
 
@@ -691,13 +732,52 @@ func TestVirtualEnvsAndWrappers_T3_1_C2_Helpers(t *testing.T) {
 	t.Run("auditVenvSitePackages", func(t *testing.T) {
 		venvDir := t.TempDir()
 		writableSP := filepath.Join(venvDir, "lib", "python3.11", "site-packages")
+		writableDP := filepath.Join(venvDir, "lib", "python3.11", "dist-packages")
+		writableLib64SP := filepath.Join(venvDir, "lib64", "python3.12", "site-packages")
+		writableLib64DP := filepath.Join(venvDir, "lib64", "python3.12", "dist-packages")
 		createVenvWrapDir(t, writableSP, 0777)
+		createVenvWrapDir(t, writableDP, 0777)
+		createVenvWrapDir(t, writableLib64SP, 0777)
+		createVenvWrapDir(t, writableLib64DP, 0777)
 		createVenvWrapDir(t, filepath.Join(venvDir, "lib", "python3.10", "site-packages"), 0555)
+		createVenvWrapDir(t, filepath.Join(venvDir, "lib64", "python3.10", "site-packages"), 0555)
 		createVenvWrapDir(t, filepath.Join(venvDir, "lib", "ruby3.2", "site-packages"), 0777)
 
 		got := auditVenvSitePackages(venvDir, userCtx)
-		if len(got) != 1 || got[0].TargetType != "SitePackages" || got[0].Path != writableSP {
-			t.Fatalf("expected 1 SitePackages finding for %s, got %+v", writableSP, got)
+		if len(got) != 4 {
+			t.Fatalf("expected 4 SitePackages findings, got %d: %+v", len(got), got)
+		}
+		wantPaths := []string{writableSP, writableDP, writableLib64SP, writableLib64DP}
+		for i, want := range wantPaths {
+			if got[i].TargetType != "SitePackages" || got[i].Path != want {
+				t.Errorf("finding %d mismatch: got %+v, want path %s", i, got[i], want)
+			}
+		}
+
+		// Symlinked lib64 -> lib must not duplicate findings
+		dedupDir := t.TempDir()
+		dedupSP := filepath.Join(dedupDir, "lib", "python3.11", "site-packages")
+		createVenvWrapDir(t, dedupSP, 0777)
+		_ = os.Symlink(filepath.Join(dedupDir, "lib"), filepath.Join(dedupDir, "lib64"))
+		if gotDedup := auditVenvSitePackages(dedupDir, userCtx); len(gotDedup) != 1 || gotDedup[0].Path != dedupSP {
+			t.Errorf("expected 1 deduplicated finding for lib64->lib, got %+v", gotDedup)
+		}
+
+		// Standalone python*/site-packages and direct site-packages
+		standaloneDir := t.TempDir()
+		standalonePySP := filepath.Join(standaloneDir, "python3.11", "site-packages")
+		standaloneDirect := filepath.Join(standaloneDir, "site-packages")
+		createVenvWrapDir(t, standalonePySP, 0777)
+		createVenvWrapDir(t, standaloneDirect, 0777)
+		if gotStandalone := auditVenvSitePackages(standaloneDir, userCtx); len(gotStandalone) != 2 {
+			t.Errorf("expected 2 standalone SitePackages findings, got %+v", gotStandalone)
+		}
+
+		// Direct directory named site-packages
+		directNamed := filepath.Join(t.TempDir(), "site-packages")
+		createVenvWrapDir(t, directNamed, 0777)
+		if gotNamed := auditVenvSitePackages(directNamed, userCtx); len(gotNamed) != 1 || gotNamed[0].Path != directNamed {
+			t.Errorf("expected 1 finding for direct site-packages dir, got %+v", gotNamed)
 		}
 
 		if missing := auditVenvSitePackages(filepath.Join(venvDir, "missing"), userCtx); len(missing) != 0 {
@@ -720,11 +800,20 @@ func TestVirtualEnvsAndWrappers_T3_1_C2_Helpers(t *testing.T) {
 			t.Fatalf("expected [VirtualEnv, SitePackages], got %+v", got)
 		}
 
-		// Non-venv directory (no bin/activate) with writable site-packages -> skipped
+		// Standalone directory without bin/activate with writable site-packages -> detected
 		nonVenv := filepath.Join(root, "non_venv")
-		createVenvWrapDir(t, filepath.Join(nonVenv, "lib", "python3.11", "site-packages"), 0777)
-		if gotNon := auditVenvPath(nonVenv, userCtx); len(gotNon) != 0 {
-			t.Errorf("expected 0 findings for non-venv dir without bin/activate, got %+v", gotNon)
+		nonVenvSP := filepath.Join(nonVenv, "lib", "python3.11", "site-packages")
+		createVenvWrapDir(t, nonVenvSP, 0777)
+		gotNon := auditVenvPath(nonVenv, userCtx)
+		if len(gotNon) != 1 || gotNon[0].TargetType != "SitePackages" || gotNon[0].Path != nonVenvSP {
+			t.Errorf("expected 1 SitePackages finding without bin/activate, got %+v", gotNon)
+		}
+
+		// Non-python writable directory without bin/activate -> ignored
+		nonPyDir := filepath.Join(root, "non_py")
+		createVenvWrapDir(t, filepath.Join(nonPyDir, "lib", "ruby3.0", "site-packages"), 0777)
+		if gotNonPy := auditVenvPath(nonPyDir, userCtx); len(gotNonPy) != 0 {
+			t.Errorf("expected 0 findings for non-python dir, got %+v", gotNonPy)
 		}
 
 		// Benign read-only negative control
@@ -750,8 +839,10 @@ func TestVirtualEnvsAndWrappers_T3_1_C2_Helpers(t *testing.T) {
 		createVenvWrapFile(t, act1, "#!/bin/sh\n", 0666)
 		createVenvWrapDir(t, filepath.Join(app1, "lib", "python3.11", "site-packages"), 0555)
 
-		// Non-venv directory and regular file in baseDir -> both ignored
-		createVenvWrapDir(t, filepath.Join(base, "not_a_venv", "lib", "python3.11", "site-packages"), 0777)
+		// Standalone site-packages without bin/activate -> detected; stray file and non-python dir -> ignored
+		standaloneSP := filepath.Join(base, "not_a_venv", "lib", "python3.11", "site-packages")
+		createVenvWrapDir(t, standaloneSP, 0777)
+		createVenvWrapDir(t, filepath.Join(base, "not_python", "lib", "node_modules"), 0777)
 		createVenvWrapFile(t, filepath.Join(base, "stray_file.txt"), "data", 0666)
 
 		// Benign read-only venv
@@ -760,12 +851,62 @@ func TestVirtualEnvsAndWrappers_T3_1_C2_Helpers(t *testing.T) {
 		createVenvWrapDir(t, filepath.Join(appRO, "lib", "python3.11", "site-packages"), 0555)
 
 		got := auditVenvBaseDir(base, userCtx)
-		if len(got) != 1 || got[0].TargetType != "VirtualEnv" || got[0].Path != act1 {
-			t.Fatalf("expected 1 VirtualEnv finding for %s, got %+v", act1, got)
+		if len(got) != 2 || got[0].TargetType != "VirtualEnv" || got[0].Path != act1 || got[1].TargetType != "SitePackages" || got[1].Path != standaloneSP {
+			t.Fatalf("expected [VirtualEnv(%s), SitePackages(%s)], got %+v", act1, standaloneSP, got)
 		}
 
 		if gotMissing := auditVenvBaseDir(filepath.Join(base, "missing"), userCtx); len(gotMissing) != 0 {
 			t.Errorf("expected 0 findings for missing base dir, got %+v", gotMissing)
 		}
 	})
+}
+
+// TestVirtualEnvsAndWrappers_ParameterizedInternal tests scanVirtualEnvsAndWrappersInternal with synthetic wrapper and venv dirs.
+func TestVirtualEnvsAndWrappers_ParameterizedInternal(t *testing.T) {
+	InitUserContext()
+	origCtx := cachedUserCtx
+	cachedUserCtx = &UserContext{
+		UID:      9999,
+		GID:      9999,
+		Username: "talariatest",
+		GIDs:     map[int]bool{9999: true},
+	}
+	t.Cleanup(func() {
+		cachedUserCtx = origCtx
+	})
+
+	wrapperDir := t.TempDir()
+	wrapperScript := filepath.Join(wrapperDir, "deploy.sh")
+	createVenvWrapFile(t, wrapperScript, "#!/bin/sh\n", 0777)
+	createVenvWrapFile(t, filepath.Join(wrapperDir, "safe.sh"), "#!/bin/sh\n", 0755)
+	wrapperSymlink := filepath.Join(t.TempDir(), "sbin_link")
+	_ = os.Symlink(wrapperDir, wrapperSymlink)
+
+	venvBase := t.TempDir()
+	spLib64 := filepath.Join(venvBase, "svc", "lib64", "python3.11", "site-packages")
+	createVenvWrapDir(t, spLib64, 0777)
+	venvSymlink := filepath.Join(t.TempDir(), "venv_link")
+	_ = os.Symlink(venvBase, venvSymlink)
+
+	results, err := scanVirtualEnvsAndWrappersInternal(
+		[]string{wrapperDir, wrapperSymlink, filepath.Join(wrapperDir, "missing")},
+		[]string{venvBase, venvSymlink, filepath.Join(venvBase, "missing")},
+	)
+	if err != nil {
+		t.Fatalf("scanVirtualEnvsAndWrappersInternal failed: %v", err)
+	}
+	if len(results) != 2 {
+		t.Fatalf("expected 2 deduplicated findings, got %d: %+v", len(results), results)
+	}
+	if results[0].TargetType != "WrapperScript" || results[0].Path != wrapperScript {
+		t.Errorf("unexpected wrapper finding: %+v", results[0])
+	}
+	if results[1].TargetType != "SitePackages" || results[1].Path != spLib64 {
+		t.Errorf("unexpected site-packages finding: %+v", results[1])
+	}
+
+	cachedUserCtx = nil
+	if nilRes, err := scanVirtualEnvsAndWrappersInternal([]string{wrapperDir}, []string{venvBase}); err != nil || len(nilRes) != 0 {
+		t.Errorf("expected 0 results for nil UserContext, got err=%v res=%+v", err, nilRes)
+	}
 }

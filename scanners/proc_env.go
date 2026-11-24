@@ -30,6 +30,11 @@ var sensitiveEnvKeys = []string{
 
 // ScanProcEnvAuditor inspects readable process environment variables for exposed credentials using ProcSnapshot (OPT-04).
 func ScanProcEnvAuditor(procResults []ProcessResult) ([]ProcEnvResult, error) {
+	return scanProcEnvWithContext(procResults, GetUserContext())
+}
+
+// scanProcEnvWithContext inspects process environment variables while skipping unprivileged self-owned processes.
+func scanProcEnvWithContext(procResults []ProcessResult, userCtx *UserContext) ([]ProcEnvResult, error) {
 	procMap := make(map[int]string, len(procResults))
 	for _, p := range procResults {
 		procMap[p.PID] = p.Command
@@ -42,7 +47,7 @@ func ScanProcEnvAuditor(procResults []ProcessResult) ([]ProcEnvResult, error) {
 
 	var results []ProcEnvResult
 	for _, p := range snap.Processes {
-		if len(p.EnvironRaw) == 0 {
+		if len(p.EnvironRaw) == 0 || shouldSkipOwnProcess(p.UID, userCtx) {
 			continue
 		}
 		procName := resolveProcDisplayName(p, procMap)
@@ -52,6 +57,11 @@ func ScanProcEnvAuditor(procResults []ProcessResult) ([]ProcEnvResult, error) {
 	}
 
 	return results, nil
+}
+
+// shouldSkipOwnProcess skips the current user's own processes when running unprivileged.
+func shouldSkipOwnProcess(procUID int, userCtx *UserContext) bool {
+	return userCtx != nil && userCtx.UID != 0 && procUID >= 0 && procUID == userCtx.UID
 }
 
 // resolveProcDisplayName resolves the process display name using procMap, Cmdline, Comm, or a PID fallback.
@@ -68,16 +78,38 @@ func resolveProcDisplayName(p ProcProcessEntry, procMap map[int]string) string {
 	return fmt.Sprintf("PID %d", p.PID)
 }
 
+var nonCredentialEnvSuffixes = []string{
+	"_FILE",
+	"_PATH",
+	"_DIR",
+	"_ENABLED",
+	"_DISABLE",
+	"_DISABLED",
+	"_BANNER",
+}
+
 // isSensitiveEnvKey determines whether an environment variable key indicates a credential.
 func isSensitiveEnvKey(keyUpper string) bool {
+	for _, suffix := range nonCredentialEnvSuffixes {
+		if strings.HasSuffix(keyUpper, suffix) {
+			return false
+		}
+	}
 	for _, sKey := range sensitiveEnvKeys {
 		if keyUpper == sKey {
 			return true
 		}
 	}
 	return strings.Contains(keyUpper, "PASSWORD") ||
-		strings.Contains(keyUpper, "SECRET") ||
+		isSecretTokenMatch(keyUpper) ||
 		strings.Contains(keyUpper, "AUTH_TOKEN")
+}
+
+func isSecretTokenMatch(keyUpper string) bool {
+	return keyUpper == "SECRET" ||
+		strings.HasPrefix(keyUpper, "SECRET_") ||
+		strings.HasSuffix(keyUpper, "_SECRET") ||
+		strings.Contains(keyUpper, "_SECRET_")
 }
 
 // formatEnvValueSample formats the value sample preview, masking secrets or truncating to 16 runes.

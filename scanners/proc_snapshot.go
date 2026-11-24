@@ -56,7 +56,12 @@ func GetProcSnapshot() (*ProcSnapshot, error) {
 
 // captureProcSnapshot executes a single coordinated traversal across /proc.
 func captureProcSnapshot() (*ProcSnapshot, error) {
-	procDir, err := os.Open("/proc")
+	return captureProcSnapshotInternal("/proc")
+}
+
+// captureProcSnapshotInternal executes a single coordinated traversal across procRoot.
+func captureProcSnapshotInternal(procRoot string) (*ProcSnapshot, error) {
+	procDir, err := os.Open(procRoot)
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +80,7 @@ func captureProcSnapshot() (*ProcSnapshot, error) {
 	}
 
 	for _, entryName := range entries {
-		procEntry, ok := captureProcEntry("/proc", entryName, snap.InodeMap)
+		procEntry, ok := captureProcEntry(procRoot, entryName, snap.InodeMap)
 		if !ok {
 			continue
 		}

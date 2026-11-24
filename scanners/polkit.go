@@ -2,6 +2,7 @@ package scanners
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -11,6 +12,17 @@ import (
 
 // PolkitRuleResult represents a parsed Polkit rule finding
 type PolkitRuleResult = models.PolkitRuleResult
+
+var (
+	defaultPolkitRulesDirs = []string{
+		"/etc/polkit-1/rules.d",
+		"/usr/share/polkit-1/rules.d",
+	}
+	defaultPolkitPKLADirs = []string{
+		"/etc/polkit-1/localauthority",
+		"/var/lib/polkit-1/localauthority",
+	}
+)
 
 // Pre-compiled regex patterns for polkit rule parsing
 var (
@@ -34,42 +46,327 @@ var standardPrivilegedGroups = map[string]bool{
 	"adm":             true,
 }
 
-// ScanPolkitRules audits custom rules in /etc/polkit-1/rules.d/
+// ScanPolkitRules audits Polkit JS rules and legacy .pkla local authority files.
 func ScanPolkitRules() ([]PolkitRuleResult, error) {
-	var results []PolkitRuleResult
+	return scanPolkitRulesInternal(defaultPolkitRulesDirs, defaultPolkitPKLADirs)
+}
 
-	rulesDir := "/etc/polkit-1/rules.d"
-	// Check if directory exists
-	if _, err := os.Stat(rulesDir); os.IsNotExist(err) {
-		return nil, nil // Return empty, no error
+// scanPolkitRulesInternal scans the provided Polkit .rules and .pkla directories.
+func scanPolkitRulesInternal(rulesDirs, pklaDirs []string) ([]PolkitRuleResult, error) {
+	var results []PolkitRuleResult
+	userCtx := GetUserContext()
+	seen := make(map[string]bool)
+
+	for _, dir := range rulesDirs {
+		cleanDir := filepath.Clean(dir)
+		if seen[cleanDir] {
+			continue
+		}
+		seen[cleanDir] = true
+		results = append(results, scanPolkitRulesDir(cleanDir, userCtx)...)
+	}
+
+	for _, dir := range pklaDirs {
+		cleanDir := filepath.Clean(dir)
+		if seen[cleanDir] {
+			continue
+		}
+		seen[cleanDir] = true
+		results = append(results, scanPolkitPKLADir(cleanDir, userCtx)...)
+	}
+
+	return results, nil
+}
+
+// scanPolkitRulesDir audits a single Polkit JS rules.d directory and its .rules files.
+func scanPolkitRulesDir(rulesDir string, userCtx *UserContext) []PolkitRuleResult {
+	dirInfo, err := os.Stat(rulesDir)
+	if err != nil || !dirInfo.IsDir() {
+		return nil
+	}
+
+	var results []PolkitRuleResult
+	if w := checkPolkitPathWritable(rulesDir, dirInfo, userCtx, true); w != nil {
+		results = append(results, *w)
 	}
 
 	files, err := os.ReadDir(rulesDir)
 	if err != nil {
-		return nil, err
+		return results
 	}
 
 	for _, entry := range files {
-		if entry.IsDir() {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".rules") {
 			continue
 		}
-		if !strings.HasSuffix(entry.Name(), ".rules") {
-			continue
-		}
-
 		path := filepath.Join(rulesDir, entry.Name())
-		data, err := os.ReadFile(path)
-		if err != nil {
+		fInfo, sErr := os.Stat(path)
+		if sErr != nil || !fInfo.Mode().IsRegular() {
+			continue
+		}
+		if w := checkPolkitPathWritable(path, fInfo, userCtx, false); w != nil {
+			results = append(results, *w)
+		}
+		data, rErr := os.ReadFile(path)
+		if rErr != nil {
 			continue // Gracefully skip unreadable files
 		}
+		results = append(results, parsePolkitContent(string(data), path)...)
+	}
 
-		res := parsePolkitContent(string(data), path)
-		if len(res) > 0 {
-			results = append(results, res...)
+	return results
+}
+
+// scanPolkitPKLADir walks a localauthority directory up to 2 levels for .pkla files.
+func scanPolkitPKLADir(pklaDir string, userCtx *UserContext) []PolkitRuleResult {
+	dirInfo, err := os.Stat(pklaDir)
+	if err != nil || !dirInfo.IsDir() {
+		return nil
+	}
+
+	var results []PolkitRuleResult
+	if w := checkPolkitPathWritable(pklaDir, dirInfo, userCtx, true); w != nil {
+		results = append(results, *w)
+	}
+
+	entries, err := os.ReadDir(pklaDir)
+	if err != nil {
+		return results
+	}
+
+	for _, entry := range entries {
+		entryPath := filepath.Join(pklaDir, entry.Name())
+		info, sErr := os.Stat(entryPath)
+		if sErr != nil {
+			continue
+		}
+		if info.IsDir() {
+			results = append(results, scanPolkitPKLASubdir(entryPath, info, userCtx)...)
+			continue
+		}
+		if strings.HasSuffix(entry.Name(), ".pkla") {
+			results = append(results, auditPKLAFile(entryPath, info, userCtx)...)
 		}
 	}
 
-	return results, nil
+	return results
+}
+
+// scanPolkitPKLASubdir audits a depth-2 subdirectory (e.g., 50-local.d) for .pkla files.
+func scanPolkitPKLASubdir(subDir string, subInfo os.FileInfo, userCtx *UserContext) []PolkitRuleResult {
+	var results []PolkitRuleResult
+	if w := checkPolkitPathWritable(subDir, subInfo, userCtx, true); w != nil {
+		results = append(results, *w)
+	}
+
+	entries, err := os.ReadDir(subDir)
+	if err != nil {
+		return results
+	}
+
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".pkla") {
+			continue
+		}
+		filePath := filepath.Join(subDir, entry.Name())
+		info, sErr := os.Stat(filePath)
+		if sErr != nil || !info.Mode().IsRegular() {
+			continue
+		}
+		results = append(results, auditPKLAFile(filePath, info, userCtx)...)
+	}
+
+	return results
+}
+
+// auditPKLAFile checks writability and streams INI sections from a single .pkla file.
+func auditPKLAFile(filePath string, info os.FileInfo, userCtx *UserContext) []PolkitRuleResult {
+	if info == nil || !info.Mode().IsRegular() {
+		return nil
+	}
+	var results []PolkitRuleResult
+	if w := checkPolkitPathWritable(filePath, info, userCtx, false); w != nil {
+		results = append(results, *w)
+	}
+
+	f, err := os.Open(filePath)
+	if err != nil {
+		return results
+	}
+	defer f.Close()
+
+	return append(results, parsePKLAReader(f, filePath, userCtx)...)
+}
+
+// checkPolkitPathWritable returns a finding if a Polkit file or directory is writable by userCtx.
+func checkPolkitPathWritable(path string, info os.FileInfo, userCtx *UserContext, isDir bool) *PolkitRuleResult {
+	if userCtx == nil || info == nil || !isStatWritable(info, userCtx) {
+		return nil
+	}
+	kind := "rule file"
+	remMode := "0644"
+	if isDir {
+		kind = "rules directory"
+		remMode = "0755"
+	}
+	return &PolkitRuleResult{
+		FilePath:      path,
+		Action:        "Any Action",
+		Authorized:    "User: " + userCtx.Username,
+		IsDangerous:   true,
+		Reason:        fmt.Sprintf("CRITICAL: Polkit %s '%s' is writable by current user (%s), allowing arbitrary rule injection", kind, path, userCtx.Username),
+		Remediation:   fmt.Sprintf("chown root:root %s && chmod %s %s", path, remMode, path),
+		ComplianceTag: "CIS-Linux-5.3.5 / NIST-AC-6",
+	}
+}
+
+type pklaSection struct {
+	name           string
+	identity       string
+	action         string
+	resultAny      string
+	resultInactive string
+	resultActive   string
+}
+
+// parsePKLAReader streams INI sections from a .pkla reader using newLineScanner.
+func parsePKLAReader(r io.Reader, filePath string, userCtx *UserContext) []PolkitRuleResult {
+	var results []PolkitRuleResult
+	var cur pklaSection
+	inSection := false
+
+	scanner := newLineScanner(r)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") {
+			continue
+		}
+		if strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") && len(line) >= 2 {
+			if inSection {
+				if res := evaluatePKLASection(cur, filePath, userCtx); res != nil {
+					results = append(results, *res)
+				}
+			}
+			name := strings.TrimSpace(line[1 : len(line)-1])
+			if name == "" {
+				name = "Unnamed Section"
+			}
+			cur = pklaSection{name: name}
+			inSection = true
+			continue
+		}
+		if !inSection {
+			continue
+		}
+		assignPKLAKey(&cur, line)
+	}
+
+	if inSection {
+		if res := evaluatePKLASection(cur, filePath, userCtx); res != nil {
+			results = append(results, *res)
+		}
+	}
+	return results
+}
+
+// assignPKLAKey parses a single Key=Value line into a pklaSection.
+func assignPKLAKey(sec *pklaSection, line string) {
+	eqIdx := strings.IndexByte(line, '=')
+	if eqIdx <= 0 {
+		return
+	}
+	key := strings.ToLower(strings.TrimSpace(line[:eqIdx]))
+	val := strings.TrimSpace(line[eqIdx+1:])
+	switch key {
+	case "identity":
+		sec.identity = val
+	case "action":
+		sec.action = val
+	case "resultany":
+		sec.resultAny = val
+	case "resultinactive":
+		sec.resultInactive = val
+	case "resultactive":
+		sec.resultActive = val
+	}
+}
+
+// analyzePKLAIdentities classifies semicolon-separated .pkla Identity tokens.
+func analyzePKLAIdentities(raw string, userCtx *UserContext) (isWildcard, matchesCurrent, rootOnly bool, tokens []string) {
+	for _, part := range strings.Split(raw, ";") {
+		tok := strings.TrimSpace(part)
+		if tok != "" {
+			tokens = append(tokens, tok)
+		}
+	}
+	if len(tokens) == 0 {
+		return true, false, false, nil
+	}
+
+	rootOnly = true
+	for _, tok := range tokens {
+		lower := strings.ToLower(tok)
+		if lower != "unix-user:root" && lower != "unix-group:root" {
+			rootOnly = false
+		}
+		if lower == "*" || lower == "unix-user:*" || lower == "unix-group:*" {
+			isWildcard = true
+		}
+		if userCtx != nil && userCtx.Username != "" && tok == "unix-user:"+userCtx.Username {
+			matchesCurrent = true
+		}
+	}
+	return isWildcard, matchesCurrent, rootOnly, tokens
+}
+
+// evaluatePKLASection audits a parsed .pkla INI section for passwordless authorization.
+func evaluatePKLASection(sec pklaSection, filePath string, userCtx *UserContext) *PolkitRuleResult {
+	var grants []string
+	if strings.EqualFold(sec.resultAny, "yes") {
+		grants = append(grants, "ResultAny")
+	}
+	if strings.EqualFold(sec.resultActive, "yes") {
+		grants = append(grants, "ResultActive")
+	}
+	if strings.EqualFold(sec.resultInactive, "yes") {
+		grants = append(grants, "ResultInactive")
+	}
+	if len(grants) == 0 {
+		return nil
+	}
+
+	isWildcard, matchesCurrent, rootOnly, tokens := analyzePKLAIdentities(sec.identity, userCtx)
+	if rootOnly {
+		return nil
+	}
+
+	action := strings.TrimSpace(sec.action)
+	if action == "" {
+		action = "Any Action"
+	}
+
+	authorized := "Any User"
+	if !isWildcard && len(tokens) > 0 {
+		authorized = strings.Join(tokens, "; ")
+	}
+
+	grantStr := strings.Join(grants, "/")
+	reason := fmt.Sprintf("HIGH: Polkit .pkla rule [%s] grants %s=yes (%s) for: %s", sec.name, grantStr, authorized, action)
+	if isWildcard {
+		reason = fmt.Sprintf("CRITICAL: Polkit .pkla rule [%s] grants %s=yes to any user for: %s", sec.name, grantStr, action)
+	} else if matchesCurrent {
+		reason = fmt.Sprintf("CRITICAL: Polkit .pkla rule [%s] grants %s=yes to current user (%s) for: %s", sec.name, grantStr, userCtx.Username, action)
+	}
+
+	return &PolkitRuleResult{
+		FilePath:      filePath,
+		Action:        action,
+		Authorized:    authorized,
+		IsDangerous:   true,
+		Reason:        reason,
+		Remediation:   fmt.Sprintf("chmod 0644 %s && replace %s=yes with auth_admin in section [%s]", filePath, grants[0], sec.name),
+		ComplianceTag: "CIS-Linux-5.3.5 / NIST-AC-6",
+	}
 }
 
 // parsePolkitContent parses JavaScript rule contents into structural findings

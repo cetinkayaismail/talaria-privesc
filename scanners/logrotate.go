@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"talaria/models"
@@ -12,13 +13,18 @@ import (
 // LogrotateResult holds findings from the logrotate configuration scanner (A3).
 type LogrotateResult = models.LogrotateResult
 
-// ScanLogrotate scans /etc/logrotate.d/ for writable configs and dangerous
-// postrotate/prerotate script paths (A3).
+// ScanLogrotate scans /etc/logrotate.conf and /etc/logrotate.d/ for writable
+// configs and dangerous postrotate/prerotate script paths (A3).
 func ScanLogrotate() ([]LogrotateResult, error) {
+	return scanLogrotateInternal("/etc/logrotate.conf", "/etc/logrotate.d")
+}
+
+// scanLogrotateInternal audits the specified logrotate main config and drop-in directory.
+func scanLogrotateInternal(confPath, confDir string) ([]LogrotateResult, error) {
 	ctx := GetUserContext()
 	var results []LogrotateResult
 
-	for _, cfgPath := range collectLogrotateConfigs() {
+	for _, cfgPath := range collectLogrotateConfigsFrom(confPath, confDir) {
 		if res, ok := auditLogrotateConfig(ctx, cfgPath); ok {
 			results = append(results, res)
 		}
@@ -27,17 +33,21 @@ func ScanLogrotate() ([]LogrotateResult, error) {
 	return results, nil
 }
 
-// collectLogrotateConfigs collects /etc/logrotate.conf and non-directory files under /etc/logrotate.d.
-func collectLogrotateConfigs() []string {
+// collectLogrotateConfigsFrom collects confPath (if present) and non-directory files under confDir.
+func collectLogrotateConfigsFrom(confPath, confDir string) []string {
 	configFiles := []string{}
-	if _, err := os.Stat("/etc/logrotate.conf"); err == nil {
-		configFiles = append(configFiles, "/etc/logrotate.conf")
+	if confPath != "" {
+		if _, err := os.Stat(confPath); err == nil {
+			configFiles = append(configFiles, confPath)
+		}
 	}
-	entries, err := os.ReadDir("/etc/logrotate.d")
-	if err == nil {
-		for _, e := range entries {
-			if !e.IsDir() {
-				configFiles = append(configFiles, "/etc/logrotate.d/"+e.Name())
+	if confDir != "" {
+		entries, err := os.ReadDir(confDir)
+		if err == nil {
+			for _, e := range entries {
+				if !e.IsDir() {
+					configFiles = append(configFiles, filepath.Join(confDir, e.Name()))
+				}
 			}
 		}
 	}
@@ -140,53 +150,296 @@ func extractPostrotateScripts(cfgPath string) []string {
 }
 
 // parsePostrotateScripts parses a single logrotate config stream and returns
-// any external script paths found inside postrotate/prerotate ... endscript blocks.
+// any external script paths found inside postrotate/prerotate/firstaction/lastaction
+// ... endscript blocks.
 //
-// Logrotate syntax for inline scripts:
-//
-//	postrotate
-//	    /path/to/script.sh
-//	endscript
-//
-// We only extract lines that look like an absolute path (starts with '/') and
-// are not shell builtins or variable expansions. Inline shell snippets like
-// "kill -HUP $(cat /run/foo.pid)" are skipped since they are not writable files.
+// It handles direct absolute paths (with or without flags/args), shell and
+// interpreter wrapper invocations (e.g., sh, bash, env, python), backslash
+// line continuations, and &&-chained commands while preserving negative
+// boundaries for shell expansions/operators ($(), backticks, |, >, <, ;, &)
+// and relative-only commands.
 func parsePostrotateScripts(r io.Reader) []string {
 	if r == nil {
 		return nil
 	}
 	var scripts []string
 	inBlock := false
+	var pending string
+	flushPending := func() {
+		if pending != "" {
+			scripts = append(scripts, extractScriptsFromCommandLine(pending, 0)...)
+			pending = ""
+		}
+	}
+
 	scanner := newLineScanner(r)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
-		if line == "" || strings.HasPrefix(line, "#") {
+		if line == "" {
+			if inBlock {
+				flushPending()
+			}
+			continue
+		}
+		if pending == "" && strings.HasPrefix(line, "#") {
 			continue
 		}
 
 		lower := strings.ToLower(line)
-
-		// Enter a postrotate/prerotate block
 		if lower == "postrotate" || lower == "prerotate" ||
 			lower == "firstaction" || lower == "lastaction" {
 			inBlock = true
+			pending = ""
 			continue
 		}
-		// Exit the block
 		if lower == "endscript" {
+			flushPending()
 			inBlock = false
 			continue
 		}
+		if !inBlock {
+			continue
+		}
 
-		if inBlock {
-			// Extract only simple absolute paths (no shell operators, no $(...))
-			// This intentionally misses inline commands — those aren't writable files.
-			fields := strings.Fields(line)
-			if len(fields) > 0 && strings.HasPrefix(fields[0], "/") &&
-				!strings.ContainsAny(line, "$|&;<>`") {
-				scripts = append(scripts, fields[0])
+		if hasLineContinuation(line) {
+			part := strings.TrimSpace(line[:len(line)-1])
+			if pending == "" {
+				pending = part
+			} else if part != "" {
+				pending += " " + part
+			}
+			continue
+		}
+
+		cmd := line
+		if pending != "" {
+			cmd = pending + " " + line
+			pending = ""
+		}
+		scripts = append(scripts, extractScriptsFromCommandLine(cmd, 0)...)
+	}
+	if inBlock {
+		flushPending()
+	}
+	return scripts
+}
+
+// hasLineContinuation reports whether line ends with an unescaped trailing backslash.
+func hasLineContinuation(line string) bool {
+	count := 0
+	for i := len(line) - 1; i >= 0 && line[i] == '\\'; i-- {
+		count++
+	}
+	return count%2 == 1
+}
+
+// extractScriptsFromCommandLine extracts script paths from a single logical command line.
+func extractScriptsFromCommandLine(cmd string, depth int) []string {
+	if depth > 4 || cmd == "" {
+		return nil
+	}
+	if strings.ContainsAny(cmd, "$|;<>`") {
+		return nil
+	}
+	var scripts []string
+	for _, seg := range splitAndAndOutsideQuotes(cmd) {
+		seg = strings.TrimSpace(seg)
+		if seg == "" || hasUnquotedAmpersand(seg) {
+			continue
+		}
+		tokens := splitShellWords(seg)
+		scripts = append(scripts, extractWrapperOrDirectScript(tokens, depth)...)
+	}
+	return scripts
+}
+
+// hasUnquotedAmpersand reports whether s contains '&' outside single/double quotes.
+func hasUnquotedAmpersand(s string) bool {
+	inSingle, inDouble := false, false
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
+		case '\'':
+			if !inDouble {
+				inSingle = !inSingle
+			}
+		case '"':
+			if !inSingle {
+				inDouble = !inDouble
+			}
+		case '&':
+			if !inSingle && !inDouble {
+				return true
 			}
 		}
 	}
-	return scripts
+	return false
+}
+
+// splitAndAndOutsideQuotes splits s on "&&" only when outside single/double quotes.
+func splitAndAndOutsideQuotes(s string) []string {
+	var parts []string
+	inSingle, inDouble := false, false
+	start := 0
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
+		case '\'':
+			if !inDouble {
+				inSingle = !inSingle
+			}
+		case '"':
+			if !inSingle {
+				inDouble = !inDouble
+			}
+		case '&':
+			if !inSingle && !inDouble && i+1 < len(s) && s[i+1] == '&' {
+				parts = append(parts, s[start:i])
+				i++
+				start = i + 1
+			}
+		}
+	}
+	parts = append(parts, s[start:])
+	return parts
+}
+
+// splitShellWords splits a command segment into tokens while preserving quoted substrings.
+func splitShellWords(s string) []string {
+	var words []string
+	var cur strings.Builder
+	inSingle, inDouble, inToken := false, false, false
+
+	for i := 0; i < len(s); i++ {
+		b := s[i]
+		if b == '\'' && !inDouble {
+			inSingle = !inSingle
+			inToken = true
+			continue
+		}
+		if b == '"' && !inSingle {
+			inDouble = !inDouble
+			inToken = true
+			continue
+		}
+		if !inSingle && !inDouble && (b == ' ' || b == '\t' || b == '\r' || b == '\n') {
+			if inToken {
+				words = append(words, cur.String())
+				cur.Reset()
+				inToken = false
+			}
+			continue
+		}
+		cur.WriteByte(b)
+		inToken = true
+	}
+	if inSingle || inDouble {
+		return strings.Fields(s)
+	}
+	if inToken {
+		words = append(words, cur.String())
+	}
+	return words
+}
+
+// extractWrapperOrDirectScript resolves a tokenized command into referenced script path(s).
+func extractWrapperOrDirectScript(tokens []string, depth int) []string {
+	if len(tokens) == 0 || depth > 4 {
+		return nil
+	}
+	base := filepath.Base(tokens[0])
+	switch base {
+	case "sh", "bash", "dash", "ash", "zsh", "ksh":
+		return extractShellWrapperScript(tokens[1:], depth)
+	case "env":
+		return extractEnvWrapperScript(tokens[1:], depth)
+	case "python", "python2", "python3", "perl", "ruby", "php", "node", "nodejs", "awk", "gawk":
+		return extractInterpreterScript(base, tokens[1:])
+	}
+	if strings.HasPrefix(tokens[0], "/") {
+		return []string{tokens[0]}
+	}
+	return nil
+}
+
+// extractShellWrapperScript resolves script arguments or -c command strings passed to a shell.
+func extractShellWrapperScript(args []string, depth int) []string {
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if arg == "--" {
+			if i+1 < len(args) && strings.HasPrefix(args[i+1], "/") {
+				return []string{args[i+1]}
+			}
+			return nil
+		}
+		if arg == "-o" || arg == "+o" {
+			i++
+			continue
+		}
+		if arg == "-c" || (strings.HasPrefix(arg, "-") && !strings.HasPrefix(arg, "--") && strings.ContainsRune(arg, 'c')) {
+			if i+1 < len(args) {
+				return extractScriptsFromCommandLine(args[i+1], depth+1)
+			}
+			return nil
+		}
+		if strings.HasPrefix(arg, "-") || strings.HasPrefix(arg, "+") {
+			continue
+		}
+		if strings.HasPrefix(arg, "/") {
+			return []string{arg}
+		}
+		return nil
+	}
+	return nil
+}
+
+// extractEnvWrapperScript unwraps flags and KEY=VALUE assignments passed to env.
+func extractEnvWrapperScript(args []string, depth int) []string {
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if arg == "--" {
+			if i+1 < len(args) {
+				return extractWrapperOrDirectScript(args[i+1:], depth+1)
+			}
+			return nil
+		}
+		if arg == "-u" || arg == "-C" || arg == "-S" ||
+			arg == "--unset" || arg == "--chdir" || arg == "--split-string" {
+			i++
+			continue
+		}
+		if strings.HasPrefix(arg, "-") {
+			continue
+		}
+		if strings.Contains(arg, "=") && !strings.HasPrefix(arg, "/") {
+			continue
+		}
+		return extractWrapperOrDirectScript(args[i:], depth+1)
+	}
+	return nil
+}
+
+// extractInterpreterScript extracts an external script path passed to an interpreter.
+func extractInterpreterScript(interp string, args []string) []string {
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if arg == "--" {
+			if i+1 < len(args) && strings.HasPrefix(args[i+1], "/") {
+				return []string{args[i+1]}
+			}
+			return nil
+		}
+		if (interp == "python" || interp == "python2" || interp == "python3") && (arg == "-c" || arg == "-m") {
+			return nil
+		}
+		if (interp == "perl" || interp == "ruby" || interp == "php" || interp == "node" || interp == "nodejs") && (arg == "-e" || arg == "-r") {
+			return nil
+		}
+		if strings.HasPrefix(arg, "-") {
+			continue
+		}
+		if strings.HasPrefix(arg, "/") {
+			return []string{arg}
+		}
+		return nil
+	}
+	return nil
 }

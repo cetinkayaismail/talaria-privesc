@@ -22,13 +22,19 @@ var systemdSearchPaths = []string{
 // ScanSystemdOverrides audits systemd drop-in override directories (*.service.d) for
 // writable directory permissions, writable .conf files, or ExecStart overrides pointing to writable binaries.
 func ScanSystemdOverrides() ([]SystemdOverrideResult, error) {
+	return scanSystemdOverridesInternal(systemdSearchPaths)
+}
+
+// scanSystemdOverridesInternal audits the given systemd search paths for writable
+// drop-in override directories, .conf files, and ExecStart* executable targets.
+func scanSystemdOverridesInternal(searchPaths []string) ([]SystemdOverrideResult, error) {
 	var results []SystemdOverrideResult
 	userCtx := GetUserContext()
 	if userCtx == nil {
 		return results, nil
 	}
 
-	for _, basePath := range systemdSearchPaths {
+	for _, basePath := range searchPaths {
 		entries, err := os.ReadDir(basePath)
 		if err != nil {
 			continue
@@ -192,14 +198,67 @@ func parseSystemdExecTargets(r io.Reader) []string {
 		if len(parts) != 2 {
 			continue
 		}
-		execCmd := strings.TrimSpace(parts[1])
-		execCmd = strings.TrimPrefix(execCmd, "-") // strip systemd ignore error prefix
-		fields := strings.Fields(execCmd)
-		if len(fields) > 0 && strings.HasPrefix(fields[0], "/") {
-			targets = append(targets, fields[0])
+		if target := extractSystemdExecBinary(parts[1]); target != "" {
+			targets = append(targets, target)
 		}
 	}
 	return targets
+}
+
+// extractSystemdExecBinary strips systemd command modifiers (-, @, +, !, !!) and
+// extracts the first executable token (supporting double/single quotes and escaped spaces)
+// if it resolves to an absolute path starting with "/".
+func extractSystemdExecBinary(execCmd string) string {
+	execCmd = strings.TrimSpace(execCmd)
+	execCmd = strings.TrimLeft(execCmd, "-@+!")
+	execCmd = strings.TrimSpace(execCmd)
+	if execCmd == "" {
+		return ""
+	}
+
+	var token string
+	if execCmd[0] == '"' || execCmd[0] == '\'' {
+		quote := execCmd[0]
+		var b strings.Builder
+		closed := false
+		for i := 1; i < len(execCmd); i++ {
+			c := execCmd[i]
+			if c == '\\' && i+1 < len(execCmd) && (execCmd[i+1] == quote || execCmd[i+1] == '\\') {
+				i++
+				b.WriteByte(execCmd[i])
+				continue
+			}
+			if c == quote {
+				closed = true
+				break
+			}
+			b.WriteByte(c)
+		}
+		if !closed {
+			return ""
+		}
+		token = b.String()
+	} else {
+		var b strings.Builder
+		for i := 0; i < len(execCmd); i++ {
+			c := execCmd[i]
+			if c == '\\' && i+1 < len(execCmd) {
+				i++
+				b.WriteByte(execCmd[i])
+				continue
+			}
+			if c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\v' || c == '\f' {
+				break
+			}
+			b.WriteByte(c)
+		}
+		token = b.String()
+	}
+
+	if strings.HasPrefix(token, "/") {
+		return token
+	}
+	return ""
 }
 
 func getSyscallOwnership(info os.FileInfo) (int, int) {

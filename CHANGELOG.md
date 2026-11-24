@@ -7,6 +7,37 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #261 — Pre-Black-Box Scanner Gap Remediation & E2E Host Normalization (`scanners/*.go`, `internal/testutil/e2e_normalizer.go`, `internal/testutil/lab_e2e_test.go`, `docs/refactor/SCANNER_GAPS.md`, `docs/BLACKBOX_DOCKER_SPEC.md`)
+**Impact:** 🎯📉⚡ Resolves all 22 recorded gaps from `docs/refactor/SCANNER_GAPS.md` across 22 scanner files and `internal/testutil`, cutting false positives (`sudo`, `ssh_keys`, `proc_env`), adding missing vector coverage (`history`, `fileperms_exploit`, `systemd_overrides`, `cronjobs`, `shell_rc`, `git_hooks`, `xinetd`, `pam`, `polkit`, `logrotate`, `modprobe`, `venv_wrap`, `ssh_keys`), adding `*Internal` path parameterization + `walkpool.Walk` pruning guards, and normalizing host kernel/namespace E2E diffs
+
+- **False-Positive & Detection Logic Fixes (`scanners/ssh_keys.go`, `scanners/sudo.go`, `scanners/history.go`, `scanners/fileperms_exploit.go`, `scanners/proc_env.go`, `scanners/systemd_overrides.go`, `scanners/cronjobs.go`):**
+  - Replaced sequential `isWritableBy` bit checks in `scanners/ssh_keys.go` with `UserContext.CanWrite` strict POSIX DAC precedence; switched `resolveSSHDirOwner` to `CachedUserName` and moved filename filtering ahead of `os.Stat` in `auditUserSSHDir`.
+  - Replaced naive `strings.Contains(..., "ALL")` in `scanners/sudo.go` with token-based `hasAllToken` so `killall`, `wall`, and `install` no longer false-positive.
+  - Added `stripZshExtendedPrefix` (`: <ts>:<elapsed>;cmd`) in `scanners/history.go`.
+  - Fixed `defaultSystemSUIDs` map value check in `scanners/fileperms_exploit.go` so `"suid-env": false` is evaluated instead of skipped, and wired `timeout` into `scanExploitDir`.
+  - Narrowed `SECRET` matching in `scanners/proc_env.go` via `isSecretTokenMatch` + `nonCredentialEnvSuffixes` and filtered out unprivileged self-owned processes (`p.UID == userCtx.UID`).
+  - Added quote/modifier-aware `extractSystemdExecBinary` in `scanners/systemd_overrides.go` and `extractFirstExecToken` in `scanners/cronjobs.go` for quoted `ExecStart` paths with spaces.
+  - Removed unused `currentUID` from `analyzeCronLine`/`parseFile` in `scanners/cronjobs.go`, added `@reboot`/`@daily`/`@hourly`/special schedule support, and added `stripCronStdinData` for `%` stdin separation and `\%` unescaping.
+- **Missing Vector Coverage (`scanners/shell_rc.go`, `scanners/git_hooks.go`, `scanners/xinetd.go`, `scanners/pam.go`, `scanners/polkit.go`, `scanners/logrotate.go`, `scanners/modprobe.go`, `scanners/venv_wrap.go`, `scanners/ssh_keys.go`):**
+  - `scanners/shell_rc.go`: Added cycle-guarded `source`/`.` parsing (quotes, `~/`, `$HOME/`, `${HOME}/`, depth limit 4, safe dynamic `$()`/backtick skipping).
+  - `scanners/git_hooks.go`: Added `[core] hooksPath` parsing from `.git/config` and depth-bounded (`maxGitRepoWalkDepth = 5`) nested/symlinked repo traversal with `(dev, ino)` cycle deduplication.
+  - `scanners/xinetd.go`: Added multi-`service {}` block parsing, `/etc/xinetd.conf` support, and cycle-guarded `includedir` recursion (`maxXinetdIncludeDepth = 8`).
+  - `scanners/pam.go`: Added `\` line continuations, `nullok` passwordless auth detection, and cycle/depth-bounded (`maxPAMIncludeDepth = 8`) `@include` auditing with `IsRegular()` and `/dev/` guards.
+  - `scanners/polkit.go`: Added `/usr/share/polkit-1/rules.d` scanning, legacy `.pkla` local authority INI parsing, and `IsRegular()` guards.
+  - `scanners/logrotate.go`: Added multi-line `\` continuation, `&&` splitting, and shell/interpreter wrapper script extraction (`sh`, `bash -c`, `env`, `python3`, etc.) while keeping existing operator negative boundaries intact.
+  - `scanners/modprobe.go`: Added `remove` directives, tab-separated `install\t`/`remove\t`, and wrapper/chained command target extraction.
+  - `scanners/venv_wrap.go`: Added safe symlinked directory following, `lib64` & `dist-packages` inspection, and standalone `site-packages` auditing without requiring `bin/activate`.
+  - `scanners/ssh_keys.go`: Updated `countAuthorizedKeys` to skip quoted `authorized_keys` options (`command="..."`, `from=...`) and match `sk-ssh-`/`sk-ecdsa-` keys.
+- **Pruning, `*Internal` Parameterization & Lab E2E Normalization (`scanners/*.go`, `internal/testutil/e2e_normalizer.go`, `internal/testutil/lab_e2e_test.go`, `docs/BLACKBOX_DOCKER_SPEC.md`):**
+  - Added targeted `skipDir` pruning to `walkpool.Walk` in `sockets.go`, `cronjobs.go` (`scanSystemdTimersInternal`), `writeable.go` (`ScanWritableServices`, `auditMotdHijackTarget`), and `sessions.go`.
+  - Extracted testable `*Internal` path-parameterized wrappers across `cronjobs.go`, `filepermissions.go` (also using `CachedUserName`), `fileperms_exploit.go`, `history.go`, `logrotate.go`, `modprobe.go`, `network.go`, `container.go`, `polkit.go`, `proc_snapshot.go`, `sessions.go`, `shell_rc.go`, `sockets.go`, `systemd_overrides.go`, `venv_wrap.go`, `writeable.go`, and `xinetd.go`.
+  - Normalized host kernel release and `max_user_namespaces` counts in `internal/testutil/e2e_normalizer.go` (`NormalizeE2EJSON`, `NormalizeE2EText`) and `verifyLabCaptureAgainstBaseline` so `./scripts/lab_e2e.sh` stays resilient across host kernel updates without mutating `testdata/lab_e2e/*`.
+  - Added unbiased black-box Docker testbed specification in `docs/BLACKBOX_DOCKER_SPEC.md` and updated `docs/refactor/SCANNER_GAPS.md` statuses.
+
+**Files changed:** `docs/BLACKBOX_DOCKER_SPEC.md` *(new)*, `docs/refactor/SCANNER_GAPS.md`, `internal/testutil/e2e_normalizer.go`, `internal/testutil/lab_e2e_test.go`, `scanners/{container,cronjobs,filepermissions,fileperms_exploit,git_hooks,history,logrotate,modprobe,network,pam,polkit,proc_env,proc_snapshot,sessions,shell_rc,sockets,ssh_keys,sudo,systemd_overrides,venv_wrap,writeable,xinetd}.go` + matching `*_test.go` (`scanners/bugfixes_test.go`), `CHANGELOG.md`
+
+---
+
 ### #260 — Post-M14 Cleanup (Option C): Remove `--fail-on` Flag & `EvaluatePolicy` (`cmd/cli.go`, `cmd/cmd.go`, `cmd/report.go`, `cmd/cli_test.go`, `cmd/report_test.go`, `cmd/counter_golden_test.go`)
 **Impact:** 🔧 Post-M14 cleanup per Decision Option C — removes the deprecated `--fail-on` CLI flag and `EvaluatePolicy` gate while preserving `--format=sarif`, `--format=json`, `--format=text`, and `ScanReport.CountBySeverity()`
 

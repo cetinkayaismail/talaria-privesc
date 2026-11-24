@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/user"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -39,12 +38,12 @@ func scanSSHKeysInternal(rootSSHDir, homeRoot, hostKeyDir, authSock string) ([]S
 
 	var results []SSHKeyResult
 	for _, sshDir := range collectSSHUserDirs(rootSSHDir, homeRoot) {
-		results = append(results, auditUserSSHDir(sshDir, userCtx.UID, userCtx.GIDs)...)
+		results = append(results, auditUserSSHDir(sshDir, userCtx)...)
 	}
 
 	results = append(results, scanSSHHostKeys(hostKeyDir)...)
 
-	if res, ok := scanSSHAgentSocket(authSock, userCtx.UID, userCtx.GIDs); ok {
+	if res, ok := scanSSHAgentSocket(authSock, userCtx); ok {
 		results = append(results, res)
 	}
 
@@ -78,15 +77,11 @@ func resolveSSHDirOwner(dirInfo os.FileInfo) (ownerUID int, targetUser string, o
 		return 0, "", false
 	}
 	dirStat, ok := dirInfo.Sys().(*syscall.Stat_t)
-	if !ok {
+	if !ok || dirStat == nil {
 		return 0, "", false
 	}
 	ownerUID = int(dirStat.Uid)
-	targetUser = "unknown"
-	if u, err := user.LookupId(strconv.Itoa(ownerUID)); err == nil {
-		targetUser = u.Username
-	}
-	return ownerUID, targetUser, true
+	return ownerUID, CachedUserName(ownerUID), true
 }
 
 // parsePrivateKeyHeader reads the first line from r and returns it if it starts with a PEM/OpenSSH header.
@@ -104,7 +99,7 @@ func parsePrivateKeyHeader(r io.Reader) string {
 	return ""
 }
 
-// countAuthorizedKeys counts lines in r beginning with an SSH public key type prefix.
+// countAuthorizedKeys counts lines in r representing valid OpenSSH authorized_keys entries.
 func countAuthorizedKeys(r io.Reader) int {
 	if r == nil {
 		return 0
@@ -112,12 +107,73 @@ func countAuthorizedKeys(r io.Reader) int {
 	count := 0
 	scanner := newLineScanner(r)
 	for scanner.Scan() {
-		line := scanner.Text()
-		if strings.HasPrefix(line, "ssh-") || strings.HasPrefix(line, "ecdsa-") {
+		if isAuthorizedKeyLine(scanner.Text()) {
 			count++
 		}
 	}
 	return count
+}
+
+// isAuthorizedKeyLine reports whether line is a valid OpenSSH authorized_keys entry
+// (with optional leading options field) for supported key types.
+func isAuthorizedKeyLine(line string) bool {
+	trimmed := strings.TrimLeft(line, " \t")
+	if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+		return false
+	}
+	if !hasAuthorizedKeyPrefix(trimmed) {
+		rest, ok := skipAuthorizedKeyOptions(trimmed)
+		if !ok {
+			return false
+		}
+		trimmed = strings.TrimLeft(rest, " \t")
+	}
+	if !hasAuthorizedKeyPrefix(trimmed) {
+		return false
+	}
+	sep := strings.IndexAny(trimmed, " \t")
+	if sep < 0 {
+		return false
+	}
+	return strings.TrimSpace(trimmed[sep:]) != ""
+}
+
+// hasAuthorizedKeyPrefix reports whether s starts with a supported SSH public key type prefix.
+func hasAuthorizedKeyPrefix(s string) bool {
+	return strings.HasPrefix(s, "ssh-") ||
+		strings.HasPrefix(s, "ecdsa-") ||
+		strings.HasPrefix(s, "sk-ssh-") ||
+		strings.HasPrefix(s, "sk-ecdsa-")
+}
+
+// skipAuthorizedKeyOptions skips a leading authorized_keys options field,
+// respecting double-quoted strings with backslash escapes, and returns the remainder.
+func skipAuthorizedKeyOptions(s string) (string, bool) {
+	inQuotes := false
+	escaped := false
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if escaped {
+			escaped = false
+			continue
+		}
+		if inQuotes {
+			if c == '\\' {
+				escaped = true
+			} else if c == '"' {
+				inQuotes = false
+			}
+			continue
+		}
+		if c == '"' {
+			inQuotes = true
+			continue
+		}
+		if c == ' ' || c == '\t' {
+			return s[i:], true
+		}
+	}
+	return "", false
 }
 
 // isPrivateKeyFileName reports whether fileName matches a known SSH private key filename.
@@ -162,8 +218,8 @@ func auditSSHPrivateKey(filePath, fileName, targetUser string) (SSHKeyResult, bo
 }
 
 // auditSSHAuthorizedKeys inspects a non-owned authorized_keys file for write access and counts existing keys.
-func auditSSHAuthorizedKeys(filePath, targetUser string, fileInfo os.FileInfo, currentUID int, userGids map[int]bool) (SSHKeyResult, bool) {
-	if fileInfo == nil || !isWritableBy(fileInfo, currentUID, userGids) {
+func auditSSHAuthorizedKeys(filePath, targetUser string, fileInfo os.FileInfo, userCtx *UserContext) (SSHKeyResult, bool) {
+	if fileInfo == nil || !isWritableBy(fileInfo, userCtx) {
 		return SSHKeyResult{}, false
 	}
 
@@ -188,18 +244,21 @@ func auditSSHAuthorizedKeys(filePath, targetUser string, fileInfo os.FileInfo, c
 }
 
 // auditUserSSHDir checks a single user's .ssh directory for writable directory, readable keys, and writable authorized_keys.
-func auditUserSSHDir(sshDir string, currentUID int, userGids map[int]bool) []SSHKeyResult {
+func auditUserSSHDir(sshDir string, userCtx *UserContext) []SSHKeyResult {
+	if userCtx == nil {
+		return nil
+	}
 	dirInfo, err := os.Stat(sshDir)
 	if err != nil {
 		return nil
 	}
 	ownerUID, targetUser, ok := resolveSSHDirOwner(dirInfo)
-	if !ok || ownerUID == currentUID {
+	if !ok || ownerUID == userCtx.UID {
 		return nil
 	}
 
 	var results []SSHKeyResult
-	if isWritableBy(dirInfo, currentUID, userGids) {
+	if isWritableBy(dirInfo, userCtx) {
 		results = append(results, SSHKeyResult{
 			Path:          sshDir,
 			Type:          ".ssh directory",
@@ -220,16 +279,20 @@ func auditUserSSHDir(sshDir string, currentUID int, userGids map[int]bool) []SSH
 			continue
 		}
 		fileName := entry.Name()
-		filePath := filepath.Join(sshDir, fileName)
-		fileInfo, err := os.Stat(filePath)
-		if err != nil {
+		if isPrivateKeyFileName(fileName) {
+			filePath := filepath.Join(sshDir, fileName)
+			if res, ok := auditSSHPrivateKey(filePath, fileName, targetUser); ok {
+				results = append(results, res)
+			}
 			continue
 		}
-		if res, ok := auditSSHPrivateKey(filePath, fileName, targetUser); ok {
-			results = append(results, res)
-		}
 		if fileName == "authorized_keys" {
-			if res, ok := auditSSHAuthorizedKeys(filePath, targetUser, fileInfo, currentUID, userGids); ok {
+			filePath := filepath.Join(sshDir, fileName)
+			fileInfo, err := os.Stat(filePath)
+			if err != nil {
+				continue
+			}
+			if res, ok := auditSSHAuthorizedKeys(filePath, targetUser, fileInfo, userCtx); ok {
 				results = append(results, res)
 			}
 		}
@@ -279,12 +342,12 @@ func scanSSHHostKeys(hostKeyDir string) []SSHKeyResult {
 }
 
 // scanSSHAgentSocket checks if an SSH agent socket path is writable by the current user.
-func scanSSHAgentSocket(sock string, currentUID int, userGids map[int]bool) (SSHKeyResult, bool) {
-	if sock == "" {
+func scanSSHAgentSocket(sock string, userCtx *UserContext) (SSHKeyResult, bool) {
+	if sock == "" || userCtx == nil {
 		return SSHKeyResult{}, false
 	}
 	info, err := os.Stat(sock)
-	if err != nil || !isWritableBy(info, currentUID, userGids) {
+	if err != nil || !isWritableBy(info, userCtx) {
 		return SSHKeyResult{}, false
 	}
 	return SSHKeyResult{
@@ -298,24 +361,18 @@ func scanSSHAgentSocket(sock string, currentUID int, userGids map[int]bool) (SSH
 	}, true
 }
 
-// isWritableBy returns true if the given file/dir is writable by the user with uid/gids
-func isWritableBy(info os.FileInfo, uid int, gids map[int]bool) bool {
-	if info == nil {
+// isWritableBy returns true if the given file/dir is writable by userCtx under POSIX DAC precedence.
+func isWritableBy(info os.FileInfo, userCtx *UserContext) bool {
+	if info == nil || userCtx == nil {
 		return false
 	}
 	stat, ok := info.Sys().(*syscall.Stat_t)
-	if !ok {
+	if !ok || stat == nil {
 		return false
 	}
-	mode := stat.Mode
-	if uid == int(stat.Uid) && (mode&syscall.S_IWUSR != 0) {
-		return true
+	mode := uint32(stat.Mode)
+	if mode == 0 {
+		mode = uint32(info.Mode())
 	}
-	if gids[int(stat.Gid)] && (mode&syscall.S_IWGRP != 0) {
-		return true
-	}
-	if mode&syscall.S_IWOTH != 0 {
-		return true
-	}
-	return false
+	return userCtx.CanWrite(int(stat.Uid), int(stat.Gid), mode)
 }

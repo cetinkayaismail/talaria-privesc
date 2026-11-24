@@ -15,26 +15,41 @@ import (
 // NetworkConnectionResult stores details about local network listeners
 type NetworkConnectionResult = models.NetworkConnectionResult
 
+// netFileTarget pairs a proc-net table path with its protocol label.
+type netFileTarget struct {
+	path     string
+	protocol string
+}
+
+var defaultNetFiles = []netFileTarget{
+	{path: "/proc/net/tcp", protocol: "tcp"},
+	{path: "/proc/net/tcp6", protocol: "tcp6"},
+	{path: "/proc/net/udp", protocol: "udp"},
+	{path: "/proc/net/udp6", protocol: "udp6"},
+}
+
 // ScanNetworkConnections reads /proc/net to find internal services
 func ScanNetworkConnections() ([]NetworkConnectionResult, error) {
+	return scanNetworkConnectionsInternal(defaultNetFiles, "/proc", os.Getenv, "/etc/hosts", "/etc/resolv.conf")
+}
+
+// scanNetworkConnectionsInternal audits the provided proc-net tables, procRoot for socket-to-PID
+// resolution, and network environment configuration paths.
+func scanNetworkConnectionsInternal(netFiles []netFileTarget, procRoot string, getenv func(string) string, hostsPath, resolvPath string) ([]NetworkConnectionResult, error) {
 	var results []NetworkConnectionResult
 
 	// Collect active connection inodes first to filter /proc exploration (O4)
-	targetInodes := getTargetInodes()
+	targetInodes := collectProcNetInodesFrom(netFiles)
 
 	// Build inode -> process name/PID map filtered strictly to active connection inodes
-	inodeMap := buildInodeMap(targetInodes)
+	inodeMap := buildInodeMapFromProcRoot(targetInodes, procRoot)
 
-	// Scan TCP IPv4 and IPv6
-	results = append(results, scanNetFile("/proc/net/tcp", "tcp", inodeMap)...)
-	results = append(results, scanNetFile("/proc/net/tcp6", "tcp6", inodeMap)...)
+	for _, nf := range netFiles {
+		results = append(results, scanNetFile(nf.path, nf.protocol, inodeMap)...)
+	}
 
-	// Adding UDP might be useful for some services
-	results = append(results, scanNetFile("/proc/net/udp", "udp", inodeMap)...)
-	results = append(results, scanNetFile("/proc/net/udp6", "udp6", inodeMap)...)
-
-	// Scan Network Context & Pivoting Primitives (Proxies, /etc/hosts, resolv.conf)
-	results = append(results, ScanNetworkEnvironment()...)
+	// Scan Network Context & Pivoting Primitives (Proxies, hosts, resolv.conf)
+	results = append(results, scanNetworkEnvironmentInternal(getenv, hostsPath, resolvPath)...)
 
 	return results, nil
 }
@@ -47,10 +62,19 @@ var proxyEnvVars = []string{
 // ScanNetworkEnvironment audits environment variables and system configuration files for
 // outbound proxies, internal host aliases (/etc/hosts), and internal search domains (/etc/resolv.conf).
 func ScanNetworkEnvironment() []NetworkConnectionResult {
+	return scanNetworkEnvironmentInternal(os.Getenv, "/etc/hosts", "/etc/resolv.conf")
+}
+
+// scanNetworkEnvironmentInternal audits proxy environment variables, hostsPath, and resolvPath.
+func scanNetworkEnvironmentInternal(getenv func(string) string, hostsPath, resolvPath string) []NetworkConnectionResult {
 	var results []NetworkConnectionResult
-	results = append(results, parseProxyEnvironment(os.Getenv)...)
-	results = append(results, scanHostsFile("/etc/hosts")...)
-	results = append(results, scanResolvConf("/etc/resolv.conf")...)
+	results = append(results, parseProxyEnvironment(getenv)...)
+	if hostsPath != "" {
+		results = append(results, scanHostsFile(hostsPath)...)
+	}
+	if resolvPath != "" {
+		results = append(results, scanResolvConf(resolvPath)...)
+	}
 	return results
 }
 
@@ -413,37 +437,44 @@ func collectProcNetInodes(filePath string, targets map[string]bool) {
 	}
 }
 
-// getTargetInodes reads network connection tables to extract active socket inodes
-func getTargetInodes() map[string]bool {
+// collectProcNetInodesFrom reads network connection tables to extract active socket inodes.
+func collectProcNetInodesFrom(netFiles []netFileTarget) map[string]bool {
 	targets := make(map[string]bool)
-	files := []string{"/proc/net/tcp", "/proc/net/tcp6", "/proc/net/udp", "/proc/net/udp6"}
-	for _, f := range files {
-		collectProcNetInodes(f, targets)
+	for _, nf := range netFiles {
+		collectProcNetInodes(nf.path, targets)
 	}
 	return targets
 }
 
 // buildInodeMap scans /proc to map socket inodes to process names and PIDs,
 // filtering exclusively against active connection inodes for performance.
-// Uses unified ProcSnapshot when available (OPT-04) with direct walk fallback.
 func buildInodeMap(targetInodes map[string]bool) map[string]socketProcessInfo {
+	return buildInodeMapFromProcRoot(targetInodes, "/proc")
+}
+
+// buildInodeMapFromProcRoot scans procRoot to map socket inodes to process names and PIDs,
+// filtering exclusively against active connection inodes. Uses unified ProcSnapshot when
+// scanning live /proc (OPT-04) with direct walk fallback.
+func buildInodeMapFromProcRoot(targetInodes map[string]bool, procRoot string) map[string]socketProcessInfo {
 	m := make(map[string]socketProcessInfo)
-	if len(targetInodes) == 0 {
+	if len(targetInodes) == 0 || procRoot == "" {
 		return m
 	}
 
-	// 1. Resolve from unified ProcSnapshot if available (OPT-04)
-	if snap, err := GetProcSnapshot(); err == nil && snap != nil {
-		for inode := range targetInodes {
-			if info, ok := snap.GetSocketProcessInfo(inode); ok {
-				m[inode] = info
+	// 1. Resolve from unified ProcSnapshot if scanning live /proc (OPT-04)
+	if procRoot == "/proc" {
+		if snap, err := GetProcSnapshot(); err == nil && snap != nil {
+			for inode := range targetInodes {
+				if info, ok := snap.GetSocketProcessInfo(inode); ok {
+					m[inode] = info
+				}
 			}
+			return m
 		}
-		return m
 	}
 
-	// 2. Standalone fallback to direct /proc walk
-	pDir, err := os.Open("/proc")
+	// 2. Direct procRoot walk
+	pDir, err := os.Open(procRoot)
 	if err != nil {
 		return m
 	}
@@ -456,7 +487,7 @@ func buildInodeMap(targetInodes map[string]bool) map[string]socketProcessInfo {
 			continue
 		}
 
-		fdPath := filepath.Join("/proc", entry, "fd")
+		fdPath := filepath.Join(procRoot, entry, "fd")
 		fds, err := os.ReadDir(fdPath)
 		if err != nil {
 			continue
@@ -469,7 +500,7 @@ func buildInodeMap(targetInodes map[string]bool) map[string]socketProcessInfo {
 				inode := strings.TrimPrefix(strings.TrimSuffix(link, "]"), "socket:[")
 				if targetInodes[inode] {
 					if procName == "" {
-						comm, _ := os.ReadFile(filepath.Join("/proc", entry, "comm"))
+						comm, _ := os.ReadFile(filepath.Join(procRoot, entry, "comm"))
 						procName = strings.TrimSpace(string(comm))
 						if procName == "" {
 							procName = fmt.Sprintf("PID %d", pid)

@@ -21,32 +21,47 @@ func IsCIEnvironment() bool {
 // DetectContainerEnvironment detects if execution is occurring inside a container (Docker/LXC/k8s/overlay)
 // and returns whether a container was detected along with its type description.
 func DetectContainerEnvironment() (bool, string) {
-	if _, err := os.Stat("/.dockerenv"); err == nil {
-		return true, "Docker"
+	return detectContainerEnvironmentInternal("/.dockerenv", "/proc/1/cgroup", "/proc/1/mountinfo", "/proc/1/sched")
+}
+
+// detectContainerEnvironmentInternal inspects the specified indicator paths to determine
+// whether execution is occurring inside a container and returns its type description.
+func detectContainerEnvironmentInternal(dockerEnvPath, cgroupPath, mountinfoPath, schedPath string) (bool, string) {
+	if dockerEnvPath != "" {
+		if _, err := os.Stat(dockerEnvPath); err == nil {
+			return true, "Docker"
+		}
 	}
 
-	if data, err := os.ReadFile("/proc/1/cgroup"); err == nil {
-		content := string(data)
-		if strings.Contains(content, "docker") {
-			return true, "Docker (cgroup)"
-		} else if strings.Contains(content, "lxc") {
-			return true, "LXC (cgroup)"
-		} else if strings.Contains(content, "kubepods") {
-			return true, "Kubernetes Pod"
-		} else if strings.TrimSpace(content) == "0::/" || strings.Contains(content, "0::/") {
-			if mountData, err := os.ReadFile("/proc/1/mountinfo"); err == nil {
-				mc := string(mountData)
-				if strings.Contains(mc, "overlay") || strings.Contains(mc, "docker") || strings.Contains(mc, "containerd") {
-					return true, "Container (cgroupv2 + overlay)"
+	if cgroupPath != "" {
+		if data, err := os.ReadFile(cgroupPath); err == nil {
+			content := string(data)
+			if strings.Contains(content, "docker") {
+				return true, "Docker (cgroup)"
+			} else if strings.Contains(content, "lxc") {
+				return true, "LXC (cgroup)"
+			} else if strings.Contains(content, "kubepods") {
+				return true, "Kubernetes Pod"
+			} else if strings.TrimSpace(content) == "0::/" || strings.Contains(content, "0::/") {
+				if mountinfoPath != "" {
+					if mountData, err := os.ReadFile(mountinfoPath); err == nil {
+						mc := string(mountData)
+						if strings.Contains(mc, "overlay") || strings.Contains(mc, "docker") || strings.Contains(mc, "containerd") {
+							return true, "Container (cgroupv2 + overlay)"
+						}
+					}
 				}
 			}
 		}
 	}
 
-	if data, err := os.ReadFile("/proc/1/sched"); err == nil {
-		firstLine := strings.SplitN(string(data), "\n", 2)[0]
-		if !strings.Contains(firstLine, "systemd") && !strings.Contains(firstLine, "init") {
-			return true, "Container (sched heuristic: PID1=" + strings.Fields(firstLine)[0] + ")"
+	if schedPath != "" {
+		if data, err := os.ReadFile(schedPath); err == nil {
+			firstLine := strings.SplitN(string(data), "\n", 2)[0]
+			fields := strings.Fields(firstLine)
+			if len(fields) > 0 && !strings.Contains(firstLine, "systemd") && !strings.Contains(firstLine, "init") {
+				return true, "Container (sched heuristic: PID1=" + fields[0] + ")"
+			}
 		}
 	}
 
@@ -109,9 +124,37 @@ func parseMountTargets(data []byte) map[string]bool {
 	return mountedTargets
 }
 
-// checkPrivilegedContainer checks /proc/self/status for full effective capabilities (--privileged).
-func checkPrivilegedContainer() []ContainerEscapeResult {
-	f, err := os.Open("/proc/self/status")
+// containerScanPaths configures filesystem targets for container environment and escape checks.
+type containerScanPaths struct {
+	dockerEnvPath   string
+	cgroupPath      string
+	mountinfoPath   string
+	schedPath       string
+	statusPath      string
+	dockerSockPaths []string
+	pid1CmdlinePath string
+	sysrqPath       string
+	mountPaths      []string
+}
+
+var defaultContainerScanPaths = containerScanPaths{
+	dockerEnvPath:   "/.dockerenv",
+	cgroupPath:      "/proc/1/cgroup",
+	mountinfoPath:   "/proc/1/mountinfo",
+	schedPath:       "/proc/1/sched",
+	statusPath:      "/proc/self/status",
+	dockerSockPaths: []string{"/var/run/docker.sock", "/run/docker.sock"},
+	pid1CmdlinePath: "/proc/1/cmdline",
+	sysrqPath:       "/proc/sysrq-trigger",
+	mountPaths:      []string{"/proc/self/mountinfo", "/proc/mounts"},
+}
+
+// checkPrivilegedContainer checks statusPath for full effective capabilities (--privileged).
+func checkPrivilegedContainer(statusPath string) []ContainerEscapeResult {
+	if statusPath == "" {
+		return nil
+	}
+	f, err := os.Open(statusPath)
 	if err != nil {
 		return nil
 	}
@@ -128,11 +171,13 @@ func checkPrivilegedContainer() []ContainerEscapeResult {
 	}}
 }
 
-// checkMountedDockerSockets checks well-known Docker socket paths mounted inside the container.
-func checkMountedDockerSockets() []ContainerEscapeResult {
+// checkMountedDockerSockets checks Docker socket paths mounted inside the container.
+func checkMountedDockerSockets(dockerSockPaths []string) []ContainerEscapeResult {
 	var results []ContainerEscapeResult
-	dockerSockPaths := []string{"/var/run/docker.sock", "/run/docker.sock"}
 	for _, dsp := range dockerSockPaths {
+		if dsp == "" {
+			continue
+		}
 		if info, err := os.Stat(dsp); err == nil && (info.Mode()&os.ModeSocket) != 0 {
 			results = append(results, ContainerEscapeResult{
 				Vector:        "Docker Socket in Container",
@@ -146,9 +191,12 @@ func checkMountedDockerSockets() []ContainerEscapeResult {
 	return results
 }
 
-// checkHostPIDNamespace checks /proc/1/cmdline to detect shared host PID namespace (--pid=host).
-func checkHostPIDNamespace() []ContainerEscapeResult {
-	data, err := os.ReadFile("/proc/1/cmdline")
+// checkHostPIDNamespace checks pid1CmdlinePath to detect shared host PID namespace (--pid=host).
+func checkHostPIDNamespace(pid1CmdlinePath string) []ContainerEscapeResult {
+	if pid1CmdlinePath == "" {
+		return nil
+	}
+	data, err := os.ReadFile(pid1CmdlinePath)
 	if err != nil || !parseHostPIDCmdline(data) {
 		return nil
 	}
@@ -161,9 +209,12 @@ func checkHostPIDNamespace() []ContainerEscapeResult {
 	}}
 }
 
-// checkWritableSysrqTrigger checks if /proc/sysrq-trigger is writable from inside the container.
-func checkWritableSysrqTrigger() []ContainerEscapeResult {
-	f, err := os.OpenFile("/proc/sysrq-trigger", os.O_WRONLY, 0)
+// checkWritableSysrqTrigger checks if sysrqPath is writable from inside the container.
+func checkWritableSysrqTrigger(sysrqPath string) []ContainerEscapeResult {
+	if sysrqPath == "" {
+		return nil
+	}
+	f, err := os.OpenFile(sysrqPath, os.O_WRONLY, 0)
 	if err != nil {
 		return nil
 	}
@@ -177,11 +228,17 @@ func checkWritableSysrqTrigger() []ContainerEscapeResult {
 	}}
 }
 
-// checkSensitiveHostMounts inspects mountinfo/mounts for sensitive host paths mounted in the container.
-func checkSensitiveHostMounts() []ContainerEscapeResult {
-	mountData, err := os.ReadFile("/proc/self/mountinfo")
-	if err != nil {
-		mountData, _ = os.ReadFile("/proc/mounts")
+// checkSensitiveHostMounts inspects mountPaths for sensitive host paths mounted in the container.
+func checkSensitiveHostMounts(mountPaths []string) []ContainerEscapeResult {
+	var mountData []byte
+	for _, mp := range mountPaths {
+		if mp == "" {
+			continue
+		}
+		if data, err := os.ReadFile(mp); err == nil {
+			mountData = data
+			break
+		}
 	}
 	mountedTargets := parseMountTargets(mountData)
 
@@ -204,9 +261,14 @@ func checkSensitiveHostMounts() []ContainerEscapeResult {
 // ScanContainer detects if we are running inside a container (Docker/LXC/podman)
 // and then checks for common escape vectors.
 func ScanContainer() ([]ContainerEscapeResult, error) {
+	return scanContainerInternal(defaultContainerScanPaths)
+}
+
+// scanContainerInternal runs container detection and escape vector checks against cfg paths.
+func scanContainerInternal(cfg containerScanPaths) ([]ContainerEscapeResult, error) {
 	var results []ContainerEscapeResult
 
-	isContainer, containerType := DetectContainerEnvironment()
+	isContainer, containerType := detectContainerEnvironmentInternal(cfg.dockerEnvPath, cfg.cgroupPath, cfg.mountinfoPath, cfg.schedPath)
 	if !isContainer {
 		// Not in a container — no escape vectors to report
 		return results, nil
@@ -218,11 +280,11 @@ func ScanContainer() ([]ContainerEscapeResult, error) {
 		Reason:      "Running inside a container. Checking for escape vectors...",
 	})
 
-	results = append(results, checkPrivilegedContainer()...)
-	results = append(results, checkMountedDockerSockets()...)
-	results = append(results, checkHostPIDNamespace()...)
-	results = append(results, checkWritableSysrqTrigger()...)
-	results = append(results, checkSensitiveHostMounts()...)
+	results = append(results, checkPrivilegedContainer(cfg.statusPath)...)
+	results = append(results, checkMountedDockerSockets(cfg.dockerSockPaths)...)
+	results = append(results, checkHostPIDNamespace(cfg.pid1CmdlinePath)...)
+	results = append(results, checkWritableSysrqTrigger(cfg.sysrqPath)...)
+	results = append(results, checkSensitiveHostMounts(cfg.mountPaths)...)
 
 	return results, nil
 }
@@ -408,6 +470,8 @@ func auditDBusPolicyDir(dir string, userCtx *UserContext, snap *ProcSnapshot) []
 	return results
 }
 
+var defaultDBusPolicyDirs = []string{"/etc/dbus-1/system.d", "/usr/share/dbus-1/system.d"}
+
 // ScanDBusPolicy audits /etc/dbus-1/system.d/ and /usr/share/dbus-1/system.d/
 // for overly permissive allow rules that expose privileged D-Bus interfaces to
 // unprivileged callers. Uses a 4-tier severity model to minimise false positives:
@@ -417,6 +481,12 @@ func auditDBusPolicyDir(dir string, userCtx *UserContext, snap *ProcSnapshot) []
 //	MEDIUM   — permissive policy for a high-value name + service running (Polkit status unconfirmed)
 //	INFO     — permissive policy but service not running, or console-only scope
 func ScanDBusPolicy() ([]DBusPolicyResult, error) {
+	return scanDBusPolicyInternal(defaultDBusPolicyDirs)
+}
+
+// scanDBusPolicyInternal audits the provided D-Bus policy directories for writable
+// or overly permissive policy files.
+func scanDBusPolicyInternal(policyDirs []string) ([]DBusPolicyResult, error) {
 	var results []DBusPolicyResult
 	userCtx := GetUserContext()
 	if userCtx == nil {
@@ -427,7 +497,10 @@ func ScanDBusPolicy() ([]DBusPolicyResult, error) {
 	// Failure is non-fatal: we fall back to marking services as "unknown running state".
 	snap, _ := GetProcSnapshot()
 
-	for _, dir := range []string{"/etc/dbus-1/system.d", "/usr/share/dbus-1/system.d"} {
+	for _, dir := range policyDirs {
+		if dir == "" {
+			continue
+		}
 		results = append(results, auditDBusPolicyDir(dir, userCtx, snap)...)
 	}
 

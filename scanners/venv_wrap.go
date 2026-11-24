@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"talaria/models"
 )
 
@@ -18,22 +19,69 @@ var venvSearchDirs = []string{
 	"/srv",
 }
 
+type dirVisitKey struct {
+	hasInode bool
+	dev      uint64
+	ino      uint64
+	path     string
+}
+
+// getDirVisitKey computes a canonical identity for a directory to prevent symlink loops and duplicate scans.
+func getDirVisitKey(path string, info os.FileInfo) dirVisitKey {
+	if info != nil {
+		if stat, ok := info.Sys().(*syscall.Stat_t); ok && stat != nil && stat.Ino != 0 {
+			return dirVisitKey{
+				hasInode: true,
+				dev:      uint64(stat.Dev),
+				ino:      uint64(stat.Ino),
+			}
+		}
+	}
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		return dirVisitKey{path: resolved}
+	}
+	return dirVisitKey{path: filepath.Clean(path)}
+}
+
 // ScanVirtualEnvsAndWrappers audits Python/Node virtual environments and executable wrapper scripts.
 func ScanVirtualEnvsAndWrappers() ([]VenvWrapResult, error) {
+	wrapperDirs := []string{"/usr/local/bin", "/usr/local/sbin"}
+	return scanVirtualEnvsAndWrappersInternal(wrapperDirs, venvSearchDirs)
+}
+
+// scanVirtualEnvsAndWrappersInternal audits the provided wrapper and virtualenv search directories.
+func scanVirtualEnvsAndWrappersInternal(wrapperDirs, venvDirs []string) ([]VenvWrapResult, error) {
 	var results []VenvWrapResult
 	userCtx := GetUserContext()
 	if userCtx == nil {
 		return results, nil
 	}
 
-	// 1. Audit /usr/local/bin and /usr/local/sbin wrapper scripts
-	wrapperDirs := []string{"/usr/local/bin", "/usr/local/sbin"}
+	seenWrapperDirs := make(map[dirVisitKey]bool, len(wrapperDirs))
 	for _, dir := range wrapperDirs {
+		info, err := os.Stat(dir)
+		if err != nil || !info.IsDir() {
+			continue
+		}
+		key := getDirVisitKey(dir, info)
+		if seenWrapperDirs[key] {
+			continue
+		}
+		seenWrapperDirs[key] = true
 		results = append(results, auditWrapperDir(dir, userCtx)...)
 	}
 
-	// 2. Scan virtual environments in common application paths
-	for _, baseDir := range venvSearchDirs {
+	seenVenvDirs := make(map[dirVisitKey]bool, len(venvDirs))
+	for _, baseDir := range venvDirs {
+		info, err := os.Stat(baseDir)
+		if err != nil || !info.IsDir() {
+			continue
+		}
+		key := getDirVisitKey(baseDir, info)
+		if seenVenvDirs[key] {
+			continue
+		}
+		seenVenvDirs[key] = true
 		results = append(results, auditVenvBaseDir(baseDir, userCtx)...)
 	}
 
@@ -64,59 +112,131 @@ func auditWrapperDir(dir string, userCtx *UserContext) []VenvWrapResult {
 	return results
 }
 
-// auditVenvBaseDir iterates subdirectories under a base search path and audits each as a venv.
+// auditVenvBaseDir iterates subdirectories (including symlinks to directories) under a base search path and audits each.
 func auditVenvBaseDir(baseDir string, userCtx *UserContext) []VenvWrapResult {
+	if userCtx == nil {
+		return nil
+	}
+	baseInfo, err := os.Stat(baseDir)
+	if err != nil || !baseInfo.IsDir() {
+		return nil
+	}
 	entries, err := os.ReadDir(baseDir)
+	if err != nil {
+		return nil
+	}
+
+	visited := map[dirVisitKey]bool{
+		getDirVisitKey(baseDir, baseInfo): true,
+	}
+
+	var results []VenvWrapResult
+	for _, entry := range entries {
+		subPath := filepath.Join(baseDir, entry.Name())
+		subInfo, err := os.Stat(subPath)
+		if err != nil || !subInfo.IsDir() {
+			continue
+		}
+		key := getDirVisitKey(subPath, subInfo)
+		if visited[key] {
+			continue
+		}
+		visited[key] = true
+		results = append(results, auditVenvPath(subPath, userCtx)...)
+	}
+	return results
+}
+
+// auditVenvPath checks a candidate directory for a writable bin/activate and site-packages/dist-packages.
+func auditVenvPath(subPath string, userCtx *UserContext) []VenvWrapResult {
+	if userCtx == nil {
+		return nil
+	}
+
+	var results []VenvWrapResult
+	activatePath := filepath.Join(subPath, "bin", "activate")
+	if actInfo, err := os.Stat(activatePath); err == nil && !actInfo.IsDir() && isStatWritable(actInfo, userCtx) {
+		results = append(results, buildVenvWrapResult("VirtualEnv", activatePath))
+	}
+
+	results = append(results, auditVenvSitePackages(subPath, userCtx)...)
+	return results
+}
+
+// auditVenvSitePackages checks lib/lib64 python* directories and standalone site-packages/dist-packages paths.
+func auditVenvSitePackages(subPath string, userCtx *UserContext) []VenvWrapResult {
+	if userCtx == nil {
+		return nil
+	}
+
+	visitedContainers := make(map[dirVisitKey]bool)
+	visitedPackages := make(map[dirVisitKey]bool)
+	var results []VenvWrapResult
+
+	base := filepath.Base(subPath)
+	if base == "site-packages" || base == "dist-packages" {
+		results = append(results, checkSitePackageDir(subPath, userCtx, visitedPackages)...)
+	}
+
+	for _, libName := range []string{"lib", "lib64"} {
+		results = append(results, auditPythonContainerDir(filepath.Join(subPath, libName), userCtx, visitedContainers, visitedPackages)...)
+	}
+
+	results = append(results, auditPythonContainerDir(subPath, userCtx, visitedContainers, visitedPackages)...)
+
+	for _, pkgName := range []string{"site-packages", "dist-packages"} {
+		results = append(results, checkSitePackageDir(filepath.Join(subPath, pkgName), userCtx, visitedPackages)...)
+	}
+
+	return results
+}
+
+// auditPythonContainerDir scans python* subdirectories within a container dir for writable site/dist-packages.
+func auditPythonContainerDir(containerDir string, userCtx *UserContext, visitedContainers, visitedPackages map[dirVisitKey]bool) []VenvWrapResult {
+	info, err := os.Stat(containerDir)
+	if err != nil || !info.IsDir() {
+		return nil
+	}
+	key := getDirVisitKey(containerDir, info)
+	if visitedContainers[key] {
+		return nil
+	}
+	visitedContainers[key] = true
+
+	entries, err := os.ReadDir(containerDir)
 	if err != nil {
 		return nil
 	}
 
 	var results []VenvWrapResult
 	for _, entry := range entries {
-		if !entry.IsDir() {
+		if !strings.HasPrefix(entry.Name(), "python") {
 			continue
 		}
-		subPath := filepath.Join(baseDir, entry.Name())
-		results = append(results, auditVenvPath(subPath, userCtx)...)
+		pyPath := filepath.Join(containerDir, entry.Name())
+		for _, pkgName := range []string{"site-packages", "dist-packages"} {
+			results = append(results, checkSitePackageDir(filepath.Join(pyPath, pkgName), userCtx, visitedPackages)...)
+		}
 	}
 	return results
 }
 
-// auditVenvPath checks a candidate venv directory for a writable bin/activate and site-packages.
-func auditVenvPath(subPath string, userCtx *UserContext) []VenvWrapResult {
-	activatePath := filepath.Join(subPath, "bin", "activate")
-	actInfo, err := os.Stat(activatePath)
-	if err != nil {
+// checkSitePackageDir checks whether a single site-packages/dist-packages directory exists, is unvisited, and is writable.
+func checkSitePackageDir(pkgPath string, userCtx *UserContext, visited map[dirVisitKey]bool) []VenvWrapResult {
+	info, err := os.Stat(pkgPath)
+	if err != nil || !info.IsDir() {
 		return nil
 	}
-
-	var results []VenvWrapResult
-	if isStatWritable(actInfo, userCtx) {
-		results = append(results, buildVenvWrapResult("VirtualEnv", activatePath))
-	}
-	results = append(results, auditVenvSitePackages(subPath, userCtx)...)
-	return results
-}
-
-// auditVenvSitePackages checks python* subdirectories under lib/ for writable site-packages directories.
-func auditVenvSitePackages(subPath string, userCtx *UserContext) []VenvWrapResult {
-	libDir := filepath.Join(subPath, "lib")
-	pyDirs, err := os.ReadDir(libDir)
-	if err != nil {
+	key := getDirVisitKey(pkgPath, info)
+	if visited[key] {
 		return nil
 	}
+	visited[key] = true
 
-	var results []VenvWrapResult
-	for _, pyDir := range pyDirs {
-		if !strings.HasPrefix(pyDir.Name(), "python") {
-			continue
-		}
-		spPath := filepath.Join(libDir, pyDir.Name(), "site-packages")
-		if spInfo, err := os.Stat(spPath); err == nil && isStatWritable(spInfo, userCtx) {
-			results = append(results, buildVenvWrapResult("SitePackages", spPath))
-		}
+	if isStatWritable(info, userCtx) {
+		return []VenvWrapResult{buildVenvWrapResult("SitePackages", pkgPath)}
 	}
-	return results
+	return nil
 }
 
 // buildVenvWrapResult constructs a standardized finding for a writable wrapper script, venv activate, or site-packages path.

@@ -3,9 +3,7 @@ package scanners
 import (
 	"fmt"
 	"os"
-	"os/user"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"syscall"
 	"talaria/models"
@@ -31,48 +29,89 @@ var CriticalFiles = []struct {
 	{"/etc/fstab", 0644, "Filesystem mount table"},
 }
 
+type criticalFileSpec = struct {
+	Path          string
+	ExpectedPerms os.FileMode
+	Description   string
+}
+
+type writableConfigDirSpec struct {
+	Dir           string
+	Expected      os.FileMode
+	FormatIssue   func(string) string
+	ChmodStr      string
+	ComplianceTag string
+}
+
+type filePermissionsConfig struct {
+	CriticalFiles []criticalFileSpec
+	WWPaths       []string
+	ShadowPath    string
+	ConfigDirs    []writableConfigDirSpec
+}
+
 // ScanFilePermissions checks for misconfigurations in system files and common writable areas
 func ScanFilePermissions() ([]FilePermissionResult, error) {
+	return scanFilePermissionsInternal(filePermissionsConfig{
+		CriticalFiles: CriticalFiles,
+		WWPaths:       []string{"/tmp", "/var/tmp", "/dev/shm", "/var/run", "/opt"},
+		ShadowPath:    "/etc/shadow",
+		ConfigDirs: []writableConfigDirSpec{
+			{
+				Dir:      "/etc/ld.so.conf.d",
+				Expected: 0644,
+				FormatIssue: func(_ string) string {
+					return "Writable ld.so.conf.d entry: inject a malicious shared library path to hijack privileged binary loads"
+				},
+				ChmodStr:      "0644",
+				ComplianceTag: "CIS-Linux-5.4.2 / NIST-SI-7",
+			},
+			{
+				Dir:      "/etc/logrotate.d",
+				Expected: 0644,
+				FormatIssue: func(p string) string {
+					return fmt.Sprintf("Writable logrotate config: %s — inject 'postrotate' commands to execute as root during log rotation", p)
+				},
+				ChmodStr:      "0644",
+				ComplianceTag: "CIS-Linux-4.2.1 / NIST-AU-9",
+			},
+			{
+				Dir:      "/etc/sudoers.d",
+				Expected: 0440,
+				FormatIssue: func(p string) string {
+					return fmt.Sprintf("Writable sudoers drop-in: %s — add 'ALL=(ALL) NOPASSWD: ALL' to gain instant root", p)
+				},
+				ChmodStr:      "0440",
+				ComplianceTag: "CIS-Linux-5.3.4 / DISA-STIG-V-230534",
+			},
+		},
+	})
+}
+
+// scanFilePermissionsInternal runs file permission checks against the supplied paths and config dirs.
+func scanFilePermissionsInternal(cfg filePermissionsConfig) ([]FilePermissionResult, error) {
 	ctx := GetUserContext()
 	var results []FilePermissionResult
 
-	results = append(results, scanCriticalSystemFiles(ctx)...)
-	results = append(results, scanWorldWritableDirs(ctx)...)
+	results = append(results, scanCriticalSystemFilesList(ctx, cfg.CriticalFiles)...)
+	results = append(results, scanWorldWritableDirsList(ctx, cfg.WWPaths)...)
 
-	if shadow := checkShadowReadable(); shadow != nil {
+	if shadow := checkShadowReadablePath(cfg.ShadowPath); shadow != nil {
 		results = append(results, *shadow)
 	}
 
-	results = append(results, scanWritableConfigDir(
-		"/etc/ld.so.conf.d", 0644, ctx,
-		func(_ string) string {
-			return "Writable ld.so.conf.d entry: inject a malicious shared library path to hijack privileged binary loads"
-		},
-		"0644", "CIS-Linux-5.4.2 / NIST-SI-7",
-	)...)
-
-	results = append(results, scanWritableConfigDir(
-		"/etc/logrotate.d", 0644, ctx,
-		func(p string) string {
-			return fmt.Sprintf("Writable logrotate config: %s — inject 'postrotate' commands to execute as root during log rotation", p)
-		},
-		"0644", "CIS-Linux-4.2.1 / NIST-AU-9",
-	)...)
-
-	results = append(results, scanWritableConfigDir(
-		"/etc/sudoers.d", 0440, ctx,
-		func(p string) string {
-			return fmt.Sprintf("Writable sudoers drop-in: %s — add 'ALL=(ALL) NOPASSWD: ALL' to gain instant root", p)
-		},
-		"0440", "CIS-Linux-5.3.4 / DISA-STIG-V-230534",
-	)...)
+	for _, cd := range cfg.ConfigDirs {
+		results = append(results, scanWritableConfigDir(
+			cd.Dir, cd.Expected, ctx, cd.FormatIssue, cd.ChmodStr, cd.ComplianceTag,
+		)...)
+	}
 
 	return results, nil
 }
 
-func scanCriticalSystemFiles(ctx *UserContext) []FilePermissionResult {
+func scanCriticalSystemFilesList(ctx *UserContext, files []criticalFileSpec) []FilePermissionResult {
 	var results []FilePermissionResult
-	for _, cf := range CriticalFiles {
+	for _, cf := range files {
 		res := checkSingleFile(cf.Path, cf.ExpectedPerms, ctx)
 		if res != nil {
 			if res.Issue == "" {
@@ -85,8 +124,11 @@ func scanCriticalSystemFiles(ctx *UserContext) []FilePermissionResult {
 }
 
 func scanWorldWritableDirs(ctx *UserContext) []FilePermissionResult {
+	return scanWorldWritableDirsList(ctx, []string{"/tmp", "/var/tmp", "/dev/shm", "/var/run", "/opt"})
+}
+
+func scanWorldWritableDirsList(ctx *UserContext, wwPaths []string) []FilePermissionResult {
 	var results []FilePermissionResult
-	wwPaths := []string{"/tmp", "/var/tmp", "/dev/shm", "/var/run", "/opt"}
 	for _, p := range wwPaths {
 		res := checkSingleFile(p, 0, ctx)
 		if res != nil && res.IsWorldWritable {
@@ -100,14 +142,21 @@ func scanWorldWritableDirs(ctx *UserContext) []FilePermissionResult {
 }
 
 func checkShadowReadable() *FilePermissionResult {
-	if f, err := os.Open("/etc/shadow"); err == nil {
+	return checkShadowReadablePath("/etc/shadow")
+}
+
+func checkShadowReadablePath(shadowPath string) *FilePermissionResult {
+	if shadowPath == "" {
+		return nil
+	}
+	if f, err := os.Open(shadowPath); err == nil {
 		f.Close()
 		return &FilePermissionResult{
-			Path:            "/etc/shadow",
+			Path:            shadowPath,
 			Permissions:     "readable",
 			IsWorldReadable: true,
 			IsDangerous:     true,
-			Issue:           "CONFIRMED: /etc/shadow is readable by current user — extract and crack hashes offline",
+			Issue:           fmt.Sprintf("CONFIRMED: %s is readable by current user — extract and crack hashes offline", shadowPath),
 			Remediation:     "chmod 0640 /etc/shadow && chown root:shadow /etc/shadow",
 			ComplianceTag:   "CIS-Linux-6.2.2 / DISA-STIG-V-230280",
 		}
@@ -137,10 +186,7 @@ func scanWritableConfigDir(dir string, expected os.FileMode, ctx *UserContext, f
 }
 
 func defaultLookupOwner(uid int) string {
-	if u, err := user.LookupId(strconv.Itoa(uid)); err == nil {
-		return u.Username
-	}
-	return "unknown"
+	return CachedUserName(uid)
 }
 
 func checkSingleFile(path string, expected os.FileMode, ctx *UserContext) *FilePermissionResult {

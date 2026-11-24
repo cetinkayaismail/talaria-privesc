@@ -26,6 +26,8 @@ func TestHistory(t *testing.T) {
 	t.Run("T3.0_MatchHistorySecret", testHistoryMatchSecret)
 	t.Run("T3.0_BenignHistoryMatch", testHistoryBenignMatch)
 	t.Run("T3.0_T3.1.B9_EdgeAndVectors", testHistoryT30AndT31B9)
+	t.Run("ZshExtendedHistory", testHistoryZshExtendedHistory)
+	t.Run("ScanHistoryFilesInternal", testHistoryScanHistoryFilesInternal)
 }
 
 func setupHistoryTestUser(t *testing.T, tmpDir string) {
@@ -557,5 +559,134 @@ func testHistoryT30AndT31B9(t *testing.T) {
 		if res != nil && res.Reason != tc.wantReason {
 			t.Errorf("%s: reason=%q, want %q", tc.name, res.Reason, tc.wantReason)
 		}
+	}
+}
+
+func testHistoryZshExtendedHistory(t *testing.T) {
+	stripCases := []struct {
+		input string
+		want  string
+	}{
+		{": 1700000000:0;mysql -u root -pSecret123", "mysql -u root -pSecret123"},
+		{": 1700000000:12;  export TOKEN=abc  ", "export TOKEN=abc"},
+		{": 1700000000:0;", ""},
+		{": 1700000000:0;# comment", "# comment"},
+		{"mysql -u root -pSecret123", "mysql -u root -pSecret123"},
+		{": notdigits:0;mysql -u root -pSecret123", ": notdigits:0;mysql -u root -pSecret123"},
+		{": 1700000000:abc;mysql -u root -pSecret123", ": 1700000000:abc;mysql -u root -pSecret123"},
+		{": :0;mysql -u root -pSecret123", ": :0;mysql -u root -pSecret123"},
+		{": 1700000000:;mysql -u root -pSecret123", ": 1700000000:;mysql -u root -pSecret123"},
+		{": 1700000000:0", ": 1700000000:0"},
+		{"1700000000:0;mysql -u root -pSecret123", "1700000000:0;mysql -u root -pSecret123"},
+	}
+	for _, tc := range stripCases {
+		if got := stripZshExtendedPrefix(tc.input); got != tc.want {
+			t.Errorf("stripZshExtendedPrefix(%q) = %q, want %q", tc.input, got, tc.want)
+		}
+	}
+
+	origMask := AuditCfg.MaskSecrets
+	AuditCfg.MaskSecrets = false
+	defer func() { AuditCfg.MaskSecrets = origMask }()
+
+	positives := []struct {
+		line        string
+		wantCommand string
+		wantReason  string
+	}{
+		{
+			line:        ": 1700000000:0;mysql -u root -pSecret123",
+			wantCommand: "mysql -u root -pSecret123",
+			wantReason:  "Discovered credentials passed as CLI argument in shell history",
+		},
+		{
+			line:        ": 1700000000:5;export AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE",
+			wantCommand: "export AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE",
+			wantReason:  "Discovered AWS Access Key ID in shell history",
+		},
+		{
+			line:        ": 1700000000:2;psql postgresql://dbuser:MyDbPass99!@localhost:5432/prod",
+			wantCommand: "psql postgresql://dbuser:MyDbPass99!@localhost:5432/prod",
+			wantReason:  "Discovered database credentials in command execution history",
+		},
+	}
+	for _, tc := range positives {
+		res := auditHistoryLine(tc.line, "testuser", "/home/test/.zsh_history", 15)
+		if res == nil {
+			t.Fatalf("expected finding for %q, got nil", tc.line)
+		}
+		if res.Command != tc.wantCommand {
+			t.Errorf("line %q: Command = %q, want %q", tc.line, res.Command, tc.wantCommand)
+		}
+		if res.Reason != tc.wantReason {
+			t.Errorf("line %q: Reason = %q, want %q", tc.line, res.Reason, tc.wantReason)
+		}
+	}
+
+	negatives := []string{
+		": 1700000000:0;mkdir -p /tmp/foo",
+		": 1700000000:0;ssh -p 22 user@host",
+		": 1700000000:0;docker run -p 8080:80 nginx",
+		": 1700000000:0;# comment",
+		": 1700000000:0;   # export AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE",
+		": 1700000000:0;   ",
+		": 1700000000:0;export DB_PASS=$MY_PASS",
+	}
+	for _, line := range negatives {
+		if res := auditHistoryLine(line, "testuser", "/home/test/.zsh_history", 15); res != nil {
+			t.Errorf("expected nil for negative zsh line %q, got %+v", line, res)
+		}
+	}
+}
+
+func testHistoryScanHistoryFilesInternal(t *testing.T) {
+	origMask := AuditCfg.MaskSecrets
+	AuditCfg.MaskSecrets = false
+	defer func() { AuditCfg.MaskSecrets = origMask }()
+
+	root := t.TempDir()
+	aliceDir := filepath.Join(root, "alice")
+	bobDir := filepath.Join(root, "bob")
+	if err := os.MkdirAll(aliceDir, 0700); err != nil {
+		t.Fatalf("failed to create alice dir: %v", err)
+	}
+	if err := os.MkdirAll(bobDir, 0700); err != nil {
+		t.Fatalf("failed to create bob dir: %v", err)
+	}
+
+	aliceZsh := strings.Join([]string{
+		": 1700000000:0;# comment with AKIAIOSFODNN7EXAMPLE",
+		": 1700000000:0;mkdir -p /tmp/foo",
+		": 1700000000:1;mysql -u root -pSecret123",
+	}, "\n") + "\n"
+	if err := os.WriteFile(filepath.Join(aliceDir, ".zsh_history"), []byte(aliceZsh), 0600); err != nil {
+		t.Fatalf("failed to write alice .zsh_history: %v", err)
+	}
+
+	bobBash := strings.Join([]string{
+		"ls -la /tmp",
+		"export AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE",
+	}, "\n") + "\n"
+	if err := os.WriteFile(filepath.Join(bobDir, ".bash_history"), []byte(bobBash), 0600); err != nil {
+		t.Fatalf("failed to write bob .bash_history: %v", err)
+	}
+
+	users := []SystemUserInfo{
+		{Username: "alice", HomeDir: aliceDir},
+		{Username: "bob", HomeDir: bobDir},
+	}
+	results, err := scanHistoryFilesInternal(users)
+	if err != nil {
+		t.Fatalf("scanHistoryFilesInternal returned unexpected error: %v", err)
+	}
+	if len(results) != 2 {
+		t.Fatalf("expected 2 findings, got %d: %+v", len(results), results)
+	}
+
+	if results[0].User != "alice" || results[0].LineNumber != 3 || results[0].Command != "mysql -u root -pSecret123" {
+		t.Errorf("unexpected first result: %+v", results[0])
+	}
+	if results[1].User != "bob" || results[1].LineNumber != 2 || results[1].Command != "export AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE" {
+		t.Errorf("unexpected second result: %+v", results[1])
 	}
 }

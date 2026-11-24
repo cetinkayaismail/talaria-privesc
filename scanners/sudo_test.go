@@ -265,11 +265,15 @@ func testSudoPositiveScenarioC(t *testing.T) {
 	// 1. ALL keyword
 	allTests := []string{
 		"ALL",
+		"ALL -arg",
+		"ALL /bin/ls",
 		"(ALL) ALL",
 		"(ALL:ALL) ALL",
 		"/bin/cat ALL",
 		"sudo ALL",
 		"NOPASSWD: ALL",
+		"NOPASSWD:ALL",
+		"root:ALL",
 	}
 	for _, cmd := range allTests {
 		if !checkSudoDanger(cmd) {
@@ -340,7 +344,7 @@ func testSudoPositiveScenarioC(t *testing.T) {
 }
 
 // testSudoNegativeBoundary tests checkSudoDanger with benign commands
-// and characterizes known pre-M13 gaps.
+// including commands whose names contain the substring "all" (killall, wall, install).
 func testSudoNegativeBoundary(t *testing.T) {
 	benignTests := []string{
 		"/usr/bin/id",
@@ -357,27 +361,16 @@ func testSudoNegativeBoundary(t *testing.T) {
 		"/usr/bin/tail -n 100 /var/log/syslog",
 		"/usr/bin/head -n 20 /var/log/syslog",
 		"/usr/bin/uptime",
+		"/usr/bin/killall",
+		"/usr/bin/wall",
+		"/usr/bin/killall -9 daemon",
+		"install",
+		"/usr/bin/install -m 755 app /usr/local/bin/app",
 	}
 
 	for _, cmd := range benignTests {
 		if checkSudoDanger(cmd) {
 			t.Errorf("checkSudoDanger(%q) = true, want false (false positive)", cmd)
-		}
-	}
-
-	// Pre-M13 gap characterization:
-	// checkSudoDanger performs strings.Contains(upperCmd, "ALL") on the entire command line.
-	// As a result, benign commands whose name or arguments contain the substring "ALL"
-	// (such as /usr/bin/killall or /usr/bin/wall) erroneously evaluate to true.
-	// This characterization records the current behavior so refactor milestones cannot silently alter it.
-	gapTests := []string{
-		"/usr/bin/killall",
-		"/usr/bin/wall",
-		"/usr/bin/killall -9 daemon",
-	}
-	for _, cmd := range gapTests {
-		if !checkSudoDanger(cmd) {
-			t.Errorf("expected pre-M13 gap behavior checkSudoDanger(%q) = true, got false", cmd)
 		}
 	}
 }
@@ -651,8 +644,14 @@ func testSudoHelpersAndTable(t *testing.T) {
 			{"Wildcard", "    (root) NOPASSWD: /usr/bin/cat /var/log/*", true, "root", "/usr/bin/cat /var/log/*", true, false},
 			{"Negation", "    (root) NOPASSWD: !/usr/bin/su", true, "root", "!/usr/bin/su", true, false},
 			{"CmndAliasDef", "Cmnd_Alias SHELLS = /bin/sh, /bin/bash", false, "", "", false, false},
+			{"CmndAliasFirewall", "Cmnd_Alias FIREWALL = /usr/bin/ufw", false, "", "", false, false},
 			{"HeaderLine", "User alice may run the following commands on host:", false, "", "", false, false},
 			{"BenignReadOnly", "    (backup) /usr/bin/ls", true, "backup", "/usr/bin/ls", false, false},
+			{"KillallNoPrefix", "    /usr/bin/killall", false, "", "", false, false},
+			{"WallNoPrefix", "    /usr/bin/wall", false, "", "", false, false},
+			{"KillallWithRunAs", "    (root) /usr/bin/killall", true, "root", "/usr/bin/killall", false, false},
+			{"StandaloneAll", "    ALL", true, "root", "ALL", false, false},
+			{"NopasswdAllCompact", "    NOPASSWD:ALL", true, "root", "ALL", true, false},
 		}
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {

@@ -214,7 +214,10 @@ func testProcEnvPositiveMetadataAndFields(t *testing.T) {
 func testProcEnvNegativeBenignVars(t *testing.T) {
 	withMaskSecrets(t, false)
 	benign := "PATH=/usr/bin:/bin\x00HOME=/root\x00USER=root\x00LANG=en_US.UTF-8\x00" +
-		"CUSTOM_TOKEN=mytokenvalue\x00SHELL=/bin/bash\x00EDITOR=vim\x00TERM=xterm-256color\x00"
+		"CUSTOM_TOKEN=mytokenvalue\x00SHELL=/bin/bash\x00EDITOR=vim\x00TERM=xterm-256color\x00" +
+		"SECRETARY=alice\x00UNSECRET=visible\x00NO_SECRETS=required\x00SECRETS_ENABLED=always\x00" +
+		"SECRET_ENABLED=always\x00SECRET_FILE=/run/secrets/app\x00SECRETS_DIR=/run/secrets\x00" +
+		"SECRET_PATH=/etc/secret\x00SECRET_DISABLE=always\x00HIDE_SECRET_BANNER=true\x00"
 	withMockProcSnapshot(t, []ProcProcessEntry{
 		{PID: 401, Comm: "benign-app", EnvironRaw: []byte(benign)},
 	})
@@ -709,6 +712,7 @@ func testProcEnvClassifierBoundaryTable(t *testing.T) {
 
 	substringPass := []string{
 		"MY_APP_PASSWORD", "DB_SECRET_KEY", "USER_AUTH_TOKEN_HASH", "APP_SECRET", "SVC_PASSWORD",
+		"SECRET", "SECRET_VAL", "APP_SECRET_VAL", "KEY_\xff\xfe_SECRET",
 	}
 	for _, k := range substringPass {
 		if !isSensitiveEnvKey(k) {
@@ -718,6 +722,9 @@ func testProcEnvClassifierBoundaryTable(t *testing.T) {
 
 	benignKeys := []string{
 		"PATH", "HOME", "USER", "SHELL", "LANG", "TERM", "DISPLAY", "EDITOR", "HOSTNAME", "LD_LIBRARY_PATH",
+		"SECRETARY", "UNSECRET", "NO_SECRETS", "SECRETS_ENABLED",
+		"SECRET_ENABLED", "SECRET_FILE", "SECRET_PATH", "SECRET_DIR", "SECRETS_DIR",
+		"SECRET_DISABLE", "SECRET_DISABLED", "HIDE_SECRET_BANNER", "DB_PASSWORD_FILE",
 	}
 	for _, k := range benignKeys {
 		if isSensitiveEnvKey(k) {
@@ -795,5 +802,74 @@ func testProcEnvResolveProcDisplayNamePrecedence(t *testing.T) {
 	if name := resolveProcDisplayName(p1, nil); name != "cmdline10" {
 		t.Errorf("expected nil procMap fallback to Cmdline, got %q", name)
 	}
+}
+
+// TestProcEnvUIDFiltering verifies same-UID process skipping for unprivileged users and cross-UID/root detection.
+func TestProcEnvUIDFiltering(t *testing.T) {
+	withMaskSecrets(t, false)
+	env := []byte("API_KEY=supersecretvalue123\x00")
+	withMockProcSnapshot(t, []ProcProcessEntry{
+		{PID: 901, UID: 1000, Comm: "own-proc", EnvironRaw: env},
+		{PID: 902, UID: 0, Comm: "root-proc", EnvironRaw: env},
+		{PID: 903, UID: 1001, Comm: "other-proc", EnvironRaw: env},
+		{PID: 904, UID: -1, Comm: "unknown-uid-proc", EnvironRaw: env},
+	})
+
+	t.Run("unprivileged_skips_own_uid_and_reports_others", func(t *testing.T) {
+		res, err := scanProcEnvWithContext(nil, &UserContext{UID: 1000})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(res) != 3 {
+			t.Fatalf("expected 3 findings (root, other, unknown UID), got %d: %+v", len(res), res)
+		}
+		for _, r := range res {
+			if r.PID == 901 {
+				t.Errorf("expected own-UID PID 901 to be skipped")
+			}
+		}
+	})
+
+	t.Run("root_reports_all_processes", func(t *testing.T) {
+		res, err := scanProcEnvWithContext(nil, &UserContext{UID: 0})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(res) != 4 {
+			t.Fatalf("expected 4 findings when running as root, got %d", len(res))
+		}
+	})
+
+	t.Run("nil_user_context_reports_all_processes", func(t *testing.T) {
+		res, err := scanProcEnvWithContext(nil, nil)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(res) != 4 {
+			t.Fatalf("expected 4 findings when UserContext is nil, got %d", len(res))
+		}
+	})
+
+	t.Run("live_user_context_integration", func(t *testing.T) {
+		userCtx := GetUserContext()
+		otherUID := userCtx.UID + 1
+		withMockProcSnapshot(t, []ProcProcessEntry{
+			{PID: 910, UID: userCtx.UID, Comm: "current-user-proc", EnvironRaw: env},
+			{PID: 911, UID: otherUID, Comm: "different-user-proc", EnvironRaw: env},
+		})
+		res, err := ScanProcEnvAuditor(nil)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if userCtx.UID == 0 {
+			if len(res) != 2 {
+				t.Fatalf("expected 2 findings as root, got %d", len(res))
+			}
+			return
+		}
+		if len(res) != 1 || res[0].PID != 911 {
+			t.Fatalf("expected only cross-UID PID 911, got %+v", res)
+		}
+	})
 }
 

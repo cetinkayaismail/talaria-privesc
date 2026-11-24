@@ -1055,3 +1055,128 @@ func TestParseProcNetReader(t *testing.T) {
 		}
 	})
 }
+
+// TestNetworkInternalE2E verifies scanNetworkEnvironmentInternal and scanNetworkConnectionsInternal
+// end-to-end using pure temp-dir fixtures without touching host /proc or /etc.
+func TestNetworkInternalE2E(t *testing.T) {
+	t.Run("scanNetworkEnvironmentInternal_positive_and_negative", func(t *testing.T) {
+		tmpDir := t.TempDir()
+		hostsPath := filepath.Join(tmpDir, "hosts")
+		resolvPath := filepath.Join(tmpDir, "resolv.conf")
+
+		hostsContent := "127.0.0.1 localhost\n::1 localhost\n10.10.10.5 db.internal\n"
+		if err := os.WriteFile(hostsPath, []byte(hostsContent), 0644); err != nil {
+			t.Fatalf("write hosts: %v", err)
+		}
+		resolvContent := "nameserver 8.8.8.8\ndomain local\nsearch corp.internal\n"
+		if err := os.WriteFile(resolvPath, []byte(resolvContent), 0644); err != nil {
+			t.Fatalf("write resolv.conf: %v", err)
+		}
+
+		getenv := func(k string) string {
+			switch k {
+			case "http_proxy", "HTTP_PROXY":
+				return "http://10.0.0.1:3128"
+			default:
+				return ""
+			}
+		}
+
+		got := scanNetworkEnvironmentInternal(getenv, hostsPath, resolvPath)
+		if len(got) != 3 {
+			t.Fatalf("expected 3 env findings (1 deduped proxy, 1 hosts, 1 dns-search), got %d: %+v", len(got), got)
+		}
+		if got[0].Protocol != "proxy" || got[0].ProcessName != "http://10.0.0.1:3128" {
+			t.Errorf("unexpected proxy finding: %+v", got[0])
+		}
+		if got[1].Protocol != "hosts" || got[1].LocalAddr != "10.10.10.5" || got[1].ProcessName != "db.internal" {
+			t.Errorf("unexpected hosts finding: %+v", got[1])
+		}
+		if got[2].Protocol != "dns-search" || got[2].ProcessName != "corp.internal" {
+			t.Errorf("unexpected dns-search finding: %+v", got[2])
+		}
+
+		// Negative boundary: benign/loopback/missing
+		benignHosts := filepath.Join(tmpDir, "hosts_benign")
+		benignResolv := filepath.Join(tmpDir, "resolv_benign")
+		if err := os.WriteFile(benignHosts, []byte("# comment\n127.0.0.1 localhost\n::1 ip6-localhost\n"), 0644); err != nil {
+			t.Fatalf("write benign hosts: %v", err)
+		}
+		if err := os.WriteFile(benignResolv, []byte("nameserver 1.1.1.1\ndomain local\n"), 0644); err != nil {
+			t.Fatalf("write benign resolv: %v", err)
+		}
+		neg := scanNetworkEnvironmentInternal(func(string) string { return "" }, benignHosts, benignResolv)
+		if len(neg) != 0 {
+			t.Errorf("expected 0 findings for benign env/hosts/resolv, got %d: %+v", len(neg), neg)
+		}
+	})
+
+	t.Run("scanNetworkConnectionsInternal_e2e_procRoot", func(t *testing.T) {
+		tmpDir := t.TempDir()
+		procRoot := filepath.Join(tmpDir, "proc")
+		fdDir := filepath.Join(procRoot, "4242", "fd")
+		if err := os.MkdirAll(fdDir, 0755); err != nil {
+			t.Fatalf("mkdir fdDir: %v", err)
+		}
+		if err := os.MkdirAll(filepath.Join(procRoot, "notapid", "fd"), 0755); err != nil {
+			t.Fatalf("mkdir notapid: %v", err)
+		}
+		if err := os.WriteFile(filepath.Join(procRoot, "4242", "comm"), []byte("mysqld\n"), 0644); err != nil {
+			t.Fatalf("write comm: %v", err)
+		}
+		if err := os.Symlink("socket:[1001]", filepath.Join(fdDir, "3")); err != nil {
+			t.Fatalf("symlink socket inode: %v", err)
+		}
+
+		tcpFile := filepath.Join(tmpDir, "tcp")
+		if err := os.WriteFile(tcpFile, []byte(samplePositiveTCPContent()), 0644); err != nil {
+			t.Fatalf("write tcpFile: %v", err)
+		}
+		hostsPath := filepath.Join(tmpDir, "hosts")
+		if err := os.WriteFile(hostsPath, []byte("10.0.0.9 vault.internal\n"), 0644); err != nil {
+			t.Fatalf("write hostsPath: %v", err)
+		}
+		resolvPath := filepath.Join(tmpDir, "resolv.conf")
+		if err := os.WriteFile(resolvPath, []byte("search prod.internal\n"), 0644); err != nil {
+			t.Fatalf("write resolvPath: %v", err)
+		}
+		getenv := func(k string) string {
+			if k == "https_proxy" {
+				return "http://proxy.internal:8080"
+			}
+			return ""
+		}
+
+		got, err := scanNetworkConnectionsInternal(
+			[]netFileTarget{{path: tcpFile, protocol: "tcp"}},
+			procRoot,
+			getenv,
+			hostsPath,
+			resolvPath,
+		)
+		if err != nil {
+			t.Fatalf("scanNetworkConnectionsInternal returned error: %v", err)
+		}
+		if len(got) != 8 {
+			t.Fatalf("expected 8 results (5 tcp + 3 env), got %d: %+v", len(got), got)
+		}
+		if got[0].LocalPort != 3306 || got[0].ProcessName != "mysqld" || got[0].PID != 4242 || got[0].RiskLevel != "CRITICAL" {
+			t.Errorf("expected inode 1001 resolved from procRoot to mysqld (PID 4242), got %+v", got[0])
+		}
+
+		// Negative boundary: missing files, empty procRoot, nil getenv
+		neg, err := scanNetworkConnectionsInternal(
+			[]netFileTarget{{path: filepath.Join(tmpDir, "missing_tcp"), protocol: "tcp"}},
+			filepath.Join(tmpDir, "missing_proc"),
+			nil,
+			filepath.Join(tmpDir, "missing_hosts"),
+			filepath.Join(tmpDir, "missing_resolv"),
+		)
+		if err != nil {
+			t.Fatalf("unexpected error on missing inputs: %v", err)
+		}
+		if len(neg) != 0 {
+			t.Errorf("expected 0 results for missing inputs, got %d: %+v", len(neg), neg)
+		}
+	})
+}

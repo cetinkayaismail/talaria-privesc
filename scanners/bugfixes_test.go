@@ -81,7 +81,7 @@ func TestCronjobInterpretedScriptAnalysis(t *testing.T) {
 
 	// Analyze a root cron line running python3 with the writable script
 	line := "* * * * * root /usr/bin/python3 " + scriptPath
-	res := analyzeCronLine(line, "/etc/cron.d/test_backup", userCtx.UID)
+	res := analyzeCronLine(line, "/etc/cron.d/test_backup")
 	if res == nil {
 		t.Fatal("Expected non-nil result from analyzeCronLine")
 	}
@@ -99,7 +99,7 @@ func TestCronCompoundAnomalousJob(t *testing.T) {
 	}
 
 	line := "* * * * * root cd /var/www/ && sudo bash .mysecretcronjob.sh"
-	res := analyzeCronLine(line, "/etc/cron.d/secret_job", userCtx.UID)
+	res := analyzeCronLine(line, "/etc/cron.d/secret_job")
 	if res == nil {
 		t.Fatal("Expected non-nil result from analyzeCronLine")
 	}

@@ -19,6 +19,12 @@ type SessionHijackResult = models.SessionHijackResult
 // ScanSessionHijack checks for writable tmux and screen sockets that could allow
 // session hijacking to escalate privileges.
 func ScanSessionHijack() ([]SessionHijackResult, error) {
+	return scanSessionHijackInternal("/tmp/tmux-*", "/var/run/screen")
+}
+
+// scanSessionHijackInternal checks for writable tmux sockets matching tmuxGlob and
+// screen sockets under screenDir belonging to other users.
+func scanSessionHijackInternal(tmuxGlob, screenDir string) ([]SessionHijackResult, error) {
 	var results []SessionHijackResult
 
 	userCtx := GetUserContext()
@@ -26,8 +32,8 @@ func ScanSessionHijack() ([]SessionHijackResult, error) {
 		return results, nil
 	}
 
-	results = append(results, auditTmuxSockets(userCtx)...)
-	results = append(results, auditScreenDir("/var/run/screen", userCtx)...)
+	results = append(results, auditTmuxSockets(tmuxGlob, userCtx)...)
+	results = append(results, auditScreenDir(screenDir, userCtx)...)
 	return results, nil
 }
 
@@ -73,19 +79,40 @@ func checkSessionSocket(path string, info os.FileInfo, userCtx *UserContext, ses
 	}, true
 }
 
-// auditTmuxSockets walks /tmp/tmux-* directories belonging to other users and
-// collects findings for writable tmux sockets.
-func auditTmuxSockets(userCtx *UserContext) []SessionHijackResult {
+// tmuxSkipDirNames lists heavy VCS/dependency/cache directory names pruned during tmux walks.
+var tmuxSkipDirNames = map[string]bool{
+	".git":         true,
+	".svn":         true,
+	".hg":          true,
+	"node_modules": true,
+	"__pycache__":  true,
+	".cache":       true,
+	".venv":        true,
+	"venv":         true,
+}
+
+// shouldSkipTmuxSubdir prunes heavy VCS/cache directories and system ignore paths
+// during tmux socket traversal while preserving /tmp and temp directories.
+func shouldSkipTmuxSubdir(p string) bool {
+	if tmuxSkipDirNames[filepath.Base(p)] {
+		return true
+	}
+	return ShouldIgnore(p)
+}
+
+// auditTmuxSockets walks tmux directories matching tmuxGlob belonging to other users
+// and collects findings for writable tmux sockets.
+func auditTmuxSockets(tmuxGlob string, userCtx *UserContext) []SessionHijackResult {
 	if userCtx == nil {
 		return nil
 	}
 	var results []SessionHijackResult
-	tmuxDirs, _ := filepath.Glob("/tmp/tmux-*")
+	tmuxDirs, _ := filepath.Glob(tmuxGlob)
 	for _, dir := range tmuxDirs {
 		if shouldSkipTmuxDir(dir, userCtx.UID) {
 			continue
 		}
-		for entry := range walkpool.Walk(context.Background(), dir, poolWorkers(), nil) {
+		for entry := range walkpool.Walk(context.Background(), dir, poolWorkers(), shouldSkipTmuxSubdir) {
 			if entry.Entry.IsDir() {
 				continue
 			}

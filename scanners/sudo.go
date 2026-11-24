@@ -9,6 +9,7 @@ import (
 	"strings"
 	"talaria/models"
 	"time"
+	"unicode"
 )
 
 // CriticalSudoCommands: Direct shell escape - these ALWAYS allow privesc without conditions see and take root
@@ -101,7 +102,7 @@ func hasLDPreloadEnvKeep(lines []string) bool {
 // parseSudoCommandLine parses a single `sudo -l` privilege line into its runAs, command, and flags.
 func parseSudoCommandLine(line string) (runAs, cmdEntry string, noPassword, hasSetEnv, ok bool) {
 	line = strings.TrimSpace(line)
-	if !strings.HasPrefix(line, "(") && !strings.Contains(line, "NOPASSWD:") && !strings.Contains(line, "ALL") {
+	if !strings.HasPrefix(line, "(") && !strings.Contains(line, "NOPASSWD:") && !hasAllToken(line) {
 		return "", "", false, false, false
 	}
 
@@ -166,11 +167,10 @@ func classifySudoPrivilege(runAs, cmdEntry string, noPassword, hasSetEnv, hasLDP
 }
 
 func checkSudoDanger(command string) bool {
-	upperCmd := strings.ToUpper(command)
 	lowerCmd := strings.ToLower(command)
 
 	// ALL is always a critical risk
-	if strings.Contains(upperCmd, "ALL") {
+	if hasAllToken(command) {
 		return true
 	}
 
@@ -204,5 +204,19 @@ func checkSudoDanger(command string) bool {
 		}
 	}
 
+	return false
+}
+
+// hasAllToken reports whether s contains a standalone "ALL" token delimited by
+// whitespace or sudoers separators (parentheses, colons, or commas).
+func hasAllToken(s string) bool {
+	tokens := strings.FieldsFunc(s, func(r rune) bool {
+		return unicode.IsSpace(r) || r == '(' || r == ')' || r == ':' || r == ','
+	})
+	for _, tok := range tokens {
+		if tok == "ALL" {
+			return true
+		}
+	}
 	return false
 }

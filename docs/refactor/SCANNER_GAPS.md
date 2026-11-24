@@ -1,6 +1,6 @@
 # Talaria Scanner Gaps — Pre-Black-Box Remediation Backlog
 
-> **Status:** Deferred by user request (do **not** fix during refactor; surface and review **before** executing black-box testing).
+> **Status:** Resolved — all 22 recorded gaps below have been fixed and verified (ready for black-box testing per [BLACKBOX_DOCKER_SPEC.md](../BLACKBOX_DOCKER_SPEC.md)).
 > **Sources:** `docs/refactor/STATE.json` (`gaps`, M11–M14) and M14 5-specialist `audit-orchestrator` observations.
 
 ---

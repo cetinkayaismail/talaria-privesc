@@ -30,38 +30,120 @@ var targetGitHooks = map[string]bool{
 	"update":        true,
 }
 
+const maxGitRepoWalkDepth = 5
+
+var gitWalkSkipDirs = map[string]bool{
+	".git":         true,
+	"node_modules": true,
+	"vendor":       true,
+	".venv":        true,
+}
+
+type dirIdentity struct {
+	dev uint64
+	ino uint64
+}
+
+type gitWalkState struct {
+	userCtx      *UserContext
+	visitedWalk  map[dirIdentity]int
+	visitedRepos map[dirIdentity]bool
+	results      []GitHookResult
+}
+
 // ScanGitHooks audits shared and deployment repositories for user-writable Git hooks owned by privileged users.
 func ScanGitHooks() ([]GitHookResult, error) {
 	return scanGitHooksInternal(defaultSharedRepoDirs)
 }
 
-// scanGitHooksInternal scans each parent directory for privileged Git repositories with writable hooks.
+// scanGitHooksInternal scans each parent directory recursively (bounded depth) for privileged Git repositories with writable hooks.
 func scanGitHooksInternal(parentDirs []string) ([]GitHookResult, error) {
-	var results []GitHookResult
 	userCtx := GetUserContext()
 	if userCtx == nil {
-		return results, nil
+		return nil, nil
+	}
+
+	state := &gitWalkState{
+		userCtx:      userCtx,
+		visitedWalk:  make(map[dirIdentity]int),
+		visitedRepos: make(map[dirIdentity]bool),
 	}
 
 	for _, parentDir := range parentDirs {
-		entries, err := os.ReadDir(parentDir)
-		if err != nil {
+		if ShouldIgnore(parentDir) {
 			continue
 		}
+		info, err := os.Stat(parentDir)
+		if err != nil || !info.IsDir() {
+			continue
+		}
+		walkGitRepos(parentDir, info, 0, state)
+	}
 
-		for _, entry := range entries {
-			if !entry.IsDir() {
-				continue
-			}
-			candidatePath := filepath.Join(parentDir, entry.Name())
-			results = append(results, auditGitRepoCandidate(candidatePath, userCtx)...)
+	return state.results, nil
+}
+
+// walkGitRepos traverses dirPath up to maxGitRepoWalkDepth while pruning ignored/vendor subtrees and symlink cycles.
+func walkGitRepos(dirPath string, info os.FileInfo, depth int, state *gitWalkState) {
+	if ShouldIgnore(dirPath) {
+		return
+	}
+	id, ok := getDirIdentity(info)
+	if !ok {
+		return
+	}
+	if prevDepth, seen := state.visitedWalk[id]; seen && prevDepth <= depth {
+		return
+	}
+	state.visitedWalk[id] = depth
+
+	if depth > 0 {
+		findings, isBare := auditGitRepoCandidateWithVisited(dirPath, state.userCtx, state.visitedRepos)
+		state.results = append(state.results, findings...)
+		if isBare {
+			return
 		}
 	}
 
-	return results, nil
+	if depth >= maxGitRepoWalkDepth {
+		return
+	}
+
+	entries, err := os.ReadDir(dirPath)
+	if err != nil {
+		return
+	}
+
+	for _, entry := range entries {
+		name := entry.Name()
+		if gitWalkSkipDirs[name] {
+			continue
+		}
+		if !entry.IsDir() && entry.Type()&os.ModeSymlink == 0 {
+			continue
+		}
+		childPath := filepath.Join(dirPath, name)
+		childInfo, err := os.Stat(childPath)
+		if err != nil || !childInfo.IsDir() {
+			continue
+		}
+		walkGitRepos(childPath, childInfo, depth+1, state)
+	}
 }
 
-// resolveGitRepoDir identifies whether candidatePath is a standard (.git) or bare (HEAD + hooks/) Git repository.
+// getDirIdentity extracts the (device, inode) pair from FileInfo for cycle and duplicate-repo detection.
+func getDirIdentity(info os.FileInfo) (dirIdentity, bool) {
+	if info == nil {
+		return dirIdentity{}, false
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || stat == nil {
+		return dirIdentity{}, false
+	}
+	return dirIdentity{dev: uint64(stat.Dev), ino: uint64(stat.Ino)}, true
+}
+
+// resolveGitRepoDir identifies whether candidatePath is a standard (.git) or bare (HEAD + hooks/ or core.hooksPath) Git repository.
 func resolveGitRepoDir(candidatePath string) (gitDir string, isBare bool, ok bool) {
 	dotGit := filepath.Join(candidatePath, ".git")
 	if info, err := os.Stat(dotGit); err == nil && info.IsDir() {
@@ -69,14 +151,147 @@ func resolveGitRepoDir(candidatePath string) (gitDir string, isBare bool, ok boo
 	}
 
 	headPath := filepath.Join(candidatePath, "HEAD")
-	hooksCheck := filepath.Join(candidatePath, "hooks")
-	if _, hErr := os.Stat(headPath); hErr == nil {
-		if hInfo, hkErr := os.Stat(hooksCheck); hkErr == nil && hInfo.IsDir() {
+	if hInfo, hErr := os.Stat(headPath); hErr == nil && !hInfo.IsDir() {
+		hooksCheck := filepath.Join(candidatePath, "hooks")
+		if hkInfo, hkErr := os.Stat(hooksCheck); hkErr == nil && hkInfo.IsDir() {
+			return candidatePath, true, true
+		}
+		if parseCoreHooksPath(filepath.Join(candidatePath, "config")) != "" {
 			return candidatePath, true, true
 		}
 	}
 
 	return "", false, false
+}
+
+// resolveGitHooksDir resolves the effective hooks directory from core.hooksPath in <gitDir>/config, falling back to <gitDir>/hooks.
+func resolveGitHooksDir(repoRoot, gitDir string) string {
+	rawPath := parseCoreHooksPath(filepath.Join(gitDir, "config"))
+	if rawPath == "" {
+		return filepath.Join(gitDir, "hooks")
+	}
+
+	if rawPath == "~" || strings.HasPrefix(rawPath, "~/") {
+		if home, err := os.UserHomeDir(); err == nil && home != "" {
+			if rawPath == "~" {
+				rawPath = home
+			} else {
+				rawPath = filepath.Join(home, rawPath[2:])
+			}
+		}
+	}
+
+	if !filepath.IsAbs(rawPath) {
+		baseDir := repoRoot
+		if baseDir == "" {
+			baseDir = gitDir
+		}
+		rawPath = filepath.Join(baseDir, rawPath)
+	}
+
+	return filepath.Clean(rawPath)
+}
+
+// parseCoreHooksPath reads a Git config file and extracts [core] hooksPath, returning "" if unset.
+func parseCoreHooksPath(configPath string) string {
+	f, err := os.Open(configPath)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+
+	scanner := newLineScanner(f)
+	inCore := false
+	hooksPath := ""
+
+	for scanner.Scan() {
+		trimmed := strings.TrimSpace(scanner.Text())
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") || strings.HasPrefix(trimmed, ";") {
+			continue
+		}
+		if strings.HasPrefix(trimmed, "[") {
+			sec := strings.TrimSpace(stripGitConfigComment(trimmed))
+			if strings.HasPrefix(sec, "[") && strings.HasSuffix(sec, "]") {
+				inCore = strings.EqualFold(strings.TrimSpace(sec[1:len(sec)-1]), "core")
+			} else {
+				inCore = false
+			}
+			continue
+		}
+		if !inCore {
+			continue
+		}
+		eqIdx := strings.IndexByte(trimmed, '=')
+		if eqIdx < 0 {
+			continue
+		}
+		key := strings.TrimSpace(trimmed[:eqIdx])
+		if !strings.EqualFold(key, "hooksPath") {
+			continue
+		}
+		val := strings.TrimSpace(stripGitConfigComment(strings.TrimSpace(trimmed[eqIdx+1:])))
+		hooksPath = unquoteGitConfigValue(val)
+	}
+
+	if err := scanner.Err(); err != nil {
+		return ""
+	}
+	return hooksPath
+}
+
+// stripGitConfigComment removes unquoted inline # or ; comments from a Git config value or header.
+func stripGitConfigComment(s string) string {
+	var quote byte
+	escaped := false
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if escaped {
+			escaped = false
+			continue
+		}
+		if c == '\\' && quote != '\'' {
+			escaped = true
+			continue
+		}
+		if quote != 0 {
+			if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		if c == '"' || c == '\'' {
+			quote = c
+			continue
+		}
+		if c == '#' || c == ';' {
+			return s[:i]
+		}
+	}
+	return s
+}
+
+// unquoteGitConfigValue strips matching outer quotes and simple backslash escapes from a Git config value.
+func unquoteGitConfigValue(s string) string {
+	if len(s) < 2 {
+		return s
+	}
+	quote := s[0]
+	if (quote != '"' && quote != '\'') || s[len(s)-1] != quote {
+		return s
+	}
+	inner := s[1 : len(s)-1]
+	if quote == '\'' {
+		return inner
+	}
+	var b strings.Builder
+	b.Grow(len(inner))
+	for i := 0; i < len(inner); i++ {
+		if inner[i] == '\\' && i+1 < len(inner) {
+			i++
+		}
+		b.WriteByte(inner[i])
+	}
+	return b.String()
 }
 
 // getFileOwnerUID extracts the numeric owner UID from FileInfo's underlying stat structure.
@@ -180,31 +395,40 @@ func auditGitHookFiles(candidatePath, hooksDir string, repoOwnerUID int, userCtx
 	return results
 }
 
-// auditGitRepoCandidate audits a single candidate directory as a standard or bare Git repository.
-func auditGitRepoCandidate(candidatePath string, userCtx *UserContext) []GitHookResult {
+// auditGitRepoCandidateWithVisited audits candidatePath and deduplicates already-inspected gitDirs via visitedRepos.
+func auditGitRepoCandidateWithVisited(candidatePath string, userCtx *UserContext, visitedRepos map[dirIdentity]bool) ([]GitHookResult, bool) {
 	if userCtx == nil {
-		return nil
+		return nil, false
 	}
 
 	gitDir, isBare, ok := resolveGitRepoDir(candidatePath)
 	if !ok {
-		return nil
+		return nil, false
 	}
 
 	gInfo, err := os.Stat(gitDir)
 	if err != nil {
-		return nil
+		return nil, isBare
+	}
+
+	if visitedRepos != nil {
+		if id, idOK := getDirIdentity(gInfo); idOK {
+			if visitedRepos[id] {
+				return nil, isBare
+			}
+			visitedRepos[id] = true
+		}
 	}
 
 	repoOwnerUID, ok := getFileOwnerUID(gInfo)
 	if !ok || repoOwnerUID == userCtx.UID {
-		return nil
+		return nil, isBare
 	}
 
-	hooksDir := filepath.Join(gitDir, "hooks")
+	hooksDir := resolveGitHooksDir(candidatePath, gitDir)
 	hkInfo, err := os.Stat(hooksDir)
-	if err != nil {
-		return nil
+	if err != nil || !hkInfo.IsDir() {
+		return nil, isBare
 	}
 
 	var results []GitHookResult
@@ -213,5 +437,5 @@ func auditGitRepoCandidate(candidatePath string, userCtx *UserContext) []GitHook
 	}
 
 	results = append(results, auditGitHookFiles(candidatePath, hooksDir, repoOwnerUID, userCtx)...)
-	return results
+	return results, isBare
 }

@@ -605,6 +605,8 @@ func TestLogrotateDecomposedHelpers(t *testing.T) {
 	t.Run("T3.0.4_BuildResultClassifiers_Table", testLogrotateResultBuildersT304)
 	t.Run("T3.0.4_T3.1.C3_FileWritableAndFindScripts_Table", testLogrotateWritableHelpersT304)
 	t.Run("T3.0.4_T3.1.C3_AuditLogrotateConfig_Table", testLogrotateAuditConfigT31C3)
+	t.Run("T3.1.C3_ParsePostrotateScripts_WrappersAndMultiLine", testLogrotateWrappersAndMultiLine)
+	t.Run("T3.1.C3_ScanLogrotateInternal_E2E", testLogrotateInternalE2E)
 }
 
 func testLogrotateParserT301(t *testing.T) {
@@ -883,5 +885,134 @@ func testLogrotateAuditConfigT31C3(t *testing.T) {
 				t.Errorf("IsWritable = %v, want %v", got.IsWritable, tc.wantWrite)
 			}
 		})
+	}
+}
+
+func testLogrotateWrappersAndMultiLine(t *testing.T) {
+	cases := []struct {
+		name  string
+		input string
+		want  []string
+	}{
+		{
+			name:  "sh wrapper with absolute script",
+			input: "postrotate\n  sh /tmp/hook.sh\nendscript\n",
+			want:  []string{"/tmp/hook.sh"},
+		},
+		{
+			name:  "bash wrapper with flags and script args",
+			input: "prerotate\n  /bin/bash -e /tmp/pre_hook.sh --reload /var/log/app.log\nendscript\n",
+			want:  []string{"/tmp/pre_hook.sh"},
+		},
+		{
+			name:  "bash -c quoted script with args",
+			input: "postrotate\n  /bin/bash -c \"/tmp/quoted_hook.sh --flag\"\nendscript\n",
+			want:  []string{"/tmp/quoted_hook.sh"},
+		},
+		{
+			name:  "bash -c chained && commands",
+			input: "firstaction\n  /bin/bash -c '/tmp/first.sh && sh /tmp/second.sh'\nendscript\n",
+			want:  []string{"/tmp/first.sh", "/tmp/second.sh"},
+		},
+		{
+			name:  "env wrapper direct and nested interpreter",
+			input: "lastaction\n  /usr/bin/env -i PATH=/usr/bin /tmp/env_direct.sh\n  env python3 -u /tmp/cleanup.py /var/log/a.log\nendscript\n",
+			want:  []string{"/tmp/env_direct.sh", "/tmp/cleanup.py"},
+		},
+		{
+			name:  "env -C chdir flag does not treat dir as script",
+			input: "postrotate\n  /usr/bin/env -C /tmp /usr/local/bin/worker.sh\nendscript\n",
+			want:  []string{"/usr/local/bin/worker.sh"},
+		},
+		{
+			name:  "multiline backslash continuation with wrapper",
+			input: "postrotate\n  /bin/bash \\\n    -e \\\n    /tmp/continued_hook.sh \\\n    --verbose\nendscript\n",
+			want:  []string{"/tmp/continued_hook.sh"},
+		},
+		{
+			name:  "logical && chaining across multiple commands",
+			input: "postrotate\n  sh /tmp/a.sh && /usr/local/bin/b.sh --ok\nendscript\n",
+			want:  []string{"/tmp/a.sh", "/usr/local/bin/b.sh"},
+		},
+		{
+			name:  "negative boundaries: relative wrapper arg, python -c, bash -c with shell ops",
+			input: "postrotate\n  sh relative.sh /var/log/app.log\n  python3 -c \"import os\"\n  /bin/bash -c \"kill -HUP $(cat /run/app.pid)\"\n  /bin/bash -c \"echo hi > /tmp/out\"\n  /tmp/bg.sh &\nendscript\n",
+			want:  nil,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := parsePostrotateScripts(strings.NewReader(tc.input))
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("parsePostrotateScripts() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func testLogrotateInternalE2E(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("skipping DAC read-only vs writable temp-dir E2E test when running as root")
+	}
+
+	tmpDir := t.TempDir()
+	mainConf := filepath.Join(tmpDir, "logrotate.conf")
+	dropDir := filepath.Join(tmpDir, "logrotate.d")
+	if err := os.MkdirAll(filepath.Join(dropDir, "subdir"), 0755); err != nil {
+		t.Fatalf("failed to create drop-in subdir: %v", err)
+	}
+
+	// Main config is writable (CRITICAL)
+	createGoldenFile(t, mainConf, "/var/log/main.log {\n  daily\n}\n", 0666)
+
+	// Scripts
+	vulnSh := filepath.Join(tmpDir, "scripts", "hook_sh.sh")
+	vulnBash := filepath.Join(tmpDir, "scripts", "hook_bash.sh")
+	safeSh := filepath.Join(tmpDir, "scripts", "safe.sh")
+	createGoldenFile(t, vulnSh, "#!/bin/sh\n", 0777)
+	createGoldenFile(t, vulnBash, "#!/bin/bash\n", 0777)
+	createGoldenFile(t, safeSh, "#!/bin/sh\n", 0555)
+
+	// Read-only drop-in config invoking writable script via `sh <path>` (HIGH)
+	cfgSh := filepath.Join(dropDir, "01-sh-wrapper")
+	createGoldenFile(t, cfgSh, fmt.Sprintf("/var/log/sh.log {\n  postrotate\n    sh %s\n  endscript\n}\n", vulnSh), 0444)
+
+	// Read-only drop-in config invoking writable script via multiline `/bin/bash \` (HIGH)
+	cfgBash := filepath.Join(dropDir, "02-bash-multiline")
+	createGoldenFile(t, cfgBash, fmt.Sprintf("/var/log/bash.log {\n  prerotate\n    /bin/bash \\\n      %s \\\n      --reload\n  endscript\n}\n", vulnBash), 0444)
+
+	// Read-only drop-in config invoking non-writable script via env (not reported)
+	cfgSafe := filepath.Join(dropDir, "03-safe-env")
+	createGoldenFile(t, cfgSafe, fmt.Sprintf("/var/log/safe.log {\n  postrotate\n    /usr/bin/env %s\n  endscript\n}\n", safeSh), 0444)
+
+	// Verify collectLogrotateConfigsFrom ignores subdirectories and includes mainConf + drop-in files
+	collected := collectLogrotateConfigsFrom(mainConf, dropDir)
+	wantCollected := []string{mainConf, cfgSh, cfgBash, cfgSafe}
+	if !reflect.DeepEqual(collected, wantCollected) {
+		t.Fatalf("collectLogrotateConfigsFrom() = %v, want %v", collected, wantCollected)
+	}
+
+	// Verify missing paths return empty slice cleanly
+	if empty := collectLogrotateConfigsFrom(filepath.Join(tmpDir, "missing.conf"), filepath.Join(tmpDir, "missing.d")); len(empty) != 0 {
+		t.Errorf("expected 0 configs for missing paths, got %v", empty)
+	}
+
+	results, err := scanLogrotateInternal(mainConf, dropDir)
+	if err != nil {
+		t.Fatalf("scanLogrotateInternal returned error: %v", err)
+	}
+	if len(results) != 3 {
+		t.Fatalf("expected 3 findings, got %d: %+v", len(results), results)
+	}
+
+	if results[0].ConfigPath != mainConf || results[0].RiskLevel != "CRITICAL" || !results[0].IsWritable {
+		t.Errorf("unexpected finding[0]: %+v", results[0])
+	}
+	if results[1].ConfigPath != cfgSh || results[1].RiskLevel != "HIGH" || !reflect.DeepEqual(results[1].PostrotatePaths, []string{vulnSh}) {
+		t.Errorf("unexpected finding[1]: %+v", results[1])
+	}
+	if results[2].ConfigPath != cfgBash || results[2].RiskLevel != "HIGH" || !reflect.DeepEqual(results[2].PostrotatePaths, []string{vulnBash}) {
+		t.Errorf("unexpected finding[2]: %+v", results[2])
 	}
 }

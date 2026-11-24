@@ -30,18 +30,25 @@ var cronDangerousEnvVars = []string{"LD_PRELOAD", "LD_LIBRARY_PATH", "PATH", "SH
 
 // ScanCronJobs analyzes time-based execution for vulnerabilities
 func ScanCronJobs() ([]CronJobResult, error) {
-	var results []CronJobResult
-	userCtx := GetUserContext()
-	if userCtx == nil {
-		return results, nil
-	}
-	uid := userCtx.UID
-
 	// Search standard cron paths: /etc/crontab, /etc/cron.d,
 	// Debian/Ubuntu (/var/spool/cron/crontabs), and RHEL/CentOS/Fedora (/var/spool/cron)
-	cronPaths := []string{"/etc/crontab", "/etc/cron.d", "/var/spool/cron", "/var/spool/cron/crontabs"}
-	seenFiles := make(map[string]bool)
+	return scanCronJobsInternal([]string{
+		"/etc/crontab",
+		"/etc/cron.d",
+		"/var/spool/cron",
+		"/var/spool/cron/crontabs",
+	})
+}
 
+// scanCronJobsInternal scans the given crontab files and directories for dangerous
+// or root-owned cron jobs.
+func scanCronJobsInternal(cronPaths []string) ([]CronJobResult, error) {
+	var results []CronJobResult
+	if GetUserContext() == nil {
+		return results, nil
+	}
+
+	seenFiles := make(map[string]bool)
 	for _, path := range cronPaths {
 		info, err := os.Stat(path)
 		if err != nil {
@@ -55,21 +62,21 @@ func ScanCronJobs() ([]CronJobResult, error) {
 					targetPath := filepath.Join(path, entry.Name())
 					if !seenFiles[targetPath] {
 						seenFiles[targetPath] = true
-						results = append(results, parseFile(targetPath, uid)...)
+						results = append(results, parseFile(targetPath)...)
 					}
 				}
 			}
 		} else {
 			if !seenFiles[path] {
 				seenFiles[path] = true
-				results = append(results, parseFile(path, uid)...)
+				results = append(results, parseFile(path)...)
 			}
 		}
 	}
 	return results, nil
 }
 
-func parseFile(filePath string, currentUID int) []CronJobResult {
+func parseFile(filePath string) []CronJobResult {
 	var results []CronJobResult
 	file, err := os.Open(filePath)
 	if err != nil {
@@ -131,7 +138,7 @@ func parseFile(filePath string, currentUID int) []CronJobResult {
 			continue
 		}
 
-		res := analyzeCronLine(line, filePath, currentUID)
+		res := analyzeCronLine(line, filePath)
 		if res != nil {
 			results = append(results, *res)
 		}
@@ -253,10 +260,32 @@ func extractCronSubCmdTarget(sub string, workingDir *string) (cronExtractedTarge
 	}, true
 }
 
+// stripCronStdinData truncates a cron command at the first unescaped '%' (which
+// begins stdin data in cron) and unescapes '\%' sequences to literal '%'.
+func stripCronStdinData(command string) string {
+	if !strings.ContainsRune(command, '%') {
+		return command
+	}
+	var b strings.Builder
+	b.Grow(len(command))
+	for i := 0; i < len(command); i++ {
+		if command[i] == '\\' && i+1 < len(command) && command[i+1] == '%' {
+			b.WriteByte('%')
+			i++
+			continue
+		}
+		if command[i] == '%' {
+			break
+		}
+		b.WriteByte(command[i])
+	}
+	return b.String()
+}
+
 // extractCronTargets splits a cron command on shell chaining operators and extracts
 // each subcommand's resolved target path, working directory, and sudo usage.
 func extractCronTargets(command string) []cronExtractedTarget {
-	cmdNormalized := command
+	cmdNormalized := stripCronStdinData(command)
 	for _, op := range []string{"&&", "||", ";", "|"} {
 		cmdNormalized = strings.ReplaceAll(cmdNormalized, op, "\n")
 	}
@@ -272,6 +301,24 @@ func extractCronTargets(command string) []cronExtractedTarget {
 	return targets
 }
 
+// cronSpecialSchedules lists Vixie/POSIX cron special schedule nicknames.
+var cronSpecialSchedules = map[string]bool{
+	"@reboot":   true,
+	"@yearly":   true,
+	"@annually": true,
+	"@monthly":  true,
+	"@weekly":   true,
+	"@daily":    true,
+	"@midnight": true,
+	"@hourly":   true,
+}
+
+// isUserCrontabPath reports whether filePath resides under a user crontab spool directory.
+func isUserCrontabPath(filePath string) bool {
+	slashed := filepath.ToSlash(filePath)
+	return strings.HasPrefix(slashed, "/var/spool/cron/") || strings.Contains(slashed, "/var/spool/cron/")
+}
+
 // parseCronJobOwnerAndCommand extracts the job owner and command string from
 // tokenized crontab fields, defaulting to root when field 6 is not a valid user.
 func parseCronJobOwnerAndCommand(fields []string) (jobOwner, command string) {
@@ -279,6 +326,35 @@ func parseCronJobOwnerAndCommand(fields []string) (jobOwner, command string) {
 		return fields[5], strings.Join(fields[6:], " ")
 	}
 	return "root", strings.Join(fields[5:], " ")
+}
+
+// parseCronScheduleAndCommand parses either a special @schedule line or a standard
+// 5-field cron line into schedule, jobOwner, and command.
+func parseCronScheduleAndCommand(fields []string, filePath string) (schedule, jobOwner, command string, ok bool) {
+	if len(fields) == 0 {
+		return "", "", "", false
+	}
+	if cronSpecialSchedules[strings.ToLower(fields[0])] {
+		if isUserCrontabPath(filePath) {
+			if len(fields) < 2 {
+				return "", "", "", false
+			}
+			owner := filepath.Base(filePath)
+			if owner == "" || owner == "." || owner == "/" {
+				owner = "root"
+			}
+			return fields[0], owner, strings.Join(fields[1:], " "), true
+		}
+		if len(fields) < 3 {
+			return "", "", "", false
+		}
+		return fields[0], fields[1], strings.Join(fields[2:], " "), true
+	}
+	if len(fields) < 6 {
+		return "", "", "", false
+	}
+	jobOwner, command = parseCronJobOwnerAndCommand(fields)
+	return strings.Join(fields[0:5], " "), jobOwner, command, true
 }
 
 // classifySuspiciousRootCron checks a root cron target for anomalous patterns
@@ -376,21 +452,22 @@ func detectCronWildcardInjection(command string) (string, bool) {
 
 // analyzeCronLine parses a single crontab job line, evaluates target and wildcard risks,
 // and returns a CronJobResult for root or dangerous jobs.
-func analyzeCronLine(line string, filePath string, currentUID int) *CronJobResult {
+func analyzeCronLine(line string, filePath string) *CronJobResult {
 	fields := strings.Fields(line)
-	if len(fields) < 6 {
+	schedule, jobOwner, command, ok := parseCronScheduleAndCommand(fields, filePath)
+	if !ok {
 		return nil
 	}
 
-	jobOwner, command := parseCronJobOwnerAndCommand(fields)
 	isRoot := jobOwner == "root" || jobOwner == "0"
 	isDangerous := false
 	riskLevel := "INFO"
 	reason := ""
 
+	execCmd := stripCronStdinData(command)
 	userCtx := GetUserContext()
 	for _, tgt := range extractCronTargets(command) {
-		if rl, rsn, dang := evaluateCronTargetRisk(tgt, command, isRoot, userCtx); dang {
+		if rl, rsn, dang := evaluateCronTargetRisk(tgt, execCmd, isRoot, userCtx); dang {
 			riskLevel = rl
 			reason = rsn
 			isDangerous = true
@@ -399,7 +476,7 @@ func analyzeCronLine(line string, filePath string, currentUID int) *CronJobResul
 	}
 
 	if !isDangerous {
-		if rsn, ok := detectCronWildcardInjection(command); ok {
+		if rsn, ok := detectCronWildcardInjection(execCmd); ok {
 			isDangerous = true
 			riskLevel = "CRITICAL"
 			reason = rsn
@@ -416,7 +493,7 @@ func analyzeCronLine(line string, filePath string, currentUID int) *CronJobResul
 	}
 	return &CronJobResult{
 		Owner:           jobOwner,
-		Schedule:        strings.Join(fields[0:5], " "),
+		Schedule:        schedule,
 		Command:         command,
 		IsRootJob:       isRoot,
 		IsPrivilegedJob: isRoot,
@@ -429,23 +506,25 @@ func analyzeCronLine(line string, filePath string, currentUID int) *CronJobResul
 	}
 }
 
-// ScanAnacronWritability checks if /etc/anacrontab is writable (B4).
-// Anacrontab defines delayed root jobs — writable file allows code execution as root.
-func ScanAnacronWritability() ([]WriteableResult, error) {
+// scanAnacronWritabilityInternal checks whether the given anacrontab file is writable.
+func scanAnacronWritabilityInternal(anacronPath string) []WriteableResult {
 	var results []WriteableResult
 	ctx := GetUserContext()
+	if ctx == nil {
+		return results
+	}
 
-	info, err := os.Stat("/etc/anacrontab")
+	info, err := os.Stat(anacronPath)
 	if err != nil {
-		return results, nil
+		return results
 	}
 	stat, ok := info.Sys().(*syscall.Stat_t)
 	if !ok {
-		return results, nil
+		return results
 	}
 	if ctx.CanWrite(int(stat.Uid), int(stat.Gid), stat.Mode) {
 		results = append(results, WriteableResult{
-			Path:            "/etc/anacrontab",
+			Path:            anacronPath,
 			OwnerUID:        int(stat.Uid),
 			CurrentUserOwns: ctx.UID == int(stat.Uid),
 			IsExecutable:    false,
@@ -455,7 +534,13 @@ func ScanAnacronWritability() ([]WriteableResult, error) {
 			Reason:          "Anacrontab is writable. Inject or modify delayed root jobs for privilege escalation.",
 		})
 	}
-	return results, nil
+	return results
+}
+
+// ScanAnacronWritability checks if /etc/anacrontab is writable (B4).
+// Anacrontab defines delayed root jobs — writable file allows code execution as root.
+func ScanAnacronWritability() ([]WriteableResult, error) {
+	return scanAnacronWritabilityInternal("/etc/anacrontab"), nil
 }
 
 // isSystemdPathWritable checks whether fpath (following symlinks via os.Stat) is
@@ -482,6 +567,26 @@ func isSystemdPathWritable(fpath string, userCtx *UserContext) (bool, string) {
 		return true, "group-writeable"
 	}
 	return false, ""
+}
+
+// extractFirstExecToken extracts the first command token from a systemd ExecStart*
+// command line after modifiers have been stripped, supporting quoted paths with spaces.
+func extractFirstExecToken(cmdLine string) string {
+	cmdLine = strings.TrimSpace(cmdLine)
+	if cmdLine == "" {
+		return ""
+	}
+	if cmdLine[0] == '"' || cmdLine[0] == '\'' {
+		quote := cmdLine[0]
+		if end := strings.IndexByte(cmdLine[1:], quote); end >= 0 {
+			return cmdLine[1 : 1+end]
+		}
+		return strings.TrimLeft(cmdLine, string(quote))
+	}
+	if fields := strings.Fields(cmdLine); len(fields) > 0 {
+		return fields[0]
+	}
+	return ""
 }
 
 // parseSystemdUnitExecTargets extracts absolute executable paths from ExecStart*,
@@ -517,9 +622,8 @@ func parseSystemdUnitExecTargets(r io.Reader) []string {
 
 		// Strip systemd modifiers (- ignore error, @ change argv0, + full privs, ! capabilities)
 		cmdLine = strings.TrimLeft(strings.TrimSpace(cmdLine), "-@+!")
-		fields := strings.Fields(cmdLine)
-		if len(fields) > 0 && strings.HasPrefix(fields[0], "/") {
-			targets = append(targets, fields[0])
+		if execTarget := extractFirstExecToken(cmdLine); strings.HasPrefix(execTarget, "/") {
+			targets = append(targets, execTarget)
 		}
 	}
 	return targets
@@ -582,6 +686,35 @@ func auditSystemdUnitEntry(p string, d os.DirEntry, userCtx *UserContext) []Syst
 	return results
 }
 
+// timerSkipDirNames lists heavy VCS/dependency/cache directory names pruned during timer walks.
+var timerSkipDirNames = map[string]bool{
+	".git":         true,
+	".svn":         true,
+	".hg":          true,
+	"node_modules": true,
+	"__pycache__":  true,
+	".cache":       true,
+	".venv":        true,
+	"venv":         true,
+}
+
+// shouldSkipTimerSubdir prunes heavy irrelevant directories during systemd unit
+// traversal while preserving /run and /run/systemd/system subdirectories.
+func shouldSkipTimerSubdir(p string) bool {
+	if timerSkipDirNames[filepath.Base(p)] {
+		return true
+	}
+	for _, ignore := range GlobalIgnoreDirs {
+		if ignore == "/run" {
+			continue
+		}
+		if p == ignore || strings.HasPrefix(p, ignore+"/") {
+			return true
+		}
+	}
+	return false
+}
+
 // scanSystemdTimersInternal scans the given systemd unit directories for writable
 // unit files, writable symlink targets, and writable service executables.
 func scanSystemdTimersInternal(systemdPaths []string) ([]SystemdTimerResult, error) {
@@ -595,7 +728,7 @@ func scanSystemdTimersInternal(systemdPaths []string) ([]SystemdTimerResult, err
 		if _, err := os.Stat(path); err != nil {
 			continue
 		}
-		for entry := range walkpool.Walk(context.Background(), path, poolWorkers(), nil) {
+		for entry := range walkpool.Walk(context.Background(), path, poolWorkers(), shouldSkipTimerSubdir) {
 			results = append(results, auditSystemdUnitEntry(entry.Path, entry.Entry, userCtx)...)
 		}
 	}

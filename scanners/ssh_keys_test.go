@@ -144,7 +144,8 @@ func testSSHKeysNegativeBoundary(t *testing.T) {
 
 	for _, tc := range testCases {
 		fi := mockStatFileInfo{sys: tc.stat}
-		if isWritableBy(fi, tc.uid, tc.gids) {
+		ctx := &UserContext{UID: tc.uid, GID: -1, GIDs: tc.gids}
+		if isWritableBy(fi, ctx) {
 			t.Errorf("expected isWritableBy == false for %s", tc.name)
 		}
 	}
@@ -251,59 +252,82 @@ func testSSHKeysSymlinkLoopAndDangling(t *testing.T) {
 	}
 }
 
-// testSSHKeysDACCombinations characterizes isWritableBy DAC evaluation (T0.5.9).
+// testSSHKeysDACCombinations verifies isWritableBy POSIX DAC evaluation via UserContext.CanWrite (T0.5.9).
 func testSSHKeysDACCombinations(t *testing.T) {
+	ctx1000 := &UserContext{UID: 1000, GID: -1, GIDs: map[int]bool{1000: true}}
+	if isWritableBy(nil, ctx1000) {
+		t.Errorf("expected isWritableBy == false when FileInfo is nil")
+	}
+
+	fiOwnerWrite := mockStatFileInfo{
+		sys: &syscall.Stat_t{Uid: 1000, Gid: 2000, Mode: syscall.S_IWUSR},
+	}
+	if isWritableBy(fiOwnerWrite, nil) {
+		t.Errorf("expected isWritableBy == false when UserContext is nil")
+	}
+
 	// Guard verification: non-*syscall.Stat_t Sys() returns false
 	fiNil := mockStatFileInfo{sys: nil}
-	if isWritableBy(fiNil, 1000, map[int]bool{1000: true}) {
+	if isWritableBy(fiNil, ctx1000) {
 		t.Errorf("expected isWritableBy == false when Sys() is nil")
 	}
 
 	fiString := mockStatFileInfo{sys: "not-a-stat"}
-	if isWritableBy(fiString, 1000, map[int]bool{1000: true}) {
+	if isWritableBy(fiString, ctx1000) {
 		t.Errorf("expected isWritableBy == false when Sys() is not *syscall.Stat_t")
 	}
 
 	// Owner match with S_IWUSR
-	fiOwnerWrite := mockStatFileInfo{
-		sys: &syscall.Stat_t{Uid: 1000, Gid: 2000, Mode: syscall.S_IWUSR},
-	}
-	if !isWritableBy(fiOwnerWrite, 1000, map[int]bool{2000: false}) {
+	if !isWritableBy(fiOwnerWrite, &UserContext{UID: 1000, GID: -1, GIDs: map[int]bool{2000: false}}) {
 		t.Errorf("expected isWritableBy == true for owner match with S_IWUSR")
 	}
 
-	// Group match with S_IWGRP
+	// Group match via GIDs and primary GID with S_IWGRP
 	fiGroupWrite := mockStatFileInfo{
 		sys: &syscall.Stat_t{Uid: 5000, Gid: 2000, Mode: syscall.S_IWGRP},
 	}
-	if !isWritableBy(fiGroupWrite, 1000, map[int]bool{2000: true}) {
-		t.Errorf("expected isWritableBy == true for group match with S_IWGRP")
+	if !isWritableBy(fiGroupWrite, &UserContext{UID: 1000, GID: -1, GIDs: map[int]bool{2000: true}}) {
+		t.Errorf("expected isWritableBy == true for supplementary group match with S_IWGRP")
+	}
+	if !isWritableBy(fiGroupWrite, &UserContext{UID: 1000, GID: 2000, GIDs: map[int]bool{}}) {
+		t.Errorf("expected isWritableBy == true for primary GID match with S_IWGRP")
 	}
 
 	// Group non-match with S_IWGRP
-	if isWritableBy(fiGroupWrite, 1000, map[int]bool{2000: false}) {
+	if isWritableBy(fiGroupWrite, &UserContext{UID: 1000, GID: -1, GIDs: map[int]bool{2000: false}}) {
 		t.Errorf("expected isWritableBy == false for group non-match with S_IWGRP")
 	}
 
-	// World-writable S_IWOTH
+	// Group match without S_IWGRP must deny even if S_IWOTH is set (POSIX DAC precedence)
+	fiGroupWorldOnly := mockStatFileInfo{
+		sys: &syscall.Stat_t{Uid: 5000, Gid: 2000, Mode: syscall.S_IWOTH},
+	}
+	if isWritableBy(fiGroupWorldOnly, &UserContext{UID: 1000, GID: -1, GIDs: map[int]bool{2000: true}}) {
+		t.Errorf("expected isWritableBy == false for group match with 0002 (POSIX DAC group short-circuit)")
+	}
+
+	// World-writable S_IWOTH when neither owner nor group matches
 	fiWorldWrite := mockStatFileInfo{
 		sys: &syscall.Stat_t{Uid: 5000, Gid: 5000, Mode: syscall.S_IWOTH},
 	}
-	if !isWritableBy(fiWorldWrite, 1000, map[int]bool{2000: false}) {
+	if !isWritableBy(fiWorldWrite, &UserContext{UID: 1000, GID: -1, GIDs: map[int]bool{2000: false}}) {
 		t.Errorf("expected isWritableBy == true for world-writable S_IWOTH")
 	}
 
-	// Pre-M12 Characterization Gap:
-	// Under POSIX DAC precedence, if uid == stat.Uid, only owner permission bits apply;
-	// if S_IWUSR is not set, write access must be denied even if S_IWOTH is set.
-	// However, scanners/ssh_keys.go isWritableBy falls through to check S_IWOTH,
-	// returning true. This test pins this legacy behavior for M11 characterization
-	// before migration to UserContext.CanWrite in M12.
+	// Strict POSIX DAC precedence: owner-owned 0002 must return false (S_IWUSR unset)
 	fiOwnerWorldOnly := mockStatFileInfo{
 		sys: &syscall.Stat_t{Uid: 1000, Gid: 5000, Mode: syscall.S_IWOTH},
 	}
-	if !isWritableBy(fiOwnerWorldOnly, 1000, map[int]bool{}) {
-		t.Errorf("expected isWritableBy == true for owner with 0002 due to legacy S_IWOTH fallthrough")
+	if isWritableBy(fiOwnerWorldOnly, &UserContext{UID: 1000, GID: -1, GIDs: map[int]bool{}}) {
+		t.Errorf("expected isWritableBy == false for owner with 0002 under strict POSIX DAC precedence")
+	}
+
+	// Root (UID == 0) override on 0000 file
+	fiNoPerms := mockStatFileInfo{
+		sys: &syscall.Stat_t{Uid: 5000, Gid: 5000, Mode: 0},
+	}
+	if !isWritableBy(fiNoPerms, &UserContext{UID: 0, GID: 0, GIDs: map[int]bool{0: true}}) {
+		t.Errorf("expected isWritableBy == true for UID 0 root override")
 	}
 }
 
@@ -397,7 +421,11 @@ func TestCountAuthorizedKeys(t *testing.T) {
 		{name: "comments_and_blanks", input: strings.NewReader("# comment\n\n   \n# ssh-rsa fake\n"), want: 0},
 		{name: "crlf_mixed_keys", input: strings.NewReader("ssh-rsa AAAAB3 user1\r\necdsa-sha2-nistp256 BBBB user2\r\n"), want: 2},
 		{name: "rsa_ed25519_ecdsa", input: strings.NewReader("ssh-rsa A\nssh-ed25519 B\necdsa-sha2-nistp256 C\n"), want: 3},
-		{name: "command_option_prefix", input: strings.NewReader("command=\"/bin/false\" ssh-rsa AAAA user\n"), want: 0},
+		{name: "command_option_prefix", input: strings.NewReader("command=\"/bin/false\" ssh-rsa AAAA user\n"), want: 1},
+		{name: "command_option_quoted_spaces", input: strings.NewReader("command=\"/bin/echo hello world\",no-pty,restrict ssh-ed25519 AAAA user\n"), want: 1},
+		{name: "command_option_escaped_quotes", input: strings.NewReader("from=\"10.0.0.1\",command=\"echo \\\"hi there\\\"\" ssh-rsa AAAA user\n"), want: 1},
+		{name: "sk_security_keys", input: strings.NewReader("sk-ssh-ed25519@openssh.com AAAA user\nsk-ecdsa-sha2-nistp256@openssh.com BBBB user\n"), want: 2},
+		{name: "invalid_negative_boundaries", input: strings.NewReader("# command=\"/bin/false\" ssh-rsa AAAA\ncommand=\"/bin/false\"\ncommand=\"unterminated ssh-rsa AAAA\ncommand=\"/bin/false\" invalid-algo AAAA\nssh-rsa\ncommand=\"/bin/false\" ssh-ed25519   \n"), want: 0},
 		{name: "over_64k_line_before_key", input: strings.NewReader(longComment + "ssh-ed25519 CCC user\n"), want: 1},
 		{name: "non_utf8_and_nul", input: strings.NewReader("ssh-ed25519 \xff\x00BBB user\n"), want: 1},
 	}

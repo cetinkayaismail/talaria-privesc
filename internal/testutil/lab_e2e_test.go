@@ -150,8 +150,12 @@ func TestT0_7_1_T0_7_2_StoredLabBaselinesValidAndNormalized(t *testing.T) {
 		}
 		if tc.prefix == "user_report" {
 			normJSON, err := NormalizeE2EJSON(rawJSON)
-			if err != nil || !bytes.Equal(rawJSON, normJSON) {
-				t.Fatalf("%s: %s is not in canonical normalized form", tc.testID, jsonPath)
+			if err != nil {
+				t.Fatalf("%s: NormalizeE2EJSON %s: %v", tc.testID, jsonPath, err)
+			}
+			idemJSON, err := NormalizeE2EJSON(normJSON)
+			if err != nil || !bytes.Equal(normJSON, idemJSON) {
+				t.Fatalf("%s: %s normalized JSON is not idempotent", tc.testID, jsonPath)
 			}
 		}
 
@@ -171,7 +175,8 @@ func TestT0_7_1_T0_7_2_StoredLabBaselinesValidAndNormalized(t *testing.T) {
 			t.Fatalf("%s: read %s: %v", tc.testID, txtPath, err)
 		}
 		normTxt := NormalizeE2EText(string(rawTxt))
-		if string(rawTxt) != normTxt || !strings.Contains(normTxt, "Summary Counts:") {
+		idemTxt := NormalizeE2EText(normTxt)
+		if normTxt != idemTxt || !strings.Contains(normTxt, "Summary Counts:") || !strings.Contains(string(rawTxt), NormalizedScanTime) {
 			t.Fatalf("%s: %s is not in canonical normalized form", tc.testID, txtPath)
 		}
 	}
@@ -247,7 +252,18 @@ func verifyLabCaptureAgainstBaseline(t *testing.T, baseDir, captureDir string) {
 					role, ext, FormatLineDiff(string(r1), string(r2)))
 			}
 			basePath := filepath.Join(baseDir, fmt.Sprintf("%s_report.%s", role, ext))
-			AssertGoldenBytes(t, basePath, r1)
+			if UpdateGoldenEnabled() {
+				AssertGoldenBytes(t, basePath, r1)
+				continue
+			}
+			wantBase, err := normalizeCapturedFile(basePath, ext)
+			if err != nil {
+				t.Fatalf("normalize baseline %s: %v", basePath, err)
+			}
+			if !bytes.Equal(wantBase, r1) {
+				t.Fatalf("golden mismatch for %s (re-run with -update only if intentional):\n%s",
+					basePath, FormatLineDiff(string(wantBase), string(r1)))
+			}
 		}
 	}
 }
@@ -364,5 +380,168 @@ func TestT0_7_7_Tier1SuiteRunsWithoutDockerAndSeparatesDockerTests(t *testing.T)
 	if !strings.Contains(nightly, "schedule:") || !strings.Contains(nightly, "./scripts/lab_e2e.sh") {
 		t.Fatalf("T0.7.7: Tier-3 nightly workflow %s must schedule ./scripts/lab_e2e.sh", nightlyPath)
 	}
+}
+
+func TestNormalizeE2EHostEnvDiffClean(t *testing.T) {
+	makeJSON := func(kernelRel string, maxUserNS int, cve, sudoVer string, subuidCount int) []byte {
+		return []byte(fmt.Sprintf(`{
+  "scan_time": "2026-10-18T11:00:01Z",
+  "target_user": "root",
+  "target_scan_path": "/",
+  "audit_mode": true,
+  "vulnerabilities": [
+    {
+      "software": "Kernel",
+      "version": %q,
+      "full_output": %q,
+      "is_dangerous": true,
+      "vulnerabilities": [{"cve": %q, "name": "Copy Fail"}]
+    },
+    {
+      "software": "sudo",
+      "version": %q,
+      "full_output": %q,
+      "is_dangerous": true,
+      "vulnerabilities": [{"cve": "CVE-2021-3156", "name": "Baron Samedit"}]
+    }
+  ],
+  "subuid_results": [
+    {
+      "type": "subuid_allocation",
+      "target_user": "developer",
+      "start_id": 100000,
+      "count": %d,
+      "risk_level": "INFO",
+      "reason": "SubUID range allocated",
+      "is_dangerous": false
+    },
+    {
+      "type": "userns_max_allowed",
+      "target_user": "all",
+      "start_id": 0,
+      "count": %d,
+      "risk_level": "INFO",
+      "reason": "User namespaces allowed (max_user_namespaces=%d)",
+      "remediation": "sysctl -w user.max_user_namespaces=0",
+      "is_dangerous": false
+    }
+  ]
+}`, kernelRel, kernelRel, cve, sudoVer, sudoVer, subuidCount, maxUserNS, maxUserNS))
+	}
+
+	baseNorm, err := NormalizeE2EJSON(makeJSON("6.12.94+deb13-amd64", 62046, "CVE-2026-31431", "1.9.15", 65536))
+	if err != nil {
+		t.Fatalf("NormalizeE2EJSON baseline: %v", err)
+	}
+	hostNorm, err := NormalizeE2EJSON(makeJSON("6.12.117+deb13-amd64", 62045, "CVE-2026-31431", "1.9.15", 65536))
+	if err != nil {
+		t.Fatalf("NormalizeE2EJSON host: %v", err)
+	}
+	if !bytes.Equal(baseNorm, hostNorm) {
+		t.Fatalf("host-env JSON diff not normalized:\n%s", FormatLineDiff(string(baseNorm), string(hostNorm)))
+	}
+	var parsed models.ScanReport
+	if err := json.Unmarshal(baseNorm, &parsed); err != nil {
+		t.Fatalf("unmarshal normalized JSON: %v", err)
+	}
+	if len(parsed.Vulnerabilities) != 2 || parsed.Vulnerabilities[0].Version != NormalizedKernelRelease ||
+		parsed.Vulnerabilities[0].FullOutput != NormalizedKernelRelease {
+		t.Fatalf("expected normalized kernel placeholder in JSON output, got %+v", parsed.Vulnerabilities)
+	}
+	if len(parsed.SubUIDResults) != 2 || parsed.SubUIDResults[1].Count != 0 ||
+		parsed.SubUIDResults[1].Reason != "User namespaces allowed (max_user_namespaces="+NormalizedMaxUserNamespaces+")" {
+		t.Fatalf("expected normalized userns_max_allowed in JSON output, got %+v", parsed.SubUIDResults)
+	}
+	if parsed.SubUIDResults[0].Count != 65536 || parsed.SubUIDResults[1].Remediation != "sysctl -w user.max_user_namespaces=0" {
+		t.Fatalf("expected non-host-env subuid count and remediation preserved, got %+v", parsed.SubUIDResults)
+	}
+	idemNorm, err := NormalizeE2EJSON(baseNorm)
+	if err != nil || !bytes.Equal(baseNorm, idemNorm) {
+		t.Fatalf("NormalizeE2EJSON host-env output not idempotent")
+	}
+
+	// Real finding differences must NOT be masked.
+	for _, tc := range []struct {
+		name string
+		raw  []byte
+	}{
+		{"different_cve", makeJSON("6.12.117+deb13-amd64", 62045, "CVE-2026-99999", "1.9.15", 65536)},
+		{"different_sudo_version", makeJSON("6.12.117+deb13-amd64", 62045, "CVE-2026-31431", "1.9.16", 65536)},
+		{"different_subuid_count", makeJSON("6.12.117+deb13-amd64", 62045, "CVE-2026-31431", "1.9.15", 32768)},
+	} {
+		diffNorm, err := NormalizeE2EJSON(tc.raw)
+		if err != nil {
+			t.Fatalf("NormalizeE2EJSON %s: %v", tc.name, err)
+		}
+		if bytes.Equal(baseNorm, diffNorm) {
+			t.Fatalf("%s: real finding difference was masked by normalizer", tc.name)
+		}
+	}
+
+	makeText := func(kernelRel string, maxUserNS int, cve, sudoVer string) string {
+		return fmt.Sprintf(
+			"Talaria Scan Report\nScan Time: 2026-10-18T11:00:01Z\n\n"+
+				"=== System Vulnerabilities ===\n"+
+				"[INFO] %s — Copy Fail (Kernel %s) [Running inside container/CI]\n"+
+				"[CRITICAL] CVE-2021-3156 — Baron Samedit (sudo %s)\n\n"+
+				"=== Unprivileged Namespaces & SubUID ===\n"+
+				"[INFO] userns_max_allowed (all)\n  Reason: User namespaces allowed (max_user_namespaces=%d)\n\nSummary Counts:\n",
+			cve, kernelRel, sudoVer, maxUserNS,
+		)
+	}
+	txtBase := NormalizeE2EText(makeText("6.12.94+deb13-amd64", 62046, "CVE-2026-31431", "1.9.15"))
+	txtHost := NormalizeE2EText(makeText("6.12.117+deb13-amd64", 62045, "CVE-2026-31431", "1.9.15"))
+	if txtBase != txtHost {
+		t.Fatalf("host-env text diff not normalized:\n%s", FormatLineDiff(txtBase, txtHost))
+	}
+	if !strings.Contains(txtBase, "(Kernel "+NormalizedKernelRelease+")") ||
+		!strings.Contains(txtBase, "(max_user_namespaces="+NormalizedMaxUserNamespaces+")") {
+		t.Fatalf("expected normalized placeholders in text output:\n%s", txtBase)
+	}
+	if NormalizeE2EText(txtBase) != txtBase {
+		t.Fatalf("NormalizeE2EText host-env output not idempotent")
+	}
+	if txtBase == NormalizeE2EText(makeText("6.12.117+deb13-amd64", 62045, "CVE-2026-99999", "1.9.15")) {
+		t.Fatalf("real CVE difference in text report was masked")
+	}
+	if txtBase == NormalizeE2EText(makeText("6.12.117+deb13-amd64", 62045, "CVE-2026-31431", "1.9.16")) {
+		t.Fatalf("real non-Kernel version difference in text report was masked")
+	}
+}
+
+func TestVerifyLabCaptureAgainstBaselineHostEnvDiff(t *testing.T) {
+	baseDir := t.TempDir()
+	captureDir := t.TempDir()
+
+	writeFile := func(dir, name, content string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0600); err != nil {
+			t.Fatalf("write %s: %v", name, err)
+		}
+	}
+
+	writeFile(captureDir, "perms.txt", "root_json_run1:600\nuser_json_run1:600\n")
+	writeFile(captureDir, "walltimes.txt", "1.0\n1.1\n1.2\n")
+	if err := SaveLabWallTimeBaseline(filepath.Join(baseDir, "walltime_baseline.json"), ComputeWallTimeBaseline([]float64{1.0, 1.1, 1.2})); err != nil {
+		t.Fatalf("SaveLabWallTimeBaseline: %v", err)
+	}
+
+	jsonTmpl := `{"scan_time":"2026-10-18T11:00:01Z","target_user":%q,"target_scan_path":"/","audit_mode":true,"vulnerabilities":[{"software":"Kernel","version":%q,"full_output":%q,"is_dangerous":true,"vulnerabilities":[{"cve":"CVE-2026-31431","name":"Copy Fail"}]}],"subuid_results":[{"type":"userns_max_allowed","target_user":"all","start_id":0,"count":%d,"risk_level":"INFO","reason":"User namespaces allowed (max_user_namespaces=%d)","remediation":"sysctl -w user.max_user_namespaces=0","is_dangerous":false}]}`
+	sarifTmpl := `{"$schema":"https://schemastore.azurewebsites.net/schemas/json/sarif-2.1.0-rtm.5.json","version":"2.1.0","runs":[{"tool":{"driver":{"name":"Talaria"}},"invocations":[{"executionSuccessful":true,"startTimeUtc":"2026-10-18T11:00:01Z"}],"results":[]}]}`
+	txtTmpl := "Talaria Scan Report\nScan Time: 2026-10-18T11:00:01Z\n\n=== System Vulnerabilities ===\n[INFO] CVE-2026-31431 — Copy Fail (Kernel %s)\n\nSummary Counts:\n"
+
+	for _, role := range []string{"root", "user"} {
+		writeFile(baseDir, role+"_report.json", fmt.Sprintf(jsonTmpl, role, "6.12.94+deb13-amd64", "6.12.94+deb13-amd64", 62046, 62046))
+		writeFile(baseDir, role+"_report.sarif", sarifTmpl)
+		writeFile(baseDir, role+"_report.txt", fmt.Sprintf(txtTmpl, "6.12.94+deb13-amd64"))
+
+		for _, run := range []string{"run1", "run2"} {
+			writeFile(captureDir, fmt.Sprintf("%s_%s.json", role, run), fmt.Sprintf(jsonTmpl, role, "6.12.117+deb13-amd64", "6.12.117+deb13-amd64", 62045, 62045))
+			writeFile(captureDir, fmt.Sprintf("%s_%s.sarif", role, run), sarifTmpl)
+			writeFile(captureDir, fmt.Sprintf("%s_%s.txt", role, run), fmt.Sprintf(txtTmpl, "6.12.117+deb13-amd64"))
+		}
+	}
+
+	verifyLabCaptureAgainstBaseline(t, baseDir, captureDir)
 }
 

@@ -28,6 +28,16 @@ type pamTargetRef struct {
 	value string
 }
 
+// pamParsedConfig holds all target references, @include paths, and nullok state parsed from a PAM file.
+type pamParsedConfig struct {
+	refs      []pamTargetRef
+	includes  []string
+	hasNullok bool
+}
+
+// maxPAMIncludeDepth bounds recursive @include traversal in PAM configuration files.
+const maxPAMIncludeDepth = 8
+
 // Security module search directories on Linux
 var pamSecurityDirs = []string{
 	"/lib/security",
@@ -39,7 +49,7 @@ var pamSecurityDirs = []string{
 }
 
 // ScanPAM audits /etc/pam.d/ for writable PAM configuration files,
-// writable pam_exec scripts, writable pam_env files, and writable custom PAM modules (.so).
+// writable pam_exec scripts, writable pam_env files, writable custom PAM modules (.so), and nullok usage.
 func ScanPAM() ([]PAMResult, error) {
 	return scanPAMInternal("/etc/pam.d")
 }
@@ -54,33 +64,62 @@ func scanPAMInternal(pamDir string) ([]PAMResult, error) {
 		return results, fmt.Errorf("pam: read directory %s: %w", pamDir, err)
 	}
 
+	visited := make(map[string]bool, len(entries))
 	for _, entry := range entries {
 		if entry.IsDir() {
 			continue
 		}
-		results = append(results, auditPAMEntry(pamDir, entry, userCtx)...)
+		filePath := filepath.Join(pamDir, entry.Name())
+		results = append(results, auditPAMFile(pamDir, filePath, userCtx, visited, 0)...)
 	}
 
 	return results, nil
 }
 
-// auditPAMEntry inspects a single PAM configuration file for file writability and referenced target writability.
-func auditPAMEntry(pamDir string, entry os.DirEntry, userCtx *UserContext) []PAMResult {
-	var results []PAMResult
-	entryName := entry.Name()
-	filePath := filepath.Join(pamDir, entryName)
+// auditPAMFile inspects a single PAM configuration file and recursively audits @include targets with cycle and depth guarding.
+func auditPAMFile(pamDir, filePath string, userCtx *UserContext, visited map[string]bool, depth int) []PAMResult {
+	if depth > maxPAMIncludeDepth {
+		return nil
+	}
+	cleanPath := filepath.Clean(filePath)
+	if visited[cleanPath] || strings.HasPrefix(cleanPath, "/dev/") {
+		return nil
+	}
+	visited[cleanPath] = true
 
-	if isPAMPathWritable(filePath, userCtx) {
-		results = append(results, buildPAMConfigWritableResult(filePath))
+	info, err := os.Stat(cleanPath)
+	if err != nil || !info.Mode().IsRegular() {
+		return nil
+	}
+	if resolved, err := filepath.EvalSymlinks(cleanPath); err == nil {
+		if strings.HasPrefix(resolved, "/dev/") {
+			return nil
+		}
+		if resInfo, statErr := os.Stat(resolved); statErr != nil || !resInfo.Mode().IsRegular() {
+			return nil
+		}
+		if resolved != cleanPath {
+			if visited[resolved] {
+				return nil
+			}
+			visited[resolved] = true
+		}
 	}
 
-	file, err := os.Open(filePath)
+	var results []PAMResult
+	if isPAMFileInfoWritable(info, userCtx) {
+		results = append(results, buildPAMConfigWritableResult(cleanPath))
+	}
+
+	file, err := os.Open(cleanPath)
 	if err != nil {
 		return results
 	}
-	defer file.Close()
+	cfg := parsePAMConfig(file)
+	file.Close()
 
-	for _, ref := range parsePAMConfigRefs(file) {
+	entryName := filepath.Base(cleanPath)
+	for _, ref := range cfg.refs {
 		switch ref.kind {
 		case pamTargetExec:
 			if isPAMPathWritable(ref.value, userCtx) {
@@ -97,7 +136,35 @@ func auditPAMEntry(pamDir string, entry os.DirEntry, userCtx *UserContext) []PAM
 		}
 	}
 
+	if cfg.hasNullok {
+		results = append(results, buildPAMNullokResult(cleanPath))
+	}
+
+	for _, inc := range cfg.includes {
+		incPath := inc
+		if !filepath.IsAbs(incPath) {
+			incPath = filepath.Join(pamDir, incPath)
+		}
+		results = append(results, auditPAMFile(pamDir, incPath, userCtx, visited, depth+1)...)
+	}
+
 	return results
+}
+
+// parsePAMConfig parses module/script/env refs, @include directives, and nullok usage from a PAM stream.
+func parsePAMConfig(r io.Reader) pamParsedConfig {
+	var cfg pamParsedConfig
+	for _, line := range readPAMLogicalLines(r) {
+		if inc, ok := parsePAMIncludeLine(line); ok {
+			cfg.includes = append(cfg.includes, inc)
+			continue
+		}
+		cfg.refs = append(cfg.refs, parsePAMLineRefs(line)...)
+		if !cfg.hasNullok && hasPAMNullokToken(line) {
+			cfg.hasNullok = true
+		}
+	}
+	return cfg
 }
 
 // parsePAMConfigRefs reads a PAM configuration stream and extracts all target references line by line.
@@ -107,11 +174,95 @@ func parsePAMConfigRefs(r io.Reader) []pamTargetRef {
 	}
 
 	var refs []pamTargetRef
-	scanner := newLineScanner(r)
-	for scanner.Scan() {
-		refs = append(refs, parsePAMLineRefs(scanner.Text())...)
+	for _, line := range readPAMLogicalLines(r) {
+		if _, ok := parsePAMIncludeLine(line); ok {
+			continue
+		}
+		refs = append(refs, parsePAMLineRefs(line)...)
 	}
 	return refs
+}
+
+// readPAMLogicalLines reads a PAM stream, ignoring comment/blank lines and joining trailing '\' continuations.
+func readPAMLogicalLines(r io.Reader) []string {
+	if r == nil {
+		return nil
+	}
+
+	var lines []string
+	var pending strings.Builder
+	flushPending := func() {
+		if pending.Len() > 0 {
+			lines = append(lines, pending.String())
+			pending.Reset()
+		}
+	}
+
+	scanner := newLineScanner(r)
+	for scanner.Scan() {
+		raw := scanner.Text()
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "" {
+			flushPending()
+			continue
+		}
+		if strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+
+		rightTrimmed := strings.TrimRight(raw, " \t")
+		continued := hasTrailingBackslashContinuation(rightTrimmed)
+		part := rightTrimmed
+		if continued {
+			part = strings.TrimSuffix(rightTrimmed, "\\")
+		}
+		part = strings.TrimSpace(part)
+		if part != "" {
+			if pending.Len() > 0 {
+				pending.WriteByte(' ')
+			}
+			pending.WriteString(part)
+		}
+		if !continued {
+			flushPending()
+		}
+	}
+	flushPending()
+	return lines
+}
+
+// hasTrailingBackslashContinuation reports whether s ends with an unescaped backslash continuation.
+func hasTrailingBackslashContinuation(s string) bool {
+	count := 0
+	for i := len(s) - 1; i >= 0 && s[i] == '\\'; i-- {
+		count++
+	}
+	return count%2 == 1
+}
+
+// parsePAMIncludeLine extracts the target path from an '@include <target>' directive line.
+func parsePAMIncludeLine(line string) (string, bool) {
+	fields := strings.Fields(line)
+	if len(fields) < 2 || fields[0] != "@include" {
+		return "", false
+	}
+	if strings.HasPrefix(fields[1], "#") {
+		return "", false
+	}
+	return fields[1], true
+}
+
+// hasPAMNullokToken reports whether an active PAM directive line contains the exact 'nullok' option token.
+func hasPAMNullokToken(line string) bool {
+	for _, f := range strings.Fields(line) {
+		if strings.HasPrefix(f, "#") {
+			break
+		}
+		if f == "nullok" {
+			return true
+		}
+	}
+	return false
 }
 
 // parsePAMLineRefs extracts pam_exec, pam_env, and .so module references from a single PAM directive line.
@@ -207,6 +358,20 @@ func buildPAMConfigWritableResult(filePath string) PAMResult {
 		ExploitHint:   "echo 'auth sufficient pam_permit.so' >> " + filePath,
 		Remediation:   "chown root:root " + filePath + " && chmod 0644 " + filePath,
 		ComplianceTag: "CIS-Linux-5.3.3 / DISA-STIG-V-230360",
+		IsDangerous:   true,
+	}
+}
+
+// buildPAMNullokResult constructs a finding for a PAM configuration file permitting blank passwords via nullok.
+func buildPAMNullokResult(filePath string) PAMResult {
+	return PAMResult{
+		Path:          filePath,
+		Type:          "pam_nullok",
+		RiskLevel:     "HIGH",
+		Reason:        "PAM configuration permits empty passwords via 'nullok' option",
+		ExploitHint:   "Authenticate to accounts with empty or blank passwords without providing credentials",
+		Remediation:   "Remove 'nullok' from " + filePath + " (or run pam-auth-update)",
+		ComplianceTag: "CIS-Linux-5.3.3.2.4 / DISA-STIG-V-230363",
 		IsDangerous:   true,
 	}
 }

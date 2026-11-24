@@ -902,6 +902,49 @@ func TestSystemdOverridesParseExecTargets(t *testing.T) {
 			t.Fatalf("parseSystemdExecTargets(nil) = %#v, want nil", got)
 		}
 	})
+
+	t.Run("T3.0.5_QuotedPathsAndModifiers", func(t *testing.T) {
+		cases := []struct {
+			name  string
+			input string
+			want  []string
+		}{
+			{
+				name:  "double_quoted_path_with_spaces",
+				input: "ExecStart=\"/opt/my app/server\" --daemon\n",
+				want:  []string{"/opt/my app/server"},
+			},
+			{
+				name:  "single_quoted_path_with_spaces",
+				input: "ExecStart='/opt/my app/bin' --arg\n",
+				want:  []string{"/opt/my app/bin"},
+			},
+			{
+				name:  "modifiers_with_quoted_and_unquoted_paths",
+				input: "ExecStart=-\"/opt/my app/bin\" --arg\nExecStartPre=@/usr/bin/arg0svc myarg0\nExecStartPost=+/usr/bin/priv --flag\nExecStart=!/usr/bin/noauth\nExecStartPost=!!'/opt/two bangs/run' --fast\n",
+				want:  []string{"/opt/my app/bin", "/usr/bin/arg0svc", "/usr/bin/priv", "/usr/bin/noauth", "/opt/two bangs/run"},
+			},
+			{
+				name:  "unquoted_backslash_escaped_spaces",
+				input: "ExecStart=/opt/my\\ app/escaped\\ bin --arg\n",
+				want:  []string{"/opt/my app/escaped bin"},
+			},
+			{
+				name:  "negative_relative_and_malformed_quotes",
+				input: "ExecStart=\"my app/bin\" --arg\nExecStartPre='my app/bin' --arg\nExecStartPost=my\\ app/bin --arg\nExecStart=\"/opt/unclosed path\nExecStart=''/opt/after_empty\nExecStart=\"\"\nExecStart=\"-/opt/quoted_modifier\"\n",
+				want:  nil,
+			},
+		}
+
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				got := parseSystemdExecTargets(strings.NewReader(tc.input))
+				if !reflect.DeepEqual(got, tc.want) {
+					t.Errorf("parseSystemdExecTargets(%q) = %#v, want %#v", tc.input, got, tc.want)
+				}
+			})
+		}
+	})
 }
 
 // TestSystemdOverridesExtractServiceName covers T3.0.4 boundary table for extractOverrideServiceName.
@@ -1021,5 +1064,56 @@ func TestSystemdOverridesDropInMatrix(t *testing.T) {
 				t.Errorf("got finding types %#v, want %#v (results=%+v)", gotTypes, tc.wantTypes, results)
 			}
 		})
+	}
+}
+
+// TestSystemdOverridesScanInternalE2E verifies scanSystemdOverridesInternal end-to-end
+// on a temporary directory containing quoted ExecStart paths with spaces.
+func TestSystemdOverridesScanInternalE2E(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	InitUserContext()
+	origCtx := cachedUserCtx
+	cachedUserCtx = &UserContext{
+		UID:      9999,
+		GID:      9999,
+		Username: "talariatest",
+		GIDs:     map[int]bool{9999: true},
+	}
+	t.Cleanup(func() {
+		cachedUserCtx = origCtx
+	})
+
+	dirPath := filepath.Join(tmpDir, "spaced.service.d")
+	createTestDir(t, dirPath, 0755)
+
+	writableSpacedBin := filepath.Join(tmpDir, "my app", "server")
+	readonlySpacedBin := filepath.Join(tmpDir, "my app", "safe_helper")
+	createTestFile(t, writableSpacedBin, "#!/bin/sh\nexit 0\n", 0777)
+	createTestFile(t, readonlySpacedBin, "#!/bin/sh\nexit 0\n", 0555)
+
+	confContent := fmt.Sprintf(
+		"[Service]\nExecStart=\"%s\" --daemon\nExecStartPre=-'%s' --check\nExecStartPost=\"my app/relative_bin\"\n",
+		writableSpacedBin, readonlySpacedBin,
+	)
+	createTestFile(t, filepath.Join(dirPath, "10-spaced.conf"), confContent, 0444)
+	chmodPath(t, dirPath, 0555)
+
+	results, err := scanSystemdOverridesInternal([]string{tmpDir, filepath.Join(tmpDir, "missing_dir")})
+	if err != nil {
+		t.Fatalf("scanSystemdOverridesInternal failed: %v", err)
+	}
+
+	if len(results) != 1 {
+		t.Fatalf("expected 1 finding, got %d: %+v", len(results), results)
+	}
+	if results[0].Type != "systemd_override_exec_writable" {
+		t.Errorf("expected Type == 'systemd_override_exec_writable', got %q", results[0].Type)
+	}
+	if results[0].Path != writableSpacedBin {
+		t.Errorf("expected Path == %q, got %q", writableSpacedBin, results[0].Path)
+	}
+	if results[0].ServiceName != "spaced" {
+		t.Errorf("expected ServiceName == 'spaced', got %q", results[0].ServiceName)
 	}
 }

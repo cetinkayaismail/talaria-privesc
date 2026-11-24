@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -838,5 +839,263 @@ func TestContainerAuditDBusPolicyDir(t *testing.T) {
 	}
 	if roRes[0].ServiceName != "com.example.Permissive" || roRes[0].RiskLevel != "HIGH" || !roRes[0].IsDangerous || !roRes[0].ServiceRunning {
 		t.Errorf("unexpected read-only finding: %+v", roRes[0])
+	}
+}
+
+// TestDetectContainerEnvironmentInternal exercises detectContainerEnvironmentInternal
+// across positive container indicators and negative boundaries using temp-dir fixtures.
+func TestDetectContainerEnvironmentInternal(t *testing.T) {
+	tmpDir := t.TempDir()
+	missing := filepath.Join(tmpDir, "missing")
+
+	t.Run("dockerenv", func(t *testing.T) {
+		p := filepath.Join(tmpDir, "dockerenv")
+		if err := os.WriteFile(p, nil, 0644); err != nil {
+			t.Fatal(err)
+		}
+		ok, kind := detectContainerEnvironmentInternal(p, missing, missing, missing)
+		if !ok || kind != "Docker" {
+			t.Errorf("got (%v, %q), want (true, %q)", ok, kind, "Docker")
+		}
+	})
+
+	t.Run("cgroup_variants", func(t *testing.T) {
+		cases := []struct {
+			name    string
+			cgroup  string
+			wantStr string
+		}{
+			{"docker", "12:devices:/docker/abc123\n", "Docker (cgroup)"},
+			{"lxc", "12:devices:/lxc/box1\n", "LXC (cgroup)"},
+			{"kubepods", "12:devices:/kubepods/pod123\n", "Kubernetes Pod"},
+		}
+		for _, tc := range cases {
+			cg := filepath.Join(tmpDir, "cg_"+tc.name)
+			if err := os.WriteFile(cg, []byte(tc.cgroup), 0644); err != nil {
+				t.Fatal(err)
+			}
+			ok, kind := detectContainerEnvironmentInternal(missing, cg, missing, missing)
+			if !ok || kind != tc.wantStr {
+				t.Errorf("%s: got (%v, %q), want (true, %q)", tc.name, ok, kind, tc.wantStr)
+			}
+		}
+	})
+
+	t.Run("cgroupv2_overlay", func(t *testing.T) {
+		cg := filepath.Join(tmpDir, "cg_v2")
+		mi := filepath.Join(tmpDir, "mountinfo_overlay")
+		if err := os.WriteFile(cg, []byte("0::/\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(mi, []byte("25 1 0:20 / / rw - overlay overlay rw\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		ok, kind := detectContainerEnvironmentInternal(missing, cg, mi, missing)
+		if !ok || kind != "Container (cgroupv2 + overlay)" {
+			t.Errorf("got (%v, %q), want (true, %q)", ok, kind, "Container (cgroupv2 + overlay)")
+		}
+	})
+
+	t.Run("sched_heuristic_and_empty_guard", func(t *testing.T) {
+		schedApp := filepath.Join(tmpDir, "sched_app")
+		if err := os.WriteFile(schedApp, []byte("python3 (1, #threads: 1)\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		ok, kind := detectContainerEnvironmentInternal(missing, missing, missing, schedApp)
+		if !ok || kind != "Container (sched heuristic: PID1=python3)" {
+			t.Errorf("got (%v, %q), want (true, %q)", ok, kind, "Container (sched heuristic: PID1=python3)")
+		}
+
+		// Negative boundaries: empty sched must not panic; systemd/init must return false
+		schedEmpty := filepath.Join(tmpDir, "sched_empty")
+		if err := os.WriteFile(schedEmpty, []byte(""), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if ok, kind := detectContainerEnvironmentInternal(missing, missing, missing, schedEmpty); ok || kind != "unknown" {
+			t.Errorf("empty sched: got (%v, %q), want (false, unknown)", ok, kind)
+		}
+
+		schedSystemd := filepath.Join(tmpDir, "sched_systemd")
+		if err := os.WriteFile(schedSystemd, []byte("systemd (1, #threads: 1)\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if ok, kind := detectContainerEnvironmentInternal(missing, missing, missing, schedSystemd); ok || kind != "unknown" {
+			t.Errorf("systemd sched: got (%v, %q), want (false, unknown)", ok, kind)
+		}
+	})
+}
+
+// TestScanContainerInternalE2E exercises scanContainerInternal end-to-end with temp-dir fixtures.
+func TestScanContainerInternalE2E(t *testing.T) {
+	t.Run("positive_all_escape_vectors", func(t *testing.T) {
+		tmpDir := t.TempDir()
+		missing := filepath.Join(tmpDir, "missing")
+
+		dockerEnv := filepath.Join(tmpDir, "dockerenv")
+		statusFile := filepath.Join(tmpDir, "status")
+		cmdlineFile := filepath.Join(tmpDir, "cmdline")
+		sysrqFile := filepath.Join(tmpDir, "sysrq-trigger")
+		mountinfoFile := filepath.Join(tmpDir, "mountinfo")
+		sockPath := filepath.Join(tmpDir, "d.sock")
+
+		if err := os.WriteFile(dockerEnv, nil, 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(statusFile, []byte("Name:\tsh\nCapEff:\t000001ffffffffff\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(cmdlineFile, []byte("/lib/systemd/systemd\x00--system\x00"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(sysrqFile, nil, 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(mountinfoFile, []byte("30 25 8:1 /etc/shadow /etc/shadow rw - ext4 /dev/sda1 rw\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		ln, err := net.Listen("unix", sockPath)
+		if err != nil {
+			t.Fatalf("listen unix socket: %v", err)
+		}
+		defer ln.Close()
+
+		res, err := scanContainerInternal(containerScanPaths{
+			dockerEnvPath:   dockerEnv,
+			cgroupPath:      missing,
+			mountinfoPath:   missing,
+			schedPath:       missing,
+			statusPath:      statusFile,
+			dockerSockPaths: []string{sockPath},
+			pid1CmdlinePath: cmdlineFile,
+			sysrqPath:       sysrqFile,
+			mountPaths:      []string{mountinfoFile},
+		})
+		if err != nil {
+			t.Fatalf("scanContainerInternal error: %v", err)
+		}
+
+		wantVectors := map[string]bool{
+			"Container Detected: Docker":             false,
+			"Privileged Container":                   false,
+			"Docker Socket in Container":             false,
+			"Host PID Namespace":                     false,
+			"Writable /proc/sysrq-trigger":           false,
+			"Sensitive Host Path Mounted: /etc/shadow": false,
+		}
+		for _, r := range res {
+			if _, ok := wantVectors[r.Vector]; ok {
+				wantVectors[r.Vector] = true
+			}
+		}
+		for vec, seen := range wantVectors {
+			if !seen {
+				t.Errorf("missing expected vector %q in results: %+v", vec, res)
+			}
+		}
+	})
+
+	t.Run("negative_not_container_and_hardened_container", func(t *testing.T) {
+		tmpDir := t.TempDir()
+		missing := filepath.Join(tmpDir, "missing")
+
+		// 1. Not in container: returns 0 findings even if escape targets exist
+		statusFile := filepath.Join(tmpDir, "status")
+		if err := os.WriteFile(statusFile, []byte("CapEff:\t000001ffffffffff\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		nonCont, err := scanContainerInternal(containerScanPaths{
+			dockerEnvPath: missing,
+			cgroupPath:    missing,
+			mountinfoPath: missing,
+			schedPath:     missing,
+			statusPath:    statusFile,
+		})
+		if err != nil || len(nonCont) != 0 {
+			t.Fatalf("expected 0 results outside container, got len=%d err=%v", len(nonCont), err)
+		}
+
+		// 2. Hardened container: non-privileged, regular file instead of socket, container init cmdline, safe mounts
+		dockerEnv := filepath.Join(tmpDir, "dockerenv")
+		safeStatus := filepath.Join(tmpDir, "safe_status")
+		notASock := filepath.Join(tmpDir, "not_a_sock")
+		safeCmdline := filepath.Join(tmpDir, "safe_cmdline")
+		safeMounts := filepath.Join(tmpDir, "safe_mounts")
+		for p, data := range map[string]string{
+			dockerEnv:   "",
+			safeStatus:  "CapEff:\t00000000a80425fb\n",
+			notASock:    "regular file",
+			safeCmdline: "/bin/sh\x00-c\x00sleep\x00",
+			safeMounts:  "25 1 0:20 / / rw - overlay overlay rw\n",
+		} {
+			if err := os.WriteFile(p, []byte(data), 0644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		hardened, err := scanContainerInternal(containerScanPaths{
+			dockerEnvPath:   dockerEnv,
+			cgroupPath:      missing,
+			mountinfoPath:   missing,
+			schedPath:       missing,
+			statusPath:      safeStatus,
+			dockerSockPaths: []string{notASock},
+			pid1CmdlinePath: safeCmdline,
+			sysrqPath:       missing,
+			mountPaths:      []string{safeMounts},
+		})
+		if err != nil {
+			t.Fatalf("hardened scan error: %v", err)
+		}
+		if len(hardened) != 1 || hardened[0].Vector != "Container Detected: Docker" || hardened[0].IsDangerous {
+			t.Errorf("expected only non-dangerous Container Detected finding, got %+v", hardened)
+		}
+	})
+}
+
+// TestScanDBusPolicyInternalE2E exercises scanDBusPolicyInternal using temp-dir fixtures.
+func TestScanDBusPolicyInternalE2E(t *testing.T) {
+	tmpDir := t.TempDir()
+	policyDir := filepath.Join(tmpDir, "system.d")
+	if err := os.MkdirAll(policyDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Positive trigger: writable policy file (0644 owned by test user)
+	vulnConf := filepath.Join(policyDir, "com.example.VulnSvc.conf")
+	if err := os.WriteFile(vulnConf, []byte(`<busconfig><policy context="default"><allow send_destination="*"/></policy></busconfig>`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	// Ignored noisy name + non-.conf file
+	if err := os.WriteFile(filepath.Join(policyDir, "org.freedesktop.DBus.conf"), []byte(`<allow send_destination="*"/>`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(policyDir, "notes.txt"), []byte(`<allow send_destination="*"/>`), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := scanDBusPolicyInternal([]string{policyDir, filepath.Join(tmpDir, "missing.d")})
+	if err != nil {
+		t.Fatalf("scanDBusPolicyInternal error: %v", err)
+	}
+	if len(res) != 1 || res[0].ServiceName != "com.example.VulnSvc" || res[0].RiskLevel != "CRITICAL" || !res[0].IsDangerous {
+		t.Fatalf("expected 1 CRITICAL finding for com.example.VulnSvc, got %+v", res)
+	}
+
+	// Negative boundary: missing/empty dirs and (when non-root) read-only benign policy
+	negDir := filepath.Join(tmpDir, "safe.d")
+	if err := os.MkdirAll(negDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if os.Getuid() != 0 {
+		safeConf := filepath.Join(negDir, "com.example.SafeSvc.conf")
+		if err := os.WriteFile(safeConf, []byte(`<busconfig><policy context="default"><allow user="root"/></policy></busconfig>`), 0444); err != nil {
+			t.Fatal(err)
+		}
+	}
+	neg, err := scanDBusPolicyInternal([]string{negDir, filepath.Join(tmpDir, "absent.d")})
+	if err != nil {
+		t.Fatalf("unexpected error for negative boundary: %v", err)
+	}
+	if len(neg) != 0 {
+		t.Errorf("expected 0 findings for safe/empty dirs, got %+v", neg)
 	}
 }

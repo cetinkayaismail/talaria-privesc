@@ -93,18 +93,50 @@ func markSocketSeen(path string, seenRealPaths map[string]bool) bool {
 	return false
 }
 
+var defaultSocketSearchPaths = []string{"/var/run", "/run", "/tmp", "/var/tmp", "/var/lib", "/home"}
+
+var socketSkipDirNames = map[string]bool{
+	".git":         true,
+	".svn":         true,
+	".hg":          true,
+	"node_modules": true,
+	"__pycache__":  true,
+	".cache":       true,
+	"vendor":       true,
+	".venv":        true,
+	"venv":         true,
+}
+
+func shouldSkipSocketDir(dirPath string) bool {
+	clean := filepath.Clean(dirPath)
+	if socketSkipDirNames[filepath.Base(clean)] {
+		return true
+	}
+	if clean == ".local/share/Trash" || strings.HasSuffix(clean, "/.local/share/Trash") ||
+		strings.Contains(clean, "/.local/share/Trash/") || strings.HasPrefix(clean, ".local/share/Trash/") {
+		return true
+	}
+	if clean != "/run" && !strings.HasPrefix(clean, "/run/") && ShouldIgnore(clean) {
+		return true
+	}
+	return false
+}
+
 func ScanUnixDomainSockets() ([]SocketResult, error) {
+	return scanUnixDomainSocketsInternal(defaultSocketSearchPaths)
+}
+
+func scanUnixDomainSocketsInternal(searchPaths []string) ([]SocketResult, error) {
 	var results []SocketResult
 	userCtx := GetUserContext()
 	if userCtx == nil {
 		return results, nil
 	}
 
-	searchPaths := []string{"/var/run", "/run", "/tmp", "/var/tmp", "/var/lib", "/home"}
 	seenRealPaths := make(map[string]bool)
 
 	for _, basePath := range searchPaths {
-		for entry := range walkpool.Walk(context.Background(), basePath, poolWorkers(), nil) {
+		for entry := range walkpool.Walk(context.Background(), basePath, poolWorkers(), shouldSkipSocketDir) {
 			path := entry.Path
 			d := entry.Entry
 

@@ -90,7 +90,7 @@ func testCronJobsPositiveVulnerableInputs(t *testing.T) {
 
 	cronPath, writableJob, wdir := buildPositiveCronFixture(t, tmpDir)
 
-	results := parseFile(cronPath, 1000)
+	results := parseFile(cronPath)
 	if len(results) != 5 {
 		t.Fatalf("expected 5 results from parseFile, got %d: %+v", len(results), results)
 	}
@@ -220,7 +220,7 @@ func testCronJobsNegativeBoundary(t *testing.T) {
 	if err := os.WriteFile(commentPath, []byte(commentContent), 0666); err != nil {
 		t.Fatalf("failed to write comment fixture: %v", err)
 	}
-	if res := parseFile(commentPath, 1000); len(res) != 0 {
+	if res := parseFile(commentPath); len(res) != 0 {
 		t.Errorf("expected 0 findings for commented crontab, got %d: %+v", len(res), res)
 	}
 
@@ -230,7 +230,7 @@ func testCronJobsNegativeBoundary(t *testing.T) {
 	if err := os.WriteFile(safeEnvPath, []byte(safeEnvContent), 0666); err != nil {
 		t.Fatalf("failed to write safe env fixture: %v", err)
 	}
-	if res := parseFile(safeEnvPath, 1000); len(res) != 0 {
+	if res := parseFile(safeEnvPath); len(res) != 0 {
 		t.Errorf("expected 0 findings for safe env crontab, got %d: %+v", len(res), res)
 	}
 
@@ -240,7 +240,7 @@ func testCronJobsNegativeBoundary(t *testing.T) {
 	if err := os.WriteFile(roPath, []byte(roContent), 0400); err != nil {
 		t.Fatalf("failed to write read-only fixture: %v", err)
 	}
-	if res := parseFile(roPath, 1000); len(res) != 0 {
+	if res := parseFile(roPath); len(res) != 0 {
 		t.Errorf("expected 0 findings for non-writable dangerous env crontab, got %d: %+v", len(res), res)
 	}
 
@@ -260,7 +260,7 @@ func testCronJobsNegativeBoundary(t *testing.T) {
 	if err := os.WriteFile(skipPath, []byte(skipContent), 0666); err != nil {
 		t.Fatalf("failed to write skip fixture: %v", err)
 	}
-	if res := parseFile(skipPath, 1000); len(res) != 0 {
+	if res := parseFile(skipPath); len(res) != 0 {
 		t.Errorf("expected 0 findings for maintenance skip patterns, got %d: %+v", len(res), res)
 	}
 }
@@ -273,12 +273,12 @@ func testCronJobsEmptyAndMissingPath(t *testing.T) {
 	if err := os.WriteFile(emptyPath, []byte(""), 0644); err != nil {
 		t.Fatalf("failed to write empty file: %v", err)
 	}
-	if res := parseFile(emptyPath, 1000); len(res) != 0 {
+	if res := parseFile(emptyPath); len(res) != 0 {
 		t.Errorf("expected 0 findings for empty file, got %d: %+v", len(res), res)
 	}
 
 	missingPath := filepath.Join(tmpDir, "nonexistent_crontab")
-	if res := parseFile(missingPath, 1000); len(res) != 0 {
+	if res := parseFile(missingPath); len(res) != 0 {
 		t.Errorf("expected 0 findings for missing file, got %d: %+v", len(res), res)
 	}
 }
@@ -286,13 +286,13 @@ func testCronJobsEmptyAndMissingPath(t *testing.T) {
 // testCronJobsMalformedLine tests resilience against truncated fields, bad syntax, and CRLF (T0.5.4).
 func testCronJobsMalformedLine(t *testing.T) {
 	// Directly verify analyzeCronLine on truncated fields (< 6)
-	if res := analyzeCronLine("* * * * *", "test", 1000); res != nil {
+	if res := analyzeCronLine("* * * * *", "test"); res != nil {
 		t.Errorf("expected nil for 5-field line, got: %+v", res)
 	}
-	if res := analyzeCronLine("* *", "test", 1000); res != nil {
+	if res := analyzeCronLine("* *", "test"); res != nil {
 		t.Errorf("expected nil for 2-field line, got: %+v", res)
 	}
-	if res := analyzeCronLine("", "test", 1000); res != nil {
+	if res := analyzeCronLine("", "test"); res != nil {
 		t.Errorf("expected nil for empty line, got: %+v", res)
 	}
 
@@ -312,7 +312,7 @@ func testCronJobsMalformedLine(t *testing.T) {
 	}
 
 	// Should not panic, and properly parse the trailing wrappers (safe INFO) and valid CRLF line (CRITICAL)
-	results := parseFile(malPath, 1000)
+	results := parseFile(malPath)
 	if len(results) != 2 {
 		t.Fatalf("expected 2 results from malformed crontab (1 INFO root job, 1 CRITICAL wildcard), got %d: %+v", len(results), results)
 	}
@@ -339,7 +339,7 @@ func testCronJobsLineLongerThan64KiB(t *testing.T) {
 		t.Fatalf("failed to write long crontab file: %v", err)
 	}
 
-	results := parseFile(longFilePath, 1000)
+	results := parseFile(longFilePath)
 	if len(results) != 1 {
 		t.Fatalf("expected 1 result after >70KiB line, got %d: %+v", len(results), results)
 	}
@@ -363,7 +363,7 @@ func testCronJobsPermissionDenied(t *testing.T) {
 		_ = os.Chmod(unreadablePath, 0644)
 	})
 
-	results := parseFile(unreadablePath, os.Getuid())
+	results := parseFile(unreadablePath)
 	if len(results) != 0 {
 		t.Errorf("expected 0 results on unreadable crontab, got %d: %+v", len(results), results)
 	}
@@ -378,7 +378,7 @@ func testCronJobsSymlinkLoopAndDangling(t *testing.T) {
 	if err := os.Symlink("/nonexistent/target/path", dangling); err != nil {
 		t.Fatalf("failed to create dangling symlink: %v", err)
 	}
-	if res := parseFile(dangling, 1000); len(res) != 0 {
+	if res := parseFile(dangling); len(res) != 0 {
 		t.Errorf("expected 0 findings for dangling symlink, got %d", len(res))
 	}
 
@@ -387,7 +387,7 @@ func testCronJobsSymlinkLoopAndDangling(t *testing.T) {
 	if err := os.Symlink(loop, loop); err != nil {
 		t.Fatalf("failed to create symlink loop: %v", err)
 	}
-	if res := parseFile(loop, 1000); len(res) != 0 {
+	if res := parseFile(loop); len(res) != 0 {
 		t.Errorf("expected 0 findings for symlink loop, got %d", len(res))
 	}
 }
@@ -448,11 +448,11 @@ func testCronJobsDACCombinations(t *testing.T) {
 	}
 
 	// Mode 0400: user owns file but owner write bit is 0 -> CanWrite is false -> 0 findings
-	if res := parseFile(crontabRO, cachedUserCtx.UID); len(res) != 0 {
+	if res := parseFile(crontabRO); len(res) != 0 {
 		t.Errorf("expected 0 findings for mode 0400 crontab, got %d", len(res))
 	}
 	// Mode 0600: user owns file and owner write bit is 1 -> CanWrite is true -> 1 finding
-	if res := parseFile(crontabRW, cachedUserCtx.UID); len(res) != 1 {
+	if res := parseFile(crontabRW); len(res) != 1 {
 		t.Errorf("expected 1 finding for mode 0600 crontab, got %d", len(res))
 	}
 
@@ -485,18 +485,18 @@ func testCronJobsDACCombinations(t *testing.T) {
 	lineRW := "* * * * * nobody " + targetRW
 
 	// Mode 0400: target is read-only, parent is read-only, non-root job -> nil (no finding)
-	if res := analyzeCronLine(lineRO, "cron", cachedUserCtx.UID); res != nil {
+	if res := analyzeCronLine(lineRO, "cron"); res != nil {
 		t.Errorf("expected nil for read-only target in read-only dir under non-root job, got: %+v", res)
 	}
 
 	// Mode 0600: target is writable -> flagged as CRITICAL WRITABLE target
-	resRW := analyzeCronLine(lineRW, "cron", cachedUserCtx.UID)
+	resRW := analyzeCronLine(lineRW, "cron")
 	if resRW == nil || !resRW.IsDangerous || !strings.Contains(resRW.Reason, "WRITABLE target: "+targetRW) {
 		t.Errorf("expected WRITABLE target for targetRW, got: %+v", resRW)
 	}
 
 	// Root cron executing targetRO: when owned by unprivileged UID (1000), flags unprivileged owner
-	if resRoot := analyzeCronLine("* * * * * root "+targetRO, "cron", cachedUserCtx.UID); resRoot != nil {
+	if resRoot := analyzeCronLine("* * * * * root "+targetRO, "cron"); resRoot != nil {
 		if !strings.Contains(resRoot.Reason, "Root cron executes target owned by unprivileged user") {
 			t.Errorf("expected unprivileged owner finding for root cron on targetRO, got: %+v", resRoot)
 		}
@@ -519,7 +519,7 @@ func testCronJobsResultLevelGolden(t *testing.T) {
 	})
 
 	cronPath, _, _ := buildPositiveCronFixture(t, tmpDir)
-	results := parseFile(cronPath, 1000)
+	results := parseFile(cronPath)
 
 	if len(results) != 5 {
 		t.Fatalf("expected 5 results to match golden, got %d", len(results))
@@ -794,6 +794,11 @@ func TestParseSystemdExecTargets(t *testing.T) {
 				input: "ExecStart=bin/relative.sh\nExecStartPre=-local/pre.sh\nExecStart=/usr/bin/abs.sh\n",
 				want:  []string{"/usr/bin/abs.sh"},
 			},
+			{
+				name:  "quoted_paths_with_spaces",
+				input: "ExecStart=\"/opt/my app/bin/worker\" --daemon\nExecStartPre=-'/opt/space dir/pre.sh' arg1\nExecStartPost=\"/opt/simple/post.sh\"\n",
+				want:  []string{"/opt/my app/bin/worker", "/opt/space dir/pre.sh", "/opt/simple/post.sh"},
+			},
 		}
 
 		for _, tc := range cases {
@@ -894,6 +899,19 @@ func TestScanSystemdTimersInternal(t *testing.T) {
 		t.Fatalf("write benignUnit: %v", err)
 	}
 
+	// 5. Heavy irrelevant subdir (.git) must be pruned even if it contains a writable unit
+	gitSubdir := filepath.Join(systemdDir, ".git")
+	if err := os.MkdirAll(gitSubdir, 0755); err != nil {
+		t.Fatalf("mkdir .git: %v", err)
+	}
+	gitUnit := filepath.Join(gitSubdir, "ignored.service")
+	if err := os.WriteFile(gitUnit, []byte("[Service]\nExecStart=/bin/true\n"), 0666); err != nil {
+		t.Fatalf("write gitUnit: %v", err)
+	}
+	if err := os.Chmod(gitUnit, 0666); err != nil {
+		t.Fatalf("chmod gitUnit: %v", err)
+	}
+
 	InitUserContext()
 	origCtx := cachedUserCtx
 	t.Cleanup(func() {
@@ -945,5 +963,322 @@ func TestScanSystemdTimersInternal(t *testing.T) {
 	nilRes, err := scanSystemdTimersInternal([]string{systemdDir})
 	if err != nil || len(nilRes) != 0 {
 		t.Errorf("scanSystemdTimersInternal with nil userCtx = (%+v, %v), want empty/nil", nilRes, err)
+	}
+}
+
+// TestCronSpecialSchedules covers @reboot/@daily/@hourly/... in system and user crontabs.
+func TestCronSpecialSchedules(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	InitUserContext()
+	origCtx := cachedUserCtx
+	t.Cleanup(func() {
+		cachedUserCtx = origCtx
+	})
+	cachedUserCtx = &UserContext{
+		UID:  os.Getuid() + 1,
+		GID:  os.Getgid() + 1,
+		GIDs: map[int]bool{os.Getgid() + 1: true},
+	}
+
+	roDir := filepath.Join(tmpDir, "ro_dir")
+	if err := os.Mkdir(roDir, 0755); err != nil {
+		t.Fatalf("mkdir ro_dir: %v", err)
+	}
+	safeScript := filepath.Join(roDir, "safe.sh")
+	if err := os.WriteFile(safeScript, []byte("#!/bin/sh\n"), 0444); err != nil {
+		t.Fatalf("write safeScript: %v", err)
+	}
+	writableScript := filepath.Join(roDir, "writable.sh")
+	if err := os.WriteFile(writableScript, []byte("#!/bin/sh\n"), 0777); err != nil {
+		t.Fatalf("write writableScript: %v", err)
+	}
+	if err := os.Chmod(writableScript, 0777); err != nil {
+		t.Fatalf("chmod writableScript: %v", err)
+	}
+	if err := os.Chmod(roDir, 0555); err != nil {
+		t.Fatalf("chmod roDir: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = os.Chmod(roDir, 0755)
+	})
+
+	t.Run("system_crontabs_positive", func(t *testing.T) {
+		specs := []string{"@reboot", "@yearly", "@annually", "@monthly", "@weekly", "@daily", "@midnight", "@hourly"}
+		for _, spec := range specs {
+			res := analyzeCronLine(spec+" root "+writableScript, "/etc/cron.d/custom")
+			if res == nil {
+				t.Fatalf("expected non-nil result for %s", spec)
+			}
+			if res.Schedule != spec || res.Owner != "root" || res.Command != writableScript || !res.IsDangerous {
+				t.Errorf("unexpected result for %s: %+v", spec, res)
+			}
+		}
+		// Non-root user running writable script in /etc/crontab
+		res := analyzeCronLine("@daily nobody "+writableScript, "/etc/crontab")
+		if res == nil || !res.IsDangerous || res.Owner != "nobody" || res.Schedule != "@daily" {
+			t.Errorf("expected dangerous finding for @daily nobody writable script, got %+v", res)
+		}
+	})
+
+	t.Run("user_crontabs_positive", func(t *testing.T) {
+		res := analyzeCronLine("@reboot "+writableScript, "/var/spool/cron/crontabs/alice")
+		if res == nil {
+			t.Fatal("expected non-nil result for user crontab @reboot")
+		}
+		if res.Schedule != "@reboot" || res.Owner != "alice" || res.Command != writableScript || !res.IsDangerous {
+			t.Errorf("unexpected user crontab result: %+v", res)
+		}
+
+		resRoot := analyzeCronLine("@hourly /tmp/evil_boot.sh", "/var/spool/cron/root")
+		if resRoot == nil || !resRoot.IsRootJob || !resRoot.IsDangerous || resRoot.Schedule != "@hourly" {
+			t.Errorf("unexpected root user crontab result: %+v", resRoot)
+		}
+	})
+
+	t.Run("negative_boundaries", func(t *testing.T) {
+		// System crontab missing command (< 3 fields) must return nil
+		for _, line := range []string{"@reboot root", "@daily " + writableScript, "@hourly"} {
+			if res := analyzeCronLine(line, "/etc/crontab"); res != nil {
+				t.Errorf("expected nil for malformed system special line %q, got %+v", line, res)
+			}
+		}
+		// User crontab missing command (< 2 fields) must return nil
+		if res := analyzeCronLine("@reboot", "/var/spool/cron/crontabs/alice"); res != nil {
+			t.Errorf("expected nil for malformed user special line, got %+v", res)
+		}
+		// Benign non-root user crontab entry must return nil
+		if res := analyzeCronLine("@daily "+safeScript, "/var/spool/cron/crontabs/alice"); res != nil {
+			t.Errorf("expected nil for benign non-root user special line, got %+v", res)
+		}
+		// Benign non-root system crontab entry must return nil
+		if res := analyzeCronLine("@hourly nobody "+safeScript, "/etc/cron.d/benign"); res != nil {
+			t.Errorf("expected nil for benign non-root system special line, got %+v", res)
+		}
+		// Standard 5-field malformed lines remain nil
+		if res := analyzeCronLine("* * * * *", "/etc/crontab"); res != nil {
+			t.Errorf("expected nil for 5-field line without command, got %+v", res)
+		}
+	})
+}
+
+// TestCronPercentStdinSeparator covers '%' stdin truncation vs '\%' literal unescaping.
+func TestCronPercentStdinSeparator(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	InitUserContext()
+	origCtx := cachedUserCtx
+	t.Cleanup(func() {
+		cachedUserCtx = origCtx
+	})
+	cachedUserCtx = &UserContext{
+		UID:  os.Getuid() + 1,
+		GID:  os.Getgid() + 1,
+		GIDs: map[int]bool{os.Getgid() + 1: true},
+	}
+
+	roDir := filepath.Join(tmpDir, "ro_dir")
+	if err := os.Mkdir(roDir, 0755); err != nil {
+		t.Fatalf("mkdir ro_dir: %v", err)
+	}
+	safeScript := filepath.Join(roDir, "safe.sh")
+	if err := os.WriteFile(safeScript, []byte("#!/bin/sh\n"), 0444); err != nil {
+		t.Fatalf("write safeScript: %v", err)
+	}
+	writableScript := filepath.Join(roDir, "writable.sh")
+	if err := os.WriteFile(writableScript, []byte("#!/bin/sh\n"), 0777); err != nil {
+		t.Fatalf("write writableScript: %v", err)
+	}
+	if err := os.Chmod(writableScript, 0777); err != nil {
+		t.Fatalf("chmod writableScript: %v", err)
+	}
+	if err := os.Chmod(roDir, 0555); err != nil {
+		t.Fatalf("chmod roDir: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = os.Chmod(roDir, 0755)
+	})
+
+	t.Run("extractCronTargets_percent_handling", func(t *testing.T) {
+		// Unescaped % strips stdin data (including chained operators after %)
+		tgts := extractCronTargets("/usr/bin/mail -s alert admin % /tmp/stdin_only.sh && /tmp/ignored.sh")
+		if len(tgts) != 1 || tgts[0].path != "/usr/bin/mail" {
+			t.Fatalf("expected only /usr/bin/mail before %%, got %+v", tgts)
+		}
+
+		// Escaped \% is unescaped to % and does not truncate command
+		escTgts := extractCronTargets("/usr/bin/date +\\%Y-\\%m-\\%d && /opt/after_escape.sh")
+		if len(escTgts) != 2 || escTgts[0].path != "/usr/bin/date" || escTgts[1].path != "/opt/after_escape.sh" {
+			t.Fatalf("expected 2 targets across escaped \\%%, got %+v", escTgts)
+		}
+
+		// Target filename with escaped \% followed by unescaped % stdin
+		nameTgts := extractCronTargets("/opt/run\\%1.sh % /tmp/stdin.sh")
+		if len(nameTgts) != 1 || nameTgts[0].path != "/opt/run%1.sh" {
+			t.Fatalf("expected unescaped target /opt/run%%1.sh, got %+v", nameTgts)
+		}
+
+		// Leading unescaped % yields zero targets
+		if emptyTgts := extractCronTargets("% /tmp/only_stdin.sh"); len(emptyTgts) != 0 {
+			t.Fatalf("expected 0 targets for leading %%, got %+v", emptyTgts)
+		}
+	})
+
+	t.Run("analyzeCronLine_positive_and_negative_percent", func(t *testing.T) {
+		// Negative: writable path & wildcard in stdin after unescaped % must NOT be flagged
+		negWritableStdin := "* * * * * nobody " + safeScript + " % " + writableScript
+		if res := analyzeCronLine(negWritableStdin, "/etc/crontab"); res != nil {
+			t.Errorf("expected nil when writable script is only in stdin after %%, got %+v", res)
+		}
+		negWildcardStdin := "* * * * * nobody " + safeScript + " % /bin/tar czf /tmp/out.tgz *"
+		if res := analyzeCronLine(negWildcardStdin, "/etc/crontab"); res != nil {
+			t.Errorf("expected nil when tar wildcard is only in stdin after %%, got %+v", res)
+		}
+
+		// Positive: escaped \% keeps command active so trailing writable script IS flagged
+		posEscaped := "* * * * * nobody /usr/bin/date +\\%Y && " + writableScript
+		res := analyzeCronLine(posEscaped, "/etc/crontab")
+		if res == nil || !res.IsDangerous || !strings.Contains(res.Reason, writableScript) {
+			t.Errorf("expected writable script after escaped \\%% to be flagged, got %+v", res)
+		}
+	})
+}
+
+// TestScanCronJobsInternal tests directory/file scanning, deduplication, and nil context handling.
+func TestScanCronJobsInternal(t *testing.T) {
+	tmpDir := t.TempDir()
+	cronFile := filepath.Join(tmpDir, "crontab")
+	cronDir := filepath.Join(tmpDir, "cron.d")
+	subDir := filepath.Join(cronDir, "nested")
+	if err := os.MkdirAll(subDir, 0755); err != nil {
+		t.Fatalf("mkdir cron.d/nested: %v", err)
+	}
+
+	writableScript := filepath.Join(tmpDir, "job.sh")
+	if err := os.WriteFile(writableScript, []byte("#!/bin/sh\n"), 0777); err != nil {
+		t.Fatalf("write writableScript: %v", err)
+	}
+	if err := os.Chmod(writableScript, 0777); err != nil {
+		t.Fatalf("chmod writableScript: %v", err)
+	}
+
+	if err := os.WriteFile(cronFile, []byte("@reboot root "+writableScript+"\n"), 0644); err != nil {
+		t.Fatalf("write cronFile: %v", err)
+	}
+	dirJob := filepath.Join(cronDir, "daily_backup")
+	if err := os.WriteFile(dirJob, []byte("0 2 * * * root /bin/tar czf /tmp/b.tgz *\n"), 0644); err != nil {
+		t.Fatalf("write dirJob: %v", err)
+	}
+	// Nested directory files should be ignored (os.ReadDir skips subdirectories)
+	if err := os.WriteFile(filepath.Join(subDir, "ignored"), []byte("* * * * * root /bin/tar *\n"), 0644); err != nil {
+		t.Fatalf("write nested ignored: %v", err)
+	}
+
+	InitUserContext()
+	origCtx := cachedUserCtx
+	t.Cleanup(func() {
+		cachedUserCtx = origCtx
+	})
+	cachedUserCtx = &UserContext{
+		UID:  os.Getuid() + 1,
+		GID:  os.Getgid() + 1,
+		GIDs: map[int]bool{os.Getgid() + 1: true},
+	}
+
+	// Duplicate paths and missing path should deduplicate cleanly without error
+	results, err := scanCronJobsInternal([]string{cronFile, cronFile, cronDir, cronDir, filepath.Join(tmpDir, "missing")})
+	if err != nil {
+		t.Fatalf("scanCronJobsInternal failed: %v", err)
+	}
+	if len(results) != 2 {
+		t.Fatalf("expected 2 deduplicated findings, got %d: %+v", len(results), results)
+	}
+
+	// Negative boundary: nil UserContext returns empty without error
+	cachedUserCtx = nil
+	nilRes, err := scanCronJobsInternal([]string{cronFile, cronDir})
+	if err != nil || len(nilRes) != 0 {
+		t.Errorf("scanCronJobsInternal with nil userCtx = (%+v, %v), want empty/nil", nilRes, err)
+	}
+}
+
+// TestScanAnacronWritabilityInternal tests positive, negative, missing, and nil-context paths.
+func TestScanAnacronWritabilityInternal(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	writableAnacron := filepath.Join(tmpDir, "anacrontab_rw")
+	if err := os.WriteFile(writableAnacron, []byte("1 5 cron.daily /bin/true\n"), 0666); err != nil {
+		t.Fatalf("write writableAnacron: %v", err)
+	}
+	if err := os.Chmod(writableAnacron, 0666); err != nil {
+		t.Fatalf("chmod writableAnacron: %v", err)
+	}
+
+	roAnacron := filepath.Join(tmpDir, "anacrontab_ro")
+	if err := os.WriteFile(roAnacron, []byte("1 5 cron.daily /bin/true\n"), 0444); err != nil {
+		t.Fatalf("write roAnacron: %v", err)
+	}
+
+	InitUserContext()
+	origCtx := cachedUserCtx
+	t.Cleanup(func() {
+		cachedUserCtx = origCtx
+	})
+	cachedUserCtx = &UserContext{
+		UID:  os.Getuid() + 1,
+		GID:  os.Getgid() + 1,
+		GIDs: map[int]bool{os.Getgid() + 1: true},
+	}
+
+	// Positive: world-writable anacrontab
+	res := scanAnacronWritabilityInternal(writableAnacron)
+	if len(res) != 1 || res[0].Path != writableAnacron || !res[0].IsDangerous || res[0].RiskLevel != "CRITICAL" {
+		t.Fatalf("expected 1 critical finding for writable anacrontab, got %+v", res)
+	}
+
+	// Negative: read-only anacrontab
+	if roRes := scanAnacronWritabilityInternal(roAnacron); len(roRes) != 0 {
+		t.Errorf("expected 0 findings for read-only anacrontab, got %+v", roRes)
+	}
+
+	// Negative: missing file
+	if missRes := scanAnacronWritabilityInternal(filepath.Join(tmpDir, "missing")); len(missRes) != 0 {
+		t.Errorf("expected 0 findings for missing anacrontab, got %+v", missRes)
+	}
+
+	// Negative: nil UserContext must not panic
+	cachedUserCtx = nil
+	if nilRes := scanAnacronWritabilityInternal(writableAnacron); len(nilRes) != 0 {
+		t.Errorf("expected 0 findings for nil userCtx, got %+v", nilRes)
+	}
+}
+
+// TestShouldSkipTimerSubdir verifies heavy directory pruning while preserving /run/systemd/system.
+func TestShouldSkipTimerSubdir(t *testing.T) {
+	cases := []struct {
+		path string
+		want bool
+	}{
+		// Must skip heavy irrelevant subdirs
+		{path: "/etc/systemd/system/.git", want: true},
+		{path: "/run/systemd/system/.git", want: true},
+		{path: "/tmp/systemd/node_modules", want: true},
+		{path: "/tmp/systemd/__pycache__", want: true},
+		{path: "/var/lib/dpkg", want: true},
+		{path: "/var/lib/dpkg/info", want: true},
+		{path: "/proc/1", want: true},
+		// Must NOT skip /run or /run/systemd/system or legitimate unit drop-in dirs
+		{path: "/run", want: false},
+		{path: "/run/systemd", want: false},
+		{path: "/run/systemd/system", want: false},
+		{path: "/run/systemd/system/multi-user.target.wants", want: false},
+		{path: "/etc/systemd/system", want: false},
+		{path: "/etc/systemd/system/timers.target.wants", want: false},
+	}
+
+	for _, tc := range cases {
+		if got := shouldSkipTimerSubdir(tc.path); got != tc.want {
+			t.Errorf("shouldSkipTimerSubdir(%q) = %v, want %v", tc.path, got, tc.want)
+		}
 	}
 }

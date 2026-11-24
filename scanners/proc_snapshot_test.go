@@ -491,3 +491,73 @@ func InvalidateProcSnapshot() {
 	defer procSnapMu.Unlock()
 	cachedSnapshot = nil
 }
+
+func TestCaptureProcSnapshotInternal(t *testing.T) {
+	tmpRoot := t.TempDir()
+
+	// Non-numeric directories should be ignored.
+	for _, nonPID := range []string{"self", "net", "sys"} {
+		if err := os.MkdirAll(filepath.Join(tmpRoot, nonPID), 0755); err != nil {
+			t.Fatalf("failed to create %s dir: %v", nonPID, err)
+		}
+	}
+
+	// PID 101 with status, cmdline, comm, environ, and socket fd symlink.
+	pid101 := filepath.Join(tmpRoot, "101")
+	if err := os.MkdirAll(filepath.Join(pid101, "fd"), 0755); err != nil {
+		t.Fatalf("failed to create pid 101 fd dir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(pid101, "status"), []byte("Name:\tworker\nUid:\t0\t0\t0\t0\n"), 0644); err != nil {
+		t.Fatalf("failed to write pid 101 status: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(pid101, "cmdline"), []byte("/usr/bin/worker\x00--serve\x00"), 0644); err != nil {
+		t.Fatalf("failed to write pid 101 cmdline: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(pid101, "comm"), []byte("worker\n"), 0644); err != nil {
+		t.Fatalf("failed to write pid 101 comm: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(pid101, "environ"), []byte("API_KEY=secret123\x00"), 0644); err != nil {
+		t.Fatalf("failed to write pid 101 environ: %v", err)
+	}
+	if err := os.Symlink("socket:[77777]", filepath.Join(pid101, "fd", "3")); err != nil {
+		t.Fatalf("failed to create socket symlink: %v", err)
+	}
+
+	// PID 202 minimal entry.
+	pid202 := filepath.Join(tmpRoot, "202")
+	if err := os.MkdirAll(pid202, 0755); err != nil {
+		t.Fatalf("failed to create pid 202 dir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(pid202, "status"), []byte("Name:\thelper\nUid:\t1000\t1000\t1000\t1000\n"), 0644); err != nil {
+		t.Fatalf("failed to write pid 202 status: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(pid202, "comm"), []byte("helper\n"), 0644); err != nil {
+		t.Fatalf("failed to write pid 202 comm: %v", err)
+	}
+
+	snap, err := captureProcSnapshotInternal(tmpRoot)
+	if err != nil {
+		t.Fatalf("captureProcSnapshotInternal failed: %v", err)
+	}
+	if snap == nil || len(snap.Processes) != 2 {
+		t.Fatalf("expected 2 processes, got %v", snap)
+	}
+
+	p101, ok101 := snap.ByPID[101]
+	if !ok101 || p101.UID != 0 || p101.Comm != "worker" || p101.Cmdline != "/usr/bin/worker --serve" {
+		t.Errorf("unexpected ByPID[101] entry: ok=%v, entry=%+v", ok101, p101)
+	}
+	p202, ok202 := snap.ByPID[202]
+	if !ok202 || p202.UID != 1000 || p202.Comm != "helper" {
+		t.Errorf("unexpected ByPID[202] entry: ok=%v, entry=%+v", ok202, p202)
+	}
+
+	sockInfo, okSock := snap.GetSocketProcessInfo("77777")
+	if !okSock || sockInfo.PID != 101 || sockInfo.Name != "worker" {
+		t.Errorf("expected socket 77777 -> PID 101 worker, got ok=%v, info=%+v", okSock, sockInfo)
+	}
+
+	if _, err := captureProcSnapshotInternal(filepath.Join(tmpRoot, "missing")); err == nil {
+		t.Errorf("expected error for missing procRoot, got nil")
+	}
+}

@@ -792,6 +792,16 @@ func TestScanMotdProfiledHijackInternal(t *testing.T) {
 	}
 	_ = os.Chmod(profileScript, 0777)
 
+	prunedSubdir := filepath.Join(profileDir, ".git")
+	if err := os.MkdirAll(prunedSubdir, 0755); err != nil {
+		t.Fatalf("mkdir pruned .git subdir: %v", err)
+	}
+	prunedScript := filepath.Join(prunedSubdir, "ignored.sh")
+	if err := os.WriteFile(prunedScript, []byte("#!/bin/sh\n"), 0777); err != nil {
+		t.Fatalf("write pruned script: %v", err)
+	}
+	_ = os.Chmod(prunedScript, 0777)
+
 	outsideTarget := filepath.Join(tmpDir, "outside.sh")
 	if err := os.WriteFile(outsideTarget, []byte("#!/bin/sh\n"), 0777); err != nil {
 		t.Fatalf("write outside target: %v", err)
@@ -878,6 +888,8 @@ func assertMotdHijackFindings(t *testing.T, results []WriteableResult, profileDi
 			}
 		case r.Path == symlinkPath:
 			t.Errorf("symlink %s should have been skipped", symlinkPath)
+		case strings.HasSuffix(r.Path, "ignored.sh"):
+			t.Errorf("pruned subdir script %s should have been skipped", r.Path)
 		case strings.HasPrefix(r.Path, motdDir):
 			t.Errorf("non-writable motd path %s should not be flagged", r.Path)
 		}
@@ -887,5 +899,173 @@ func assertMotdHijackFindings(t *testing.T, results []WriteableResult, profileDi
 	}
 	if !hasDir || !hasScript || !hasProfile {
 		t.Errorf("missing expected findings: dir=%v script=%v profile=%v (got %+v)", hasDir, hasScript, hasProfile, results)
+	}
+}
+
+// TestShouldSkipAuxWriteableSubdir tests basename and GlobalIgnoreDirs pruning with /etc and /run exceptions.
+func TestShouldSkipAuxWriteableSubdir(t *testing.T) {
+	cases := []struct {
+		name string
+		path string
+		want bool
+	}{
+		{"pruned_git", "/etc/systemd/system/.git", true},
+		{"pruned_git_trailing_slash", "/etc/systemd/system/.git/", true},
+		{"pruned_svn", "/etc/profile.d/.svn", true},
+		{"pruned_hg", "/tmp/test/.hg", true},
+		{"pruned_node_modules", "/etc/profile.d/node_modules", true},
+		{"pruned_pycache", "/var/app/__pycache__", true},
+		{"pruned_cache", "/run/systemd/.cache", true},
+		{"pruned_vendor", "/opt/service/vendor", true},
+		{"global_ignore_proc", "/proc", true},
+		{"global_ignore_proc_child", "/proc/123", true},
+		{"global_ignore_docker", "/var/lib/docker/overlay2", true},
+		{"allow_etc_systemd_system", "/etc/systemd/system", false},
+		{"allow_etc_systemd_wants", "/etc/systemd/system/multi-user.target.wants", false},
+		{"allow_etc_profile_d", "/etc/profile.d", false},
+		{"allow_etc_update_motd_d", "/etc/update-motd.d", false},
+		{"allow_etc_fonts_prefix_exempt", "/etc/fonts", false},
+		{"allow_run_systemd", "/run/systemd/system", false},
+		{"allow_run_generators", "/run/systemd/system-generators", false},
+		{"allow_normal_temp_subdir", "/tmp/systemd-test/override.d", false},
+		{"empty_path", "", false},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := shouldSkipAuxWriteableSubdir(tc.path); got != tc.want {
+				t.Errorf("shouldSkipAuxWriteableSubdir(%q) = %v; want %v", tc.path, got, tc.want)
+			}
+		})
+	}
+}
+
+// setupAuxWriteableTestUserContext initializes cachedUserCtx for auxiliary writeable tests and restores it on cleanup.
+func setupAuxWriteableTestUserContext(t *testing.T) {
+	t.Helper()
+	InitUserContext()
+	origCtx := cachedUserCtx
+	testUID := os.Getuid()
+	testGID := os.Getgid()
+	if testUID == 0 {
+		testUID = 65534
+		testGID = 65534
+	}
+	cachedUserCtx = &UserContext{
+		UID:  testUID,
+		GID:  testGID,
+		GIDs: map[int]bool{testGID: true},
+	}
+	t.Cleanup(func() {
+		cachedUserCtx = origCtx
+	})
+}
+
+// TestScanSystemdGeneratorsInternal tests writable generator directory detection and read-only/file/missing controls.
+func TestScanSystemdGeneratorsInternal(t *testing.T) {
+	setupAuxWriteableTestUserContext(t)
+	tmpDir := t.TempDir()
+
+	writableGen := filepath.Join(tmpDir, "system-generators")
+	if err := os.MkdirAll(writableGen, 0777); err != nil {
+		t.Fatalf("mkdir writableGen: %v", err)
+	}
+	_ = os.Chmod(writableGen, 0777)
+
+	roGen := filepath.Join(tmpDir, "user-generators")
+	if err := os.MkdirAll(roGen, 0555); err != nil {
+		t.Fatalf("mkdir roGen: %v", err)
+	}
+	if err := os.Chmod(roGen, 0555); err != nil {
+		t.Fatalf("chmod roGen 0555: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = os.Chmod(roGen, 0755)
+	})
+
+	fileGen := filepath.Join(tmpDir, "not-a-dir")
+	if err := os.WriteFile(fileGen, []byte("file\n"), 0777); err != nil {
+		t.Fatalf("write fileGen: %v", err)
+	}
+	_ = os.Chmod(fileGen, 0777)
+
+	missingGen := filepath.Join(tmpDir, "missing-generators")
+	results := scanSystemdGeneratorsInternal([]string{writableGen, roGen, fileGen, missingGen})
+
+	if len(results) != 1 {
+		t.Fatalf("expected 1 finding, got %d: %+v", len(results), results)
+	}
+	got := results[0]
+	if got.Path != writableGen {
+		t.Errorf("Path = %q; want %q", got.Path, writableGen)
+	}
+	if got.Type != "Systemd Generator Writable" || got.RiskLevel != "CRITICAL" || !got.IsDangerous || !got.IsExecutable {
+		t.Errorf("unexpected finding metadata: %+v", got)
+	}
+}
+
+// TestScanWritableServicesInternal tests writable .service detection and read-only/symlink/pruned subdir controls.
+func TestScanWritableServicesInternal(t *testing.T) {
+	setupAuxWriteableTestUserContext(t)
+	tmpDir := t.TempDir()
+
+	sysRoot := filepath.Join(tmpDir, "systemd-system")
+	nestedDir := filepath.Join(sysRoot, "multi-user.target.wants")
+	dropinRoot := filepath.Join(tmpDir, "app.service.d")
+	gitDir := filepath.Join(sysRoot, ".git")
+	nodeDir := filepath.Join(sysRoot, "node_modules")
+	for _, dir := range []string{nestedDir, dropinRoot, gitDir, nodeDir} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatalf("mkdir %s: %v", dir, err)
+		}
+	}
+
+	vulnSvc := filepath.Join(sysRoot, "vuln.service")
+	nestedSvc := filepath.Join(nestedDir, "nested.service")
+	dropinSvc := filepath.Join(dropinRoot, "override.service")
+	outsideSvc := filepath.Join(tmpDir, "outside.service")
+	gitSvc := filepath.Join(gitDir, "hook.service")
+	nodeSvc := filepath.Join(nodeDir, "pkg.service")
+	nonSvc := filepath.Join(sysRoot, "notes.conf")
+	for _, p := range []string{vulnSvc, nestedSvc, dropinSvc, outsideSvc, gitSvc, nodeSvc, nonSvc} {
+		if err := os.WriteFile(p, []byte("[Service]\nExecStart=/bin/true\n"), 0666); err != nil {
+			t.Fatalf("write %s: %v", p, err)
+		}
+		_ = os.Chmod(p, 0666)
+	}
+
+	roSvc := filepath.Join(sysRoot, "readonly.service")
+	if err := os.WriteFile(roSvc, []byte("[Service]\nExecStart=/bin/true\n"), 0444); err != nil {
+		t.Fatalf("write roSvc: %v", err)
+	}
+	_ = os.Chmod(roSvc, 0444)
+
+	linkSvc := filepath.Join(sysRoot, "linked.service")
+	if err := os.Symlink(outsideSvc, linkSvc); err != nil {
+		t.Fatalf("symlink linkSvc: %v", err)
+	}
+
+	missingRoot := filepath.Join(tmpDir, "missing-systemd")
+	results := scanWritableServicesInternal([]string{sysRoot, dropinRoot, missingRoot})
+
+	found := make(map[string]WriteableResult, len(results))
+	for _, r := range results {
+		found[r.Path] = r
+		if r.Type != "Writable Systemd Service" || r.RiskLevel != "CRITICAL" || !r.IsDangerous || r.IsExecutable {
+			t.Errorf("unexpected finding metadata for %s: %+v", r.Path, r)
+		}
+	}
+	for _, wantPath := range []string{vulnSvc, nestedSvc, dropinSvc} {
+		if _, ok := found[wantPath]; !ok {
+			t.Errorf("missing expected writable service finding %s (got %+v)", wantPath, results)
+		}
+	}
+	for _, forbidden := range []string{roSvc, nonSvc, linkSvc, gitSvc, nodeSvc} {
+		if _, ok := found[forbidden]; ok {
+			t.Errorf("unexpected finding for control path %s", forbidden)
+		}
+	}
+	if len(results) != 3 {
+		t.Errorf("expected exactly 3 findings, got %d: %+v", len(results), results)
 	}
 }

@@ -497,3 +497,242 @@ func TestScanXinetdInternalEntries(t *testing.T) {
 		}
 	})
 }
+
+func TestParseXinetdConfigs_MultiServiceAndIncludeDir(t *testing.T) {
+	input := `
+defaults
+{
+    instances = 60
+    disabled = finger
+}
+
+includedir /etc/xinetd.d
+
+service first_svc
+{
+    disable = no
+    server = /usr/sbin/first
+}
+
+service second_svc {
+    disable = yes
+    server = /usr/sbin/second
+}
+
+service third_svc { disable = no
+    server = /usr/sbin/third
+}
+`
+	parsed := parseXinetdFile(strings.NewReader(input), "fallback")
+	if len(parsed.includeDirs) != 1 || parsed.includeDirs[0] != "/etc/xinetd.d" {
+		t.Fatalf("includeDirs = %+v, want [/etc/xinetd.d]", parsed.includeDirs)
+	}
+	wantConfigs := []xinetdServiceConfig{
+		{serviceName: "first_svc", serverBinary: "/usr/sbin/first", isDisabled: false},
+		{serviceName: "second_svc", serverBinary: "/usr/sbin/second", isDisabled: true},
+		{serviceName: "third_svc", serverBinary: "/usr/sbin/third", isDisabled: false},
+	}
+	if len(parsed.configs) != len(wantConfigs) {
+		t.Fatalf("configs len = %d, want %d: %+v", len(parsed.configs), len(wantConfigs), parsed.configs)
+	}
+	for i, want := range wantConfigs {
+		if parsed.configs[i] != want {
+			t.Errorf("configs[%d] = %+v, want %+v", i, parsed.configs[i], want)
+		}
+	}
+
+	// Thin wrapper parseXinetdConfig preserves first service compatibility.
+	first := parseXinetdConfig(strings.NewReader(input), "fallback")
+	if first != wantConfigs[0] {
+		t.Fatalf("parseXinetdConfig() = %+v, want %+v", first, wantConfigs[0])
+	}
+}
+
+func TestScanXinetdInternal_MultiServiceFile(t *testing.T) {
+	InitUserContext()
+	userCtx := GetUserContext()
+	origUID := userCtx.UID
+	defer func() { userCtx.UID = origUID }()
+
+	userCtx.UID = 1000
+	if os.Getuid() != 0 {
+		userCtx.UID = os.Getuid()
+	}
+
+	tmpDir := t.TempDir()
+	xinetdDir := filepath.Join(tmpDir, "xinetd.d")
+	if err := os.Mkdir(xinetdDir, 0755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+
+	binDisabled := filepath.Join(tmpDir, "bin_disabled")
+	binA := filepath.Join(tmpDir, "bin_a")
+	binB := filepath.Join(tmpDir, "bin_b")
+	for _, p := range []string{binDisabled, binA, binB} {
+		if err := os.WriteFile(p, []byte("#!/bin/sh\n"), 0777); err != nil {
+			t.Fatalf("write bin %s: %v", p, err)
+		}
+		if err := os.Chmod(p, 0777); err != nil {
+			t.Fatalf("chmod bin %s: %v", p, err)
+		}
+	}
+
+	// Writable multi-service file: 1 disabled, 2 enabled sharing binA, 1 enabled using binB.
+	multiConf := filepath.Join(xinetdDir, "multi_svc")
+	multiBody := fmt.Sprintf(
+		"service disabled_svc {\n  disable = yes\n  server = %s\n}\n"+
+			"service svc_a {\n  disable = no\n  server = %s\n}\n"+
+			"service svc_b {\n  disable = no\n  server = %s\n}\n"+
+			"service svc_c {\n  disable = no\n  server = %s\n}\n",
+		binDisabled, binA, binA, binB,
+	)
+	if err := os.WriteFile(multiConf, []byte(multiBody), 0666); err != nil {
+		t.Fatalf("write multiConf: %v", err)
+	}
+	if err := os.Chmod(multiConf, 0666); err != nil {
+		t.Fatalf("chmod multiConf: %v", err)
+	}
+
+	res, err := scanXinetdInternal(xinetdDir)
+	if err != nil {
+		t.Fatalf("scanXinetdInternal error: %v", err)
+	}
+
+	var configFindings, binAFindings, binBFindings, binDisabledFindings int
+	for _, r := range res {
+		if strings.Contains(r.Reason, "configuration file") {
+			configFindings++
+		} else {
+			switch r.ServerBinary {
+			case binA:
+				binAFindings++
+			case binB:
+				binBFindings++
+			case binDisabled:
+				binDisabledFindings++
+			}
+		}
+	}
+	if configFindings != 1 || binAFindings != 1 || binBFindings != 1 || binDisabledFindings != 0 || len(res) != 3 {
+		t.Fatalf("unexpected findings (cfg=%d binA=%d binB=%d dis=%d total=%d): %+v",
+			configFindings, binAFindings, binBFindings, binDisabledFindings, len(res), res)
+	}
+
+	// Negative: file where all services are disabled produces 0 findings even if 0666.
+	allDisDir := filepath.Join(tmpDir, "all_disabled")
+	if err := os.Mkdir(allDisDir, 0755); err != nil {
+		t.Fatalf("mkdir allDisDir: %v", err)
+	}
+	allDisConf := filepath.Join(allDisDir, "all_dis")
+	allDisBody := fmt.Sprintf("service d1 {\n  disable = yes\n  server = %s\n}\nservice d2 {\n  disable = YES\n  server = %s\n}\n", binA, binB)
+	if err := os.WriteFile(allDisConf, []byte(allDisBody), 0666); err != nil {
+		t.Fatalf("write allDisConf: %v", err)
+	}
+	if err := os.Chmod(allDisConf, 0666); err != nil {
+		t.Fatalf("chmod allDisConf: %v", err)
+	}
+	disRes, err := scanXinetdInternal(allDisDir)
+	if err != nil {
+		t.Fatalf("scanXinetdInternal error: %v", err)
+	}
+	if len(disRes) != 0 {
+		t.Fatalf("expected 0 findings when all services disabled, got %+v", disRes)
+	}
+}
+
+func TestScanXinetdInternal_IncludeDirAndXinetdConf(t *testing.T) {
+	InitUserContext()
+	userCtx := GetUserContext()
+	origUID := userCtx.UID
+	defer func() { userCtx.UID = origUID }()
+	userCtx.UID = 0
+
+	tmpDir := t.TempDir()
+	subDir1 := filepath.Join(tmpDir, "inc1")
+	subDir2 := filepath.Join(tmpDir, "inc2")
+	for _, d := range []string{subDir1, subDir2} {
+		if err := os.Mkdir(d, 0755); err != nil {
+			t.Fatalf("mkdir %s: %v", d, err)
+		}
+	}
+
+	binMain := filepath.Join(tmpDir, "bin_main")
+	binInc1 := filepath.Join(tmpDir, "bin_inc1")
+	binInc2 := filepath.Join(tmpDir, "bin_inc2")
+	for _, b := range []string{binMain, binInc1, binInc2} {
+		if err := os.WriteFile(b, []byte("#!/bin/sh\n"), 0777); err != nil {
+			t.Fatalf("write %s: %v", b, err)
+		}
+		if err := os.Chmod(b, 0777); err != nil {
+			t.Fatalf("chmod %s: %v", b, err)
+		}
+	}
+
+	// /etc/xinetd.conf-style single file: 0644 (non-writable as UID 0), includes subDir1 and a missing dir.
+	xinetdConf := filepath.Join(tmpDir, "xinetd.conf")
+	xinetdConfBody := fmt.Sprintf(
+		"defaults\n{\n  instances = 60\n}\nincludedir %s\nincludedir %s\nservice main_svc {\n  disable = no\n  server = %s\n}\n",
+		subDir1, filepath.Join(tmpDir, "missing_inc"), binMain,
+	)
+	if err := os.WriteFile(xinetdConf, []byte(xinetdConfBody), 0644); err != nil {
+		t.Fatalf("write xinetdConf: %v", err)
+	}
+
+	// subDir1 includes subDir2 and also includes itself (direct cycle) + subDir2 includes subDir1 (indirect cycle).
+	conf1 := filepath.Join(subDir1, "svc1")
+	conf1Body := fmt.Sprintf("includedir %s\nincludedir %s\nservice s1 {\n  disable = no\n  server = %s\n}\n", subDir2, subDir1, binInc1)
+	if err := os.WriteFile(conf1, []byte(conf1Body), 0644); err != nil {
+		t.Fatalf("write conf1: %v", err)
+	}
+
+	conf2 := filepath.Join(subDir2, "svc2")
+	conf2Body := fmt.Sprintf("includedir %s\nservice s2 {\n  disable = no\n  server = %s\n}\n", subDir1, binInc2)
+	if err := os.WriteFile(conf2, []byte(conf2Body), 0644); err != nil {
+		t.Fatalf("write conf2: %v", err)
+	}
+
+	// Pass both xinetdConf and subDir1 to verify deduplication across explicit args + includedir.
+	res, err := scanXinetdInternal(xinetdConf, subDir1)
+	if err != nil {
+		t.Fatalf("scanXinetdInternal error: %v", err)
+	}
+
+	seen := make(map[string]int)
+	for _, r := range res {
+		seen[r.ServerBinary]++
+	}
+	if len(res) != 3 || seen[binMain] != 1 || seen[binInc1] != 1 || seen[binInc2] != 1 {
+		t.Fatalf("expected 3 unique binary findings across xinetd.conf + cyclic includedirs, got %+v", res)
+	}
+
+	// Depth guard verification: chain deeper than maxXinetdIncludeDepth stops cleanly.
+	chainRoot := filepath.Join(tmpDir, "chain")
+	var prevDir string
+	for i := 0; i <= maxXinetdIncludeDepth+2; i++ {
+		curDir := filepath.Join(chainRoot, fmt.Sprintf("d%d", i))
+		if err := os.MkdirAll(curDir, 0755); err != nil {
+			t.Fatalf("mkdirAll %s: %v", curDir, err)
+		}
+		if prevDir != "" {
+			body := fmt.Sprintf("includedir %s\n", curDir)
+			if i == maxXinetdIncludeDepth+2 {
+				body += fmt.Sprintf("service deep {\n  disable = no\n  server = %s\n}\n", binMain)
+			}
+			if err := os.WriteFile(filepath.Join(prevDir, "link"), []byte(body), 0644); err != nil {
+				t.Fatalf("write link: %v", err)
+			}
+		}
+		prevDir = curDir
+	}
+	deepSvc := filepath.Join(prevDir, "deep_svc")
+	if err := os.WriteFile(deepSvc, []byte(fmt.Sprintf("service deep {\n  disable = no\n  server = %s\n}\n", binMain)), 0644); err != nil {
+		t.Fatalf("write deepSvc: %v", err)
+	}
+	depthRes, err := scanXinetdInternal(filepath.Join(chainRoot, "d0"))
+	if err != nil {
+		t.Fatalf("depth scan error: %v", err)
+	}
+	if len(depthRes) != 0 {
+		t.Fatalf("expected depth guard to stop before depth %d, got %+v", maxXinetdIncludeDepth+2, depthRes)
+	}
+}

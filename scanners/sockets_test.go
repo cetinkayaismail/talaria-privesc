@@ -827,3 +827,116 @@ func TestMarkSocketSeen(t *testing.T) {
 		t.Errorf("expected markSocketSeen(nonExistent) to return true on second access")
 	}
 }
+
+func TestSocketsShouldSkipDir(t *testing.T) {
+	tests := []struct {
+		path string
+		want bool
+	}{
+		{path: "/run", want: false},
+		{path: "/run/foo", want: false},
+		{path: "/run/systemd/system", want: false},
+		{path: "/var/run", want: false},
+		{path: "/var/run/docker", want: false},
+		{path: "/var/lib/lxd", want: false},
+		{path: "/tmp/app", want: false},
+		{path: "/home/alice/app", want: false},
+		{path: "/var/lib/dpkg", want: true},
+		{path: "/var/lib/dpkg/info", want: true},
+		{path: "/var/lib/apt", want: true},
+		{path: "/var/lib/rpm", want: true},
+		{path: "/var/lib/mysql", want: true},
+		{path: "/var/lib/docker", want: true},
+		{path: "/var/lib/docker/overlay2", want: true},
+		{path: "/var/lib/systemd", want: true},
+		{path: "/var/lib/flatpak", want: true},
+		{path: "/var/cache", want: true},
+		{path: "/proc", want: true},
+		{path: "/home/alice/.git", want: true},
+		{path: "/run/foo/.git", want: true},
+		{path: "/home/alice/proj/node_modules", want: true},
+		{path: "/tmp/node_modules", want: true},
+		{path: "/home/alice/__pycache__", want: true},
+		{path: "/home/alice/.cache", want: true},
+		{path: "/home/alice/proj/vendor", want: true},
+		{path: "/home/alice/.local/share/Trash", want: true},
+		{path: "/home/alice/.local/share/Trash/files", want: true},
+		{path: ".local/share/Trash", want: true},
+	}
+
+	for _, tc := range tests {
+		if got := shouldSkipSocketDir(tc.path); got != tc.want {
+			t.Errorf("shouldSkipSocketDir(%q) = %v, want %v", tc.path, got, tc.want)
+		}
+	}
+}
+
+func TestSocketsScanInternal(t *testing.T) {
+	tmpDir := t.TempDir()
+	rootA := filepath.Join(tmpDir, "rootA")
+	rootB := filepath.Join(tmpDir, "rootB")
+	missingRoot := filepath.Join(tmpDir, "missing")
+
+	dockerSockA := filepath.Join(rootA, "docker.sock")
+	appSockA := filepath.Join(rootA, "app.sock")
+	redisSockB := filepath.Join(rootB, "redis.sock")
+
+	createSockTestSocket(t, dockerSockA, 0666)
+	createSockTestSocket(t, appSockA, 0666)
+	createSockTestSocket(t, filepath.Join(rootA, "dev-log"), 0666)
+	createSockTestSocket(t, filepath.Join(rootA, "readonly.sock"), 0444)
+	createSockTestSocket(t, redisSockB, 0666)
+
+	prunedSubdirs := []string{
+		filepath.Join(rootA, ".git"),
+		filepath.Join(rootA, "node_modules", "pkg"),
+		filepath.Join(rootA, "__pycache__"),
+		filepath.Join(rootA, ".cache"),
+		filepath.Join(rootA, "vendor"),
+		filepath.Join(rootA, ".local", "share", "Trash"),
+	}
+	for _, dir := range prunedSubdirs {
+		createSockTestSocket(t, filepath.Join(dir, "docker.sock"), 0666)
+	}
+
+	if err := os.Symlink(dockerSockA, filepath.Join(rootB, "docker-link.sock")); err != nil {
+		t.Fatalf("symlink failed: %v", err)
+	}
+
+	InitUserContext()
+	origCtx := cachedUserCtx
+	defer func() { cachedUserCtx = origCtx }()
+
+	cachedUserCtx = nil
+	nilRes, err := scanUnixDomainSocketsInternal([]string{rootA})
+	if err != nil {
+		t.Fatalf("scanUnixDomainSocketsInternal with nil ctx failed: %v", err)
+	}
+	if len(nilRes) != 0 {
+		t.Fatalf("expected 0 results with nil ctx, got %d", len(nilRes))
+	}
+
+	cachedUserCtx = &UserContext{
+		UID:      os.Getuid() + 4242,
+		GID:      os.Getgid() + 4242,
+		Username: "foreignuser",
+		GIDs:     map[int]bool{},
+	}
+
+	results, err := scanUnixDomainSocketsInternal([]string{rootA, rootB, missingRoot})
+	if err != nil {
+		t.Fatalf("scanUnixDomainSocketsInternal failed: %v", err)
+	}
+	sortSocketResults(results)
+
+	wantPaths := []string{appSockA, dockerSockA, redisSockB}
+	sort.Strings(wantPaths)
+	if len(results) != len(wantPaths) {
+		t.Fatalf("expected %d results, got %d (%+v)", len(wantPaths), len(results), results)
+	}
+	for i, wantPath := range wantPaths {
+		if results[i].Path != wantPath {
+			t.Errorf("result[%d].Path = %q, want %q", i, results[i].Path, wantPath)
+		}
+	}
+}

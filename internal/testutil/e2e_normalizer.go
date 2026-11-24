@@ -7,14 +7,28 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"sort"
 	"strings"
 
 	"talaria/models"
 )
 
-// DefaultWallTimeMaxDelta is the ±5% scan wall-time sanity tolerance (Decision D5, T0.6.4).
-const DefaultWallTimeMaxDelta = 0.05
+const (
+	// DefaultWallTimeMaxDelta is the ±5% scan wall-time sanity tolerance (Decision D5, T0.6.4).
+	DefaultWallTimeMaxDelta = 0.05
+	// NormalizedKernelRelease is the canonical host kernel release token substituted in E2E reports.
+	NormalizedKernelRelease = "<KERNEL_RELEASE>"
+	// NormalizedMaxUserNamespaces is the canonical max_user_namespaces token substituted in E2E reports.
+	NormalizedMaxUserNamespaces = "<MAX_USER_NAMESPACES>"
+)
+
+var (
+	kernelReleaseRe       = regexp.MustCompile(`\d+\.\d+\.\d+[^\s"]*`)
+	textKernelVulnRe      = regexp.MustCompile(`(\(Kernel\s+)\d+\.\d+\.\d+[^\s)]*(\))`)
+	maxUserNSReasonRe     = regexp.MustCompile(`(max_user_namespaces=)\d+`)
+	textMaxUserNSReasonRe = regexp.MustCompile(`(\(max_user_namespaces=)\d+(\))`)
+)
 
 // LabWallTimeBaseline stores the 3-run median full-scan wall time in the Docker lab (T0.6.4).
 type LabWallTimeBaseline struct {
@@ -44,12 +58,38 @@ func NormalizeE2EJSON(raw []byte, opts ...NormalizeOptions) ([]byte, error) {
 		return nil, fmt.Errorf("unmarshal lab JSON report: %w", err)
 	}
 	report.ScanTime = NormalizedScanTime
+	normalizeHostEnvReport(&report)
 	sortAllReportSlices(&report)
 	out, err := json.MarshalIndent(&report, "", "  ")
 	if err != nil {
 		return nil, fmt.Errorf("marshal normalized lab JSON report: %w", err)
 	}
 	return append(out, '\n'), nil
+}
+
+func normalizeHostEnvReport(report *models.ScanReport) {
+	for i := range report.Vulnerabilities {
+		if report.Vulnerabilities[i].Software != "Kernel" {
+			continue
+		}
+		report.Vulnerabilities[i].Version = kernelReleaseRe.ReplaceAllString(
+			report.Vulnerabilities[i].Version, NormalizedKernelRelease,
+		)
+		if report.Vulnerabilities[i].FullOutput != "" {
+			report.Vulnerabilities[i].FullOutput = kernelReleaseRe.ReplaceAllString(
+				report.Vulnerabilities[i].FullOutput, NormalizedKernelRelease,
+			)
+		}
+	}
+	for i := range report.SubUIDResults {
+		if report.SubUIDResults[i].Type != "userns_max_allowed" {
+			continue
+		}
+		report.SubUIDResults[i].Count = 0
+		report.SubUIDResults[i].Reason = maxUserNSReasonRe.ReplaceAllString(
+			report.SubUIDResults[i].Reason, "${1}"+NormalizedMaxUserNamespaces,
+		)
+	}
 }
 
 func sortAllReportSlices(report *models.ScanReport) {
@@ -134,7 +174,7 @@ func NormalizeE2EText(raw string, opts ...NormalizeOptions) string {
 	if len(opts) == 0 {
 		opts = []NormalizeOptions{DefaultLabNormalizeOptions()}
 	}
-	scrubbed := NormalizeText(raw, opts...)
+	scrubbed := normalizeHostEnvText(NormalizeText(raw, opts...))
 	lines := strings.Split(scrubbed, "\n")
 	var out []string
 	for i := 0; i < len(lines); {
@@ -154,6 +194,16 @@ func NormalizeE2EText(raw string, opts ...NormalizeOptions) string {
 		i++
 	}
 	return strings.Join(out, "\n")
+}
+
+func normalizeHostEnvText(s string) string {
+	if strings.Contains(s, "(Kernel ") {
+		s = textKernelVulnRe.ReplaceAllString(s, "${1}"+NormalizedKernelRelease+"${2}")
+	}
+	if strings.Contains(s, "(max_user_namespaces=") {
+		s = textMaxUserNSReasonRe.ReplaceAllString(s, "${1}"+NormalizedMaxUserNamespaces+"${2}")
+	}
+	return s
 }
 
 func sortTextSectionEntries(body []string) []string {
