@@ -12,6 +12,9 @@ import (
 type LDPreloadChain struct{}
 
 func (c *LDPreloadChain) Evaluate(report *models.ScanReport) []ChainResult {
+	if report == nil {
+		return nil
+	}
 	hasLDPreload := false
 	hasNoPassword := false
 	for _, s := range report.SudoPrivileges {
@@ -37,6 +40,9 @@ func (c *LDPreloadChain) Evaluate(report *models.ScanReport) []ChainResult {
 type LdSoPreloadChain struct{}
 
 func (c *LdSoPreloadChain) Evaluate(report *models.ScanReport) []ChainResult {
+	if report == nil {
+		return nil
+	}
 	// Check if /etc/ld.so.preload exists and is writable
 	for _, w := range report.Writeable {
 		if w.Path == "/etc/ld.so.preload" && w.IsDangerous {
@@ -94,6 +100,9 @@ func isLdconfigAutomated(report *models.ScanReport) bool {
 type SGIDShadowChain struct{}
 
 func (c *SGIDShadowChain) Evaluate(report *models.ScanReport) []ChainResult {
+	if report == nil {
+		return nil
+	}
 	var results []ChainResult
 	for _, sgid := range report.SGID {
 		if sgid.IsDangerous && strings.EqualFold(sgid.OwnerGroup, "shadow") {
@@ -112,6 +121,9 @@ func (c *SGIDShadowChain) Evaluate(report *models.ScanReport) []ChainResult {
 type WritablePATHSUIDChain struct{}
 
 func (c *WritablePATHSUIDChain) Evaluate(report *models.ScanReport) []ChainResult {
+	if report == nil {
+		return nil
+	}
 	var results []ChainResult
 
 	for _, ph := range report.PATHHijack {
@@ -144,6 +156,9 @@ func (c *WritablePATHSUIDChain) Evaluate(report *models.ScanReport) []ChainResul
 type CriticalFilePermissionsChain struct{}
 
 func (c *CriticalFilePermissionsChain) Evaluate(report *models.ScanReport) []ChainResult {
+	if report == nil {
+		return nil
+	}
 	var results []ChainResult
 	for _, fp := range report.FilePermissions {
 		if !fp.IsDangerous {
@@ -200,6 +215,9 @@ func (c *CriticalFilePermissionsChain) Evaluate(report *models.ScanReport) []Cha
 type DangerousCapabilitiesChain struct{}
 
 func (c *DangerousCapabilitiesChain) Evaluate(report *models.ScanReport) []ChainResult {
+	if report == nil {
+		return nil
+	}
 	var results []ChainResult
 	for _, capResult := range report.Capabilities {
 		if !capResult.IsDangerous {
@@ -271,6 +289,9 @@ func (c *DangerousCapabilitiesChain) Evaluate(report *models.ScanReport) []Chain
 type SuidWritableLibChain struct{}
 
 func (c *SuidWritableLibChain) Evaluate(report *models.ScanReport) []ChainResult {
+	if report == nil {
+		return nil
+	}
 	var results []ChainResult
 	for _, suid := range report.SUID {
 		if len(suid.WritableLibraryPaths) == 0 {
@@ -291,16 +312,29 @@ func (c *SuidWritableLibChain) Evaluate(report *models.ScanReport) []ChainResult
 type FilePermExploitChain struct{}
 
 func (c *FilePermExploitChain) Evaluate(report *models.ScanReport) []ChainResult {
+	if report == nil {
+		return nil
+	}
 	var results []ChainResult
 	for _, f := range report.FilePermsExploit {
 		if !f.IsDangerous {
 			continue
 		}
+		if len(f.RelativePathCommands) > 0 || strings.Contains(strings.ToLower(f.ExploitMethod), "path hijack") {
+			results = append(results, ChainResult{
+				Name:        fmt.Sprintf("Privileged Binary '%s' uses relative calls → %s", f.Path, f.ExploitMethod),
+				RiskLevel:   "100% CONFIRMED",
+				Description: fmt.Sprintf("Vector: %s. Unprivileged user can manipulate PATH or working directory to execute arbitrary code.", f.PotentialAttackVector),
+				Exploit:     fmt.Sprintf("Prepend payload directory to PATH and execute %s", f.Path),
+				TargetPath:  f.Path,
+			})
+			continue
+		}
 		results = append(results, ChainResult{
-			Name:        fmt.Sprintf("Privileged Binary '%s' uses relative calls → %s", f.Path, f.ExploitMethod),
-			RiskLevel:   "100% CONFIRMED",
-			Description: fmt.Sprintf("Vector: %s. Unprivileged user can manipulate PATH or working directory to execute arbitrary code.", f.PotentialAttackVector),
-			Exploit:     fmt.Sprintf("Prepend payload directory to PATH and execute %s", f.Path),
+			Name:        fmt.Sprintf("Privileged Binary '%s' in non-standard path → %s", f.Path, f.ExploitMethod),
+			RiskLevel:   "POTENTIAL",
+			Description: fmt.Sprintf("Vector: %s. Investigate binary behavior and permissions for potential abuse.", f.PotentialAttackVector),
+			Exploit:     fmt.Sprintf("strings %s; ldd %s  # Inspect non-standard SUID binary for abuse vectors", f.Path, f.Path),
 			TargetPath:  f.Path,
 		})
 	}
@@ -311,6 +345,9 @@ func (c *FilePermExploitChain) Evaluate(report *models.ScanReport) []ChainResult
 type ELFRPathChain struct{}
 
 func (c *ELFRPathChain) Evaluate(report *models.ScanReport) []ChainResult {
+	if report == nil {
+		return nil
+	}
 	var results []ChainResult
 	for _, r := range report.ELFRPathResults {
 		if !r.IsDangerous {
@@ -331,6 +368,9 @@ func (c *ELFRPathChain) Evaluate(report *models.ScanReport) []ChainResult {
 type LDNSSChain struct{}
 
 func (c *LDNSSChain) Evaluate(report *models.ScanReport) []ChainResult {
+	if report == nil {
+		return nil
+	}
 	var results []ChainResult
 	for _, r := range report.LDNSSResults {
 		if !r.IsDangerous {
@@ -351,6 +391,9 @@ func (c *LDNSSChain) Evaluate(report *models.ScanReport) []ChainResult {
 type VenvWrapChain struct{}
 
 func (c *VenvWrapChain) Evaluate(report *models.ScanReport) []ChainResult {
+	if report == nil {
+		return nil
+	}
 	var results []ChainResult
 	for _, vw := range report.VenvWrapResults {
 		if !vw.IsDangerous {
@@ -371,6 +414,9 @@ func (c *VenvWrapChain) Evaluate(report *models.ScanReport) []ChainResult {
 type WildcardInjectionChain struct{}
 
 func (c *WildcardInjectionChain) Evaluate(report *models.ScanReport) []ChainResult {
+	if report == nil {
+		return nil
+	}
 	var results []ChainResult
 	for _, w := range report.Wildcards {
 		if !w.IsDangerous {
@@ -395,6 +441,9 @@ func (c *WildcardInjectionChain) Evaluate(report *models.ScanReport) []ChainResu
 type PythonHijackChain struct{}
 
 func (c *PythonHijackChain) Evaluate(report *models.ScanReport) []ChainResult {
+	if report == nil {
+		return nil
+	}
 	var results []ChainResult
 	for _, ph := range report.PythonHijack {
 		if !ph.IsDangerous {

@@ -58,6 +58,7 @@ func TestSudo(t *testing.T) {
 	t.Run("T3.0.2_ParserLineLongerThan64KiB", testSudoParserLineLongerThan64KiB)
 	t.Run("T3.0.3_ParserNonUTF8AndNUL", testSudoParserNonUTF8AndNUL)
 	t.Run("T3.0.4_T3.1.C1_HelpersAndTable", testSudoHelpersAndTable)
+	t.Run("T3.2_Bugfixes_TagsCommasDefaultsPartialExit", testSudoBugfixesAndBoundary)
 }
 
 // testSudoPositiveScenarioA tests standard non-interactive sudo listing (sudo -n -l)
@@ -736,6 +737,140 @@ func testSudoHelpersAndTable(t *testing.T) {
 		out, err := execSudoList(time.Second, "")
 		if err == nil {
 			t.Fatalf("expected error when sudo is unavailable, got out=%q", string(out))
+		}
+	})
+}
+
+// testSudoBugfixesAndBoundary verifies tag ordering, merged prompt stripping, comma-separated
+// multi-command evaluation, pagers, Defaults (!tty_tickets / timestamp_timeout), and partial exit output.
+func testSudoBugfixesAndBoundary(t *testing.T) {
+	t.Run("TagStrippingOrderAndPromptPrefix", func(t *testing.T) {
+		cases := []struct {
+			name       string
+			line       string
+			wantOK     bool
+			wantRunAs  string
+			wantCmd    string
+			wantNoPW   bool
+			wantSetEnv bool
+		}{
+			{"SetenvNopasswdLess", "    (root) SETENV: NOPASSWD: /usr/bin/less", true, "root", "/usr/bin/less", true, true},
+			{"NopasswdSetenvLess", "    (root) NOPASSWD: SETENV: /usr/bin/less", true, "root", "/usr/bin/less", true, true},
+			{"PasswdVim", "    (root) PASSWD: /usr/bin/vim", true, "root", "/usr/bin/vim", false, false},
+			{"NoexecExecId", "    (root) NOEXEC: EXEC: /usr/bin/id", true, "root", "/usr/bin/id", false, false},
+			{"MergedSudoPrompt", "[sudo] password for alice:     (root) SETENV: NOPASSWD: /usr/bin/less", true, "root", "/usr/bin/less", true, true},
+			{"MergedPromptOnly", "[sudo] password for alice: ", false, "", "", false, false},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				runAs, cmd, noPW, setEnv, ok := parseSudoCommandLine(tc.line)
+				if ok != tc.wantOK || runAs != tc.wantRunAs || cmd != tc.wantCmd || noPW != tc.wantNoPW || setEnv != tc.wantSetEnv {
+					t.Errorf("got (%q, %q, %v, %v, %v), want (%q, %q, %v, %v, %v)",
+						runAs, cmd, noPW, setEnv, ok, tc.wantRunAs, tc.wantCmd, tc.wantNoPW, tc.wantSetEnv, tc.wantOK)
+				}
+			})
+		}
+
+		res := parseSudoListOutput(strings.NewReader("[sudo] password for alice:     (root) SETENV: NOPASSWD: /usr/bin/less\n    (root) PASSWD: /usr/bin/vim\n"))
+		if len(res) != 2 {
+			t.Fatalf("expected 2 results, got %d: %+v", len(res), res)
+		}
+		if res[0].Command != "/usr/bin/less" || !res[0].NoPassword || !res[0].HasSetEnv || !res[0].IsDangerous || res[0].RiskLevel != "CRITICAL" {
+			t.Errorf("unexpected SETENV NOPASSWD less result: %+v", res[0])
+		}
+		if res[1].Command != "/usr/bin/vim" || res[1].NoPassword || !res[1].IsDangerous || res[1].RiskLevel != "CRITICAL" {
+			t.Errorf("unexpected PASSWD vim result: %+v", res[1])
+		}
+	})
+
+	t.Run("CommaSeparatedAndPagers", func(t *testing.T) {
+		posCases := []string{
+			"/usr/bin/find, /usr/bin/python3",
+			"/usr/bin/docker, /usr/bin/kubectl",
+			"/usr/bin/id, /usr/bin/less",
+			`"/usr/bin/find", "/usr/bin/man"`,
+			"/usr/bin/pg",
+			"/usr/bin/man",
+		}
+		for _, cmd := range posCases {
+			if !checkSudoDanger(cmd) {
+				t.Errorf("checkSudoDanger(%q) = false, want true", cmd)
+			}
+		}
+
+		negCases := []string{
+			"/usr/bin/killall, /usr/bin/wall",
+			"/usr/bin/id, /usr/bin/uptime",
+			"/usr/bin/find /var/log -name *.log, /usr/bin/wall",
+		}
+		for _, cmd := range negCases {
+			if checkSudoDanger(cmd) {
+				t.Errorf("checkSudoDanger(%q) = true, want false (false positive)", cmd)
+			}
+		}
+
+		res := parseSudoListOutput(strings.NewReader("    (root) NOPASSWD: /usr/bin/find, /usr/bin/python3\n    (root) NOPASSWD: /usr/bin/docker, /usr/bin/kubectl\n    (root) /usr/bin/killall, /usr/bin/wall\n"))
+		if len(res) != 3 {
+			t.Fatalf("expected 3 results, got %d: %+v", len(res), res)
+		}
+		if !res[0].IsDangerous || res[0].RiskLevel != "CRITICAL" {
+			t.Errorf("expected CRITICAL for find+python3, got %+v", res[0])
+		}
+		if !res[1].IsDangerous || res[1].RiskLevel != "CRITICAL" {
+			t.Errorf("expected CRITICAL for docker+kubectl, got %+v", res[1])
+		}
+		if res[2].IsDangerous || res[2].RiskLevel != "LOW" {
+			t.Errorf("expected LOW/safe for killall+wall, got %+v", res[2])
+		}
+	})
+
+	t.Run("DefaultsTTYTicAndTimeout", func(t *testing.T) {
+		posInput := strings.Join([]string{
+			"Matching Defaults entries for user on host:",
+			"    env_reset, !tty_tickets, timestamp_timeout=1440",
+			"Defaults timestamp_timeout=-1",
+		}, "\n")
+		posRes := parseSudoListOutput(strings.NewReader(posInput))
+		if len(posRes) != 3 {
+			t.Fatalf("expected 3 Defaults findings, got %d: %+v", len(posRes), posRes)
+		}
+		for i, r := range posRes {
+			if r.RiskLevel != "HIGH" || !r.IsDangerous || r.Command == "" || r.Reason == "" || r.Remediation == "" {
+				t.Errorf("Defaults finding %d missing expected fields: %+v", i, r)
+			}
+		}
+
+		negInput := strings.Join([]string{
+			"Matching Defaults entries for user on host:",
+			"    env_reset, tty_tickets, timestamp_timeout=5",
+			"Defaults timestamp_timeout=0",
+			"Defaults timestamp_timeout=15",
+		}, "\n")
+		negRes := parseSudoListOutput(strings.NewReader(negInput))
+		if len(negRes) != 0 {
+			t.Errorf("expected 0 findings for safe Defaults (5, 0, 15), got %d: %+v", len(negRes), negRes)
+		}
+	})
+
+	t.Run("PartialOutputOnNonZeroExit", func(t *testing.T) {
+		setupFakeSudo(t, `cat << 'EOF'
+[sudo] password for user: Matching Defaults entries for user on host:
+    env_reset, !tty_tickets
+
+User user may run the following commands on host:
+    (root) NOPASSWD: /usr/bin/less
+EOF
+echo "sudo: unable to send audit message" >&2
+exit 1`)
+		results, err := ScanSudoPrivileges(5*time.Second, "")
+		if err != nil {
+			t.Fatalf("expected nil error when partial output yielded findings, got: %v", err)
+		}
+		if len(results) != 2 {
+			t.Fatalf("expected 2 results from partial output, got %d: %+v", len(results), results)
+		}
+		if results[0].RiskLevel != "HIGH" || results[1].Command != "/usr/bin/less" || results[1].RiskLevel != "CRITICAL" {
+			t.Errorf("unexpected partial results: %+v", results)
 		}
 	})
 }

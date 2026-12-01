@@ -13,6 +13,10 @@ import (
 
 func TestScanXinetd(t *testing.T) {
 	InitUserContext()
+	userCtx := GetUserContext()
+	origUID := userCtx.UID
+	defer func() { userCtx.UID = origUID }()
+	userCtx.UID = origUID + 5000
 	tmpDir := t.TempDir()
 
 	// 1. FP: Missing directory
@@ -32,6 +36,9 @@ func TestScanXinetd(t *testing.T) {
 	if err := os.WriteFile(disabledConf, []byte(disabledContent), 0666); err != nil {
 		t.Fatalf("failed to write disabled config: %v", err)
 	}
+	if err := os.Chmod(disabledConf, 0666); err != nil {
+		t.Fatalf("failed to chmod disabled config: %v", err)
+	}
 
 	res, err = scanXinetdInternal(xinetdDir)
 	if err != nil {
@@ -46,6 +53,9 @@ func TestScanXinetd(t *testing.T) {
 	binPath := filepath.Join(tmpDir, "my_handler")
 	if err := os.WriteFile(binPath, []byte("#!/bin/sh\n"), 0777); err != nil {
 		t.Fatalf("failed to write binary: %v", err)
+	}
+	if err := os.Chmod(binPath, 0777); err != nil {
+		t.Fatalf("failed to chmod binary: %v", err)
 	}
 
 	enabledConf := filepath.Join(xinetdDir, "custom_svc")
@@ -73,10 +83,7 @@ func TestScanXinetd(t *testing.T) {
 	}
 
 	// 4. FP: Root user context (UID 0) scanning 0644 root-owned config should NOT produce false positive
-	userCtx := GetUserContext()
-	origUID := userCtx.UID
 	userCtx.UID = 0
-	defer func() { userCtx.UID = origUID }()
 
 	// Normal config file with 0644 permissions
 	normalConf := filepath.Join(xinetdDir, "normal_svc")
@@ -364,6 +371,16 @@ func TestBuildXinetdResults(t *testing.T) {
 		!srvRes.IsDangerous {
 		t.Fatalf("unexpected server result fields: %+v", srvRes)
 	}
+
+	dirRes := buildWritableXinetdDirResult("/etc/xinetd.d")
+	if dirRes.ConfigFile != "/etc/xinetd.d" ||
+		dirRes.ServiceName != "xinetd-includedir" ||
+		dirRes.RiskLevel != "CRITICAL" ||
+		dirRes.ComplianceTag != "Legacy-Service-Hijack" ||
+		dirRes.Reason == "" || dirRes.ExploitHint == "" || dirRes.Remediation == "" ||
+		!dirRes.IsDangerous {
+		t.Fatalf("unexpected dir result fields: %+v", dirRes)
+	}
 }
 
 // TestScanXinetdInternalEntries covers T3.1.A6 entry filtering, dual findings, missing server binary, and root vs non-root behavior.
@@ -404,6 +421,10 @@ func TestScanXinetdInternalEntries(t *testing.T) {
 		if err := os.Chmod(confPath, 0666); err != nil {
 			t.Fatalf("chmod conf: %v", err)
 		}
+		if err := os.Chmod(dir, 0555); err != nil {
+			t.Fatalf("chmod dir 0555: %v", err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(dir, 0755) })
 
 		res, err := scanXinetdInternal(dir)
 		if err != nil {
@@ -447,6 +468,10 @@ func TestScanXinetdInternalEntries(t *testing.T) {
 		if err := os.Chmod(confPath, 0666); err != nil {
 			t.Fatalf("chmod conf: %v", err)
 		}
+		if err := os.Chmod(xinetdDir, 0555); err != nil {
+			t.Fatalf("chmod xinetdDir 0555: %v", err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(xinetdDir, 0755) })
 
 		res, err := scanXinetdInternal(xinetdDir)
 		if err != nil {
@@ -472,6 +497,10 @@ func TestScanXinetdInternalEntries(t *testing.T) {
 		if err := os.Chmod(confPath, 0644); err != nil {
 			t.Fatalf("chmod conf: %v", err)
 		}
+		if err := os.Chmod(dir, 0555); err != nil {
+			t.Fatalf("chmod dir 0555: %v", err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(dir, 0755) })
 
 		// Non-root matching file owner: 0644 is writable by owner unless running as UID 0 file owner with non-0 check.
 		// Note: if test process runs as UID 0, file UID is 0; skip non-root owner-match check in that environment.
@@ -592,6 +621,10 @@ func TestScanXinetdInternal_MultiServiceFile(t *testing.T) {
 	if err := os.Chmod(multiConf, 0666); err != nil {
 		t.Fatalf("chmod multiConf: %v", err)
 	}
+	if err := os.Chmod(xinetdDir, 0555); err != nil {
+		t.Fatalf("chmod xinetdDir 0555: %v", err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(xinetdDir, 0755) })
 
 	res, err := scanXinetdInternal(xinetdDir)
 	if err != nil {
@@ -631,6 +664,10 @@ func TestScanXinetdInternal_MultiServiceFile(t *testing.T) {
 	if err := os.Chmod(allDisConf, 0666); err != nil {
 		t.Fatalf("chmod allDisConf: %v", err)
 	}
+	if err := os.Chmod(allDisDir, 0555); err != nil {
+		t.Fatalf("chmod allDisDir 0555: %v", err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(allDisDir, 0755) })
 	disRes, err := scanXinetdInternal(allDisDir)
 	if err != nil {
 		t.Fatalf("scanXinetdInternal error: %v", err)
@@ -734,5 +771,58 @@ func TestScanXinetdInternal_IncludeDirAndXinetdConf(t *testing.T) {
 	}
 	if len(depthRes) != 0 {
 		t.Fatalf("expected depth guard to stop before depth %d, got %+v", maxXinetdIncludeDepth+2, depthRes)
+	}
+}
+
+func TestScanXinetdInternal_WritableIncludeDir(t *testing.T) {
+	InitUserContext()
+	userCtx := GetUserContext()
+	origUID := userCtx.UID
+	defer func() { userCtx.UID = origUID }()
+
+	tmpDir := t.TempDir()
+	writableDir := filepath.Join(tmpDir, "inc_writable")
+	roDir := filepath.Join(tmpDir, "inc_readonly")
+	for _, d := range []string{writableDir, roDir} {
+		if err := os.Mkdir(d, 0755); err != nil {
+			t.Fatalf("mkdir %s: %v", d, err)
+		}
+	}
+	if err := os.Chmod(writableDir, 0777); err != nil {
+		t.Fatalf("chmod writableDir: %v", err)
+	}
+	if err := os.Chmod(roDir, 0755); err != nil {
+		t.Fatalf("chmod roDir: %v", err)
+	}
+
+	posConf := filepath.Join(tmpDir, "xinetd_pos.conf")
+	posBody := fmt.Sprintf("includedir %s\nincludedir %s\n", writableDir, writableDir)
+	if err := os.WriteFile(posConf, []byte(posBody), 0644); err != nil {
+		t.Fatalf("write posConf: %v", err)
+	}
+	negConf := filepath.Join(tmpDir, "xinetd_neg.conf")
+	if err := os.WriteFile(negConf, []byte(fmt.Sprintf("includedir %s\n", roDir)), 0644); err != nil {
+		t.Fatalf("write negConf: %v", err)
+	}
+
+	for _, uid := range []int{0, origUID + 5000} {
+		userCtx.UID = uid
+		posRes, err := scanXinetdInternal(posConf, writableDir)
+		if err != nil {
+			t.Fatalf("uid=%d pos scan error: %v", uid, err)
+		}
+		if len(posRes) != 1 || posRes[0].ConfigFile != writableDir || posRes[0].ServiceName != "xinetd-includedir" ||
+			posRes[0].RiskLevel != "CRITICAL" || !posRes[0].IsDangerous || posRes[0].ComplianceTag != "Legacy-Service-Hijack" ||
+			posRes[0].Reason == "" || posRes[0].ExploitHint == "" || posRes[0].Remediation == "" {
+			t.Fatalf("uid=%d expected 1 deduplicated xinetd-includedir CRITICAL finding, got %+v", uid, posRes)
+		}
+
+		negRes, err := scanXinetdInternal(negConf)
+		if err != nil {
+			t.Fatalf("uid=%d neg scan error: %v", uid, err)
+		}
+		if len(negRes) != 0 {
+			t.Fatalf("uid=%d expected 0 findings for 0755 non-writable dir, got %+v", uid, negRes)
+		}
 	}
 }

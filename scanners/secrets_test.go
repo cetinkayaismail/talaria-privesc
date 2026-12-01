@@ -14,6 +14,7 @@ import (
 
 func TestSecrets(t *testing.T) {
 	t.Run("T0.5.1_Positive_ScanSecrets", testSecretsPositiveScanSecrets)
+	t.Run("T0.5.1_Positive_CloudWireGuardSQL", testSecretsPositiveCloudWireGuardSQL)
 	t.Run("T0.5.1_Positive_SpecializedAnalyzers", testSecretsPositiveSpecializedAnalyzers)
 	t.Run("T0.5.1_Positive_ScanRootSecrets", testSecretsPositiveScanRootSecrets)
 	t.Run("T0.5.1_Positive_ScanMailSpools", testSecretsPositiveScanMailSpools)
@@ -209,6 +210,85 @@ func testSecretsPositiveScanSecrets(t *testing.T) {
 	}
 	if !strings.HasPrefix(confContentRes.Snippet, "Credential in comment:") {
 		t.Errorf("deploy.conf: expected 'Credential in comment:' prefix, got %q", confContentRes.Snippet)
+	}
+}
+
+// testSecretsPositiveCloudWireGuardSQL verifies positive detection for SQL dump URIs, WireGuard keys, GCP ADC/PKCS#8, and AWS config secrets.
+func testSecretsPositiveCloudWireGuardSQL(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	// 1. SQL backup with DB connection URI in SQL comment
+	sqlDump := filepath.Join(tmpDir, "db_dump.sql.bak")
+	if err := os.WriteFile(sqlDump, []byte("-- MariaDB dump\n-- connection: mysql://root:Sup3rS3cr3t!2026@10.0.0.12/prod\nSELECT 1;\n"), 0644); err != nil {
+		t.Fatalf("failed to write db_dump.sql.bak: %v", err)
+	}
+
+	// 2. WireGuard config with PrivateKey
+	wgDir := filepath.Join(tmpDir, "etc", "wireguard")
+	if err := os.MkdirAll(wgDir, 0755); err != nil {
+		t.Fatalf("failed to mkdir wireguard: %v", err)
+	}
+	wgConf := filepath.Join(wgDir, "wg0.conf")
+	if err := os.WriteFile(wgConf, []byte("[Interface]\nPrivateKey = yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=\n"), 0644); err != nil {
+		t.Fatalf("failed to write wg0.conf: %v", err)
+	}
+
+	// 3. GCP application_default_credentials.json (Tier 1 CRITICAL)
+	gcloudDir := filepath.Join(tmpDir, ".config", "gcloud")
+	if err := os.MkdirAll(gcloudDir, 0755); err != nil {
+		t.Fatalf("failed to mkdir gcloud: %v", err)
+	}
+	adcPath := filepath.Join(gcloudDir, "application_default_credentials.json")
+	if err := os.WriteFile(adcPath, []byte(`{"client_id":"123","client_secret":"GOCSPX-abc","type":"authorized_user"}`), 0600); err != nil {
+		t.Fatalf("failed to write application_default_credentials.json: %v", err)
+	}
+
+	// 4. GCP service account JSON with PKCS#8 private key header (Tier 3 HIGH)
+	gcpSA := filepath.Join(tmpDir, "gcp_sa.json")
+	if err := os.WriteFile(gcpSA, []byte("{\n  \"type\": \"service_account\",\n  \"private_key\": \"-----BEGIN PRIVATE KEY-----\\nMIIEvQIBADANBgkqhkiG9w0B\"\n}\n"), 0644); err != nil {
+		t.Fatalf("failed to write gcp_sa.json: %v", err)
+	}
+
+	// 5. .aws/config containing actual aws_secret_access_key (Tier 3 HIGH)
+	awsDir := filepath.Join(tmpDir, ".aws")
+	if err := os.MkdirAll(awsDir, 0755); err != nil {
+		t.Fatalf("failed to mkdir .aws: %v", err)
+	}
+	awsCfg := filepath.Join(awsDir, "config")
+	if err := os.WriteFile(awsCfg, []byte("[profile prod]\naws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY\n"), 0644); err != nil {
+		t.Fatalf("failed to write .aws/config: %v", err)
+	}
+
+	fileResults, contentResults := ScanSecrets(tmpDir)
+	foundFiles := make(map[string]SensitiveFileResult)
+	for _, f := range fileResults {
+		foundFiles[filepath.Base(f.Path)] = f
+	}
+	foundContents := make(map[string]SensitiveContentResult)
+	for _, c := range contentResults {
+		foundContents[filepath.Base(c.Path)] = c
+	}
+
+	if f, ok := foundFiles["db_dump.sql.bak"]; !ok || f.RiskLevel != "HIGH" {
+		t.Errorf("db_dump.sql.bak: expected HIGH file finding, got %+v (ok=%v)", f, ok)
+	}
+	if c, ok := foundContents["db_dump.sql.bak"]; !ok || !strings.Contains(c.Snippet, "Sup3rS3cr3t!2026") {
+		t.Errorf("db_dump.sql.bak: expected DB URI password snippet, got %+v (ok=%v)", c, ok)
+	}
+	if f, ok := foundFiles["wg0.conf"]; !ok || f.RiskLevel != "HIGH" {
+		t.Errorf("wg0.conf: expected HIGH file finding, got %+v (ok=%v)", f, ok)
+	}
+	if c, ok := foundContents["wg0.conf"]; !ok || !strings.Contains(c.Snippet, "PrivateKey:") {
+		t.Errorf("wg0.conf: expected PrivateKey snippet, got %+v (ok=%v)", c, ok)
+	}
+	if f, ok := foundFiles["application_default_credentials.json"]; !ok || f.RiskLevel != "CRITICAL" {
+		t.Errorf("application_default_credentials.json: expected CRITICAL finding, got %+v (ok=%v)", f, ok)
+	}
+	if f, ok := foundFiles["gcp_sa.json"]; !ok || f.RiskLevel != "HIGH" {
+		t.Errorf("gcp_sa.json: expected HIGH finding, got %+v (ok=%v)", f, ok)
+	}
+	if f, ok := foundFiles["config"]; !ok || f.RiskLevel != "HIGH" {
+		t.Errorf(".aws/config with secret: expected HIGH finding, got %+v (ok=%v)", f, ok)
 	}
 }
 
@@ -517,12 +597,74 @@ secret = $my_secret
 		t.Fatalf("failed to write huge.txt: %v", err)
 	}
 
+	// 8. Non-key documentation files mentioning id_rsa and non-PEM backup filenames
+	idRsaDoc := filepath.Join(tmpDir, "id_rsa.txt")
+	if err := os.WriteFile(idRsaDoc, []byte("Instructions: generate your SSH key with ssh-keygen -t rsa -f ~/.ssh/id_rsa\n"), 0644); err != nil {
+		t.Fatalf("failed to write id_rsa.txt: %v", err)
+	}
+	idRsaNonPem := filepath.Join(tmpDir, "id_rsa.backup")
+	if err := os.WriteFile(idRsaNonPem, []byte("backup note: rotate old keys quarterly\n"), 0644); err != nil {
+		t.Fatalf("failed to write id_rsa.backup: %v", err)
+	}
+
+	// 9. Shell history files (handled by ScanHistoryFiles, not filename-only CRITICAL in ScanSecrets)
+	for _, hName := range []string{".bash_history", ".zsh_history", ".sh_history", ".history"} {
+		if err := os.WriteFile(filepath.Join(tmpDir, hName), []byte("ls -la\ncd /var/www\ngit status\n"), 0600); err != nil {
+			t.Fatalf("failed to write %s: %v", hName, err)
+		}
+	}
+
+	// 10. Benign ~/.aws/config without credentials
+	awsDir := filepath.Join(tmpDir, ".aws")
+	if err := os.MkdirAll(awsDir, 0700); err != nil {
+		t.Fatalf("failed to create .aws: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(awsDir, "config"), []byte("[default]\nregion = us-east-1\noutput = json\n"), 0644); err != nil {
+		t.Fatalf("failed to write .aws/config: %v", err)
+	}
+
+	// 11. .env template/example files with placeholder values
+	for _, envTmpl := range []string{".env.example", ".env.sample", ".env.template", ".env.dist"} {
+		if err := os.WriteFile(filepath.Join(tmpDir, envTmpl), []byte("DB_PASSWORD=\"${DB_PASS}\"\nAPI_KEY=changeme\n"), 0644); err != nil {
+			t.Fatalf("failed to write %s: %v", envTmpl, err)
+		}
+	}
+
+	// 12. WireGuard benign fields (PublicKey, path value, boolean) and placeholder DB URI
+	wgBenign := filepath.Join(tmpDir, "wg_benign.conf")
+	wgBenignContent := "[Interface]\nPrivateKey = /etc/wireguard/private.key\nPresharedKey = false\n[Peer]\nPublicKey = xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg=\n"
+	if err := os.WriteFile(wgBenign, []byte(wgBenignContent), 0644); err != nil {
+		t.Fatalf("failed to write wg_benign.conf: %v", err)
+	}
+	sqlBenign := filepath.Join(tmpDir, "schema.sql.bak")
+	if err := os.WriteFile(sqlBenign, []byte("-- connection: mysql://root:changeme@127.0.0.1/app\n-- connection: postgres://app:${PG_PASS}@db/app\n"), 0644); err != nil {
+		t.Fatalf("failed to write schema.sql.bak: %v", err)
+	}
+
 	fileResults, contentResults := ScanSecrets(tmpDir)
 	if len(fileResults) != 0 {
 		t.Errorf("expected 0 file results from negative boundary inputs, got %d: %+v", len(fileResults), fileResults)
 	}
 	if len(contentResults) != 0 {
 		t.Errorf("expected 0 content results from negative boundary inputs, got %d: %+v", len(contentResults), contentResults)
+	}
+
+	// 13. Current non-root user's own ~/.ssh/id_ed25519 must be skipped (neg-ssh-own)
+	if os.Getuid() != 0 {
+		fakeHome := t.TempDir()
+		t.Setenv("HOME", fakeHome)
+		ownSSH := filepath.Join(fakeHome, ".ssh")
+		if err := os.MkdirAll(ownSSH, 0700); err != nil {
+			t.Fatalf("failed to create fake ~/.ssh: %v", err)
+		}
+		ownKey := filepath.Join(ownSSH, "id_ed25519")
+		if err := os.WriteFile(ownKey, []byte("-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmU=\n"), 0600); err != nil {
+			t.Fatalf("failed to write own id_ed25519: %v", err)
+		}
+		ownFiles, ownContents := ScanSecrets(fakeHome)
+		if len(ownFiles) != 0 || len(ownContents) != 0 {
+			t.Errorf("expected 0 findings for own ~/.ssh key, got files=%+v contents=%+v", ownFiles, ownContents)
+		}
 	}
 }
 
@@ -892,13 +1034,37 @@ func testSecretsAuxiliaryHelpers(t *testing.T) {
 	if crit, _ := matchCriticalPattern("id_rsa.pub", "/home/user/.ssh/id_rsa.pub"); crit {
 		t.Errorf("matchCriticalPattern id_rsa.pub should be false")
 	}
+	for _, docName := range []string{"id_rsa.txt", "id_rsa.md", "id_rsa.rst", "id_rsa.doc", "id_rsa.pdf", "id_rsa.bak", "id_rsa.log", "id_rsa.json", "id_rsa.yaml", "id_rsa.yml"} {
+		if crit, _ := matchCriticalPattern(docName, "/tmp/"+docName); crit {
+			t.Errorf("matchCriticalPattern %s should be false", docName)
+		}
+	}
+	for _, histName := range []string{".bash_history", ".zsh_history", ".sh_history", ".history"} {
+		if crit, _ := matchCriticalPattern(histName, "/home/user/"+histName); crit {
+			t.Errorf("matchCriticalPattern %s should be false", histName)
+		}
+	}
+	if crit, _ := matchCriticalPattern("config", "/home/user/.aws/config"); crit {
+		t.Errorf("matchCriticalPattern .aws/config should be false")
+	}
 	if crit, pat := matchCriticalPattern("credentials", "/home/user/.aws/credentials"); !crit || pat != "credentials" {
 		t.Errorf("matchCriticalPattern .aws/credentials failed: crit=%v, pat=%q", crit, pat)
+	}
+	if crit, pat := matchCriticalPattern("application_default_credentials.json", "/home/user/.config/gcloud/application_default_credentials.json"); !crit || pat != "application_default_credentials.json" {
+		t.Errorf("matchCriticalPattern application_default_credentials.json failed: crit=%v, pat=%q", crit, pat)
 	}
 
 	// 5. matchMediumPattern
 	if med, pat := matchMediumPattern(".env"); !med || pat != ".env" {
 		t.Errorf("matchMediumPattern .env failed: med=%v, pat=%q", med, pat)
+	}
+	if med, pat := matchMediumPattern(".env.production"); !med || pat != ".env.*" {
+		t.Errorf("matchMediumPattern .env.production failed: med=%v, pat=%q", med, pat)
+	}
+	for _, tmpl := range []string{".env.example", ".env.sample", ".env.template", ".env.dist"} {
+		if med, _ := matchMediumPattern(tmpl); med {
+			t.Errorf("matchMediumPattern %s should be false", tmpl)
+		}
 	}
 	if med, pat := matchMediumPattern("vpn.ovpn"); !med || pat != ".ovpn" {
 		t.Errorf("matchMediumPattern vpn.ovpn failed: med=%v, pat=%q", med, pat)
@@ -934,7 +1100,7 @@ func testSecretsScanGenericContent(t *testing.T) {
 	// Medium-entropy value "abcdefgh" has Shannon entropy log2(8) = 3.0 (between 2.8 and 3.5).
 	longLineWithSecret := strings.Repeat(" ", 70*1024) + "AWS_KEY=AKIAIOSFODNN7EXAMPLE"
 	longCommentBeforeSecret := "# " + strings.Repeat("A", 70*1024) + "\nAPI_TOKEN=\"K9#mP2$vL8@qR4!xZ7\"\n"
-	over300Lines := strings.Repeat("ok = 1\n", 300) + "DB_PASS=\"SuperSecret!98765\"\n"
+	over500Lines := strings.Repeat("ok = 1\n", 500) + "DB_PASS=\"SuperSecret!98765\"\n"
 
 	cases := []struct {
 		name string
@@ -1097,10 +1263,46 @@ func testSecretsScanGenericContent(t *testing.T) {
 			want: "Netrc Password: SuperSecretNetrc99",
 		},
 		{
-			name: "line cap stops after 300 lines",
-			r:    strings.NewReader(over300Lines),
+			name: "line cap stops after 500 lines",
+			r:    strings.NewReader(over500Lines),
 			path: "/tmp/app.conf",
 			want: "",
+		},
+		{
+			name: "SQL comment DB connection URI detected",
+			r:    strings.NewReader("-- MySQL dump\n-- connection: mysql://root:Sup3rS3cr3t!2026@10.0.0.12/prod\n"),
+			path: "/var/backups/db_dump.sql.bak",
+			want: "Database URI Credential → Password: Sup3rS3cr3t!2026",
+		},
+		{
+			name: "hash comment DB connection URI detected",
+			r:    strings.NewReader("# postgresql://appuser:PgS3cr3t!2026@db.internal:5432/prod\n"),
+			path: "/tmp/notes.txt",
+			want: "Database URI Credential → Password: PgS3cr3t!2026",
+		},
+		{
+			name: "WireGuard PrivateKey detected",
+			r:    strings.NewReader("[Interface]\nAddress = 10.0.0.1/24\nPrivateKey = yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=\n"),
+			path: "/etc/wireguard/wg0.conf",
+			want: "PrivateKey: yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=",
+		},
+		{
+			name: "WireGuard PresharedKey detected",
+			r:    strings.NewReader("[Peer]\nPublicKey = xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg=\nPresharedKey = FpCyhws9cxwR7mK2L9vQ4zX8nB3jT6pW1dF5gH0kM2E=\n"),
+			path: "/etc/wireguard/wg0.conf",
+			want: "PresharedKey: FpCyhws9cxwR7mK2L9vQ4zX8nB3jT6pW1dF5gH0kM2E=",
+		},
+		{
+			name: "GCP PKCS8 private key header detected",
+			r:    strings.NewReader("{\n  \"type\": \"service_account\",\n  \"private_key\": \"-----BEGIN PRIVATE KEY-----\\nMIIEvQIBADANBgkqhkiG9w0B\"\n}\n"),
+			path: "/opt/gcp/sa.json",
+			want: "Private Key Header detected",
+		},
+		{
+			name: "AWS secret access key in .aws/config detected",
+			r:    strings.NewReader("[profile prod]\naws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY\n"),
+			path: "/home/other/.aws/config",
+			want: "aws_secret_access_key: wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
 		},
 	}
 

@@ -347,53 +347,79 @@ var dbusNoisyNames = map[string]bool{
 
 // Pre-compiled patterns for D-Bus XML policy parsing
 var (
-	reDBusSendDest  = regexp.MustCompile(`send_destination\s*=\s*"([^"]*)"`)
-	reDBusOwn       = regexp.MustCompile(`\bown\s*=\s*"([^"]*)"`)
-	reDBusSendIface = regexp.MustCompile(`send_interface\s*=\s*"([^"]*)"`)
-	reDBusAllow     = regexp.MustCompile(`(?i)<allow\b([^/]*?)/>`)
+	reDBusSendDest  = regexp.MustCompile(`send_destination\s*=\s*(?:"([^"]*)"|'([^']*)')`)
+	reDBusOwn       = regexp.MustCompile(`\bown\s*=\s*(?:"([^"]*)"|'([^']*)')`)
+	reDBusSendIface = regexp.MustCompile(`send_interface\s*=\s*(?:"([^"]*)"|'([^']*)')`)
+	reDBusContext   = regexp.MustCompile(`(?i)\bcontext\s*=\s*(?:"([^"]*)"|'([^']*)')`)
+	reDBusUser      = regexp.MustCompile(`(?i)\buser\s*=\s*(?:"([^"]*)"|'([^']*)')`)
+	reDBusGroup     = regexp.MustCompile(`(?i)\bgroup\s*=\s*(?:"([^"]*)"|'([^']*)')`)
+	reDBusConsole   = regexp.MustCompile(`(?i)\bat_console\s*=\s*(?:"([^"]*)"|'([^']*)')`)
+	reDBusTag       = regexp.MustCompile(`(?is)<!--.*?-->|<policy\b((?:[^>"']|"[^"]*"|'[^']*')*)>|</policy\s*>|<allow\b((?:[^>"']|"[^"]*"|'[^']*')*?)/>`)
 )
+
+// firstOwnRuleTarget returns the first own=<name> target from allowRules, or fallback.
+func firstOwnRuleTarget(allowRules []string, fallback string) string {
+	for _, r := range allowRules {
+		for _, tok := range strings.Fields(r) {
+			if strings.HasPrefix(tok, "own=") {
+				if val := strings.TrimPrefix(tok, "own="); val != "" {
+					return val
+				}
+			}
+		}
+	}
+	return fallback
+}
 
 // classifyDBusAllowPolicy maps parsed D-Bus allow rules and runtime state into a
 // tiered DBusPolicyResult (HIGH, MEDIUM, or INFO).
-func classifyDBusAllowPolicy(filePath, serviceName string, allowRules []string, hasWildcard, hasConsoleOnly, running bool) DBusPolicyResult {
+func classifyDBusAllowPolicy(filePath, serviceName string, allowRules []string, hasWildcard, hasDefaultOwn, hasConsoleOnly, running bool) DBusPolicyResult {
 	hvTarget, isHighValue := dbusHighValue[serviceName]
 
 	var riskLevel string
 	var reason, exploitHint, cveNote string
 	isDangerous := false
+	remediation := fmt.Sprintf("Review /etc/dbus-1/system.d/%s.conf and restrict allow rules to specific send_interface values", serviceName)
 
 	switch {
+	case hasDefaultOwn:
+		// Any <allow own="..."/> inside <policy context="default"> lets any unprivileged user claim the bus name — HIGH
+		ownTarget := firstOwnRuleTarget(allowRules, serviceName)
+		riskLevel = "HIGH"
+		isDangerous = true
+		reason = fmt.Sprintf("D-Bus policy for '%s' allows default-context service ownership (own=%q inside <policy context=\"default\">) — unprivileged users can hijack the D-Bus service name and intercept or impersonate privileged calls.", serviceName, ownTarget)
+		remediation = fmt.Sprintf("Restrict <allow own=%q/> to a specific <policy user=\"root\"> (or service account) block in %s", ownTarget, filePath)
+		if isHighValue {
+			exploitHint, cveNote = hvTarget.exploitHint, hvTarget.cveNote
+		} else {
+			exploitHint = fmt.Sprintf("dbus-send --system --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.RequestName string:%q uint32:0", ownTarget)
+		}
+
 	case hasWildcard && running:
 		// Wildcard send_destination or own="*" with service running — HIGH
 		riskLevel = "HIGH"
 		isDangerous = true
 		reason = fmt.Sprintf("D-Bus policy for '%s' contains a wildcard allow rule with no interface restriction. Service is running — unprivileged callers may invoke privileged methods.", serviceName)
 		if isHighValue {
-			exploitHint = hvTarget.exploitHint
-			cveNote = hvTarget.cveNote
+			exploitHint, cveNote = hvTarget.exploitHint, hvTarget.cveNote
 		} else {
 			exploitHint = fmt.Sprintf("dbus-send --system --dest=%s / --print-reply org.freedesktop.DBus.Introspectable.Introspect", serviceName)
 		}
 
 	case hasWildcard && !running:
-		// Wildcard rule but service not active — INFO
 		riskLevel = "INFO"
 		reason = fmt.Sprintf("D-Bus policy for '%s' has a permissive wildcard allow rule but the service does not appear to be running.", serviceName)
 
 	case isHighValue && running:
-		// Permissive (non-wildcard) rule for a known high-value service — MEDIUM
 		riskLevel = "MEDIUM"
 		reason = fmt.Sprintf("D-Bus policy for '%s' (%s) allows broad access. Service is running — Polkit gating status unconfirmed. Manual verification recommended.", serviceName, hvTarget.description)
-		exploitHint = hvTarget.exploitHint
-		cveNote = hvTarget.cveNote
+		exploitHint, cveNote = hvTarget.exploitHint, hvTarget.cveNote
 
 	case hasConsoleOnly:
-		// at_console="true" rules — only relevant for GUI sessions
 		riskLevel = "INFO"
 		reason = fmt.Sprintf("D-Bus policy for '%s' has at_console='true' allow rules — exploitable only from an active local/GUI session.", serviceName)
 
 	default:
-		// Generic permissive rule for an unknown service — INFO only
 		riskLevel = "INFO"
 		reason = fmt.Sprintf("D-Bus policy file '%s' contains permissive allow rules. Low confidence without service context.", filePath)
 	}
@@ -408,13 +434,13 @@ func classifyDBusAllowPolicy(filePath, serviceName string, allowRules []string, 
 		ExploitHint:    exploitHint,
 		CVENote:        cveNote,
 		Reason:         reason,
-		Remediation:    fmt.Sprintf("Review /etc/dbus-1/system.d/%s.conf and restrict allow rules to specific send_interface values", serviceName),
+		Remediation:    remediation,
 		ComplianceTag:  "CIS-Linux-5.3.5 / NIST-CM-6 / MITRE-T1548",
 	}
 }
 
 // auditDBusPolicyFile checks a single D-Bus policy file for writability (CRITICAL)
-// or permissive <allow .../> rules.
+// or risky <allow .../> rules (default-context ownership or wildcard access).
 func auditDBusPolicyFile(filePath, serviceName string, userCtx *UserContext, snap *ProcSnapshot) (DBusPolicyResult, bool) {
 	info, err := os.Stat(filePath)
 	if err != nil {
@@ -437,12 +463,12 @@ func auditDBusPolicyFile(filePath, serviceName string, userCtx *UserContext, sna
 		}, true
 	}
 
-	allowRules, hasWildcard, hasConsoleOnly := parseDBusAllowRules(filePath)
-	if len(allowRules) == 0 {
+	parsed := parseDBusPolicyFile(filePath)
+	if len(parsed.rules) == 0 || (!parsed.hasWildcard && !parsed.hasDefaultOwn) {
 		return DBusPolicyResult{}, false
 	}
 	running := isDBusServiceRunning(snap, serviceName)
-	return classifyDBusAllowPolicy(filePath, serviceName, allowRules, hasWildcard, hasConsoleOnly, running), true
+	return classifyDBusAllowPolicy(filePath, serviceName, parsed.rules, parsed.hasWildcard, parsed.hasDefaultOwn, parsed.consoleOnly, running), true
 }
 
 // auditDBusPolicyDir scans a single D-Bus policy directory for risky .conf files,
@@ -507,12 +533,48 @@ func scanDBusPolicyInternal(policyDirs []string) ([]DBusPolicyResult, error) {
 	return results, nil
 }
 
-// extractDBusAttr returns the first capture group matched by re in attrs, or "".
+type dbusPolicyScope int
+
+const (
+	dbusPolicyNone dbusPolicyScope = iota
+	dbusPolicyDefault
+	dbusPolicyConsole
+	dbusPolicyScoped
+)
+
+type dbusPolicyParseResult struct {
+	rules         []string
+	hasWildcard   bool
+	consoleOnly   bool
+	hasDefaultOwn bool
+}
+
+// extractDBusAttr returns the first non-empty capture group matched by re in attrs.
 func extractDBusAttr(re *regexp.Regexp, attrs string) string {
-	if m := re.FindStringSubmatch(attrs); len(m) > 1 {
-		return m[1]
+	m := re.FindStringSubmatch(attrs)
+	for i := 1; i < len(m); i++ {
+		if m[i] != "" {
+			return m[i]
+		}
 	}
 	return ""
+}
+
+// classifyDBusPolicyScope maps <policy ...> attributes to a dbusPolicyScope.
+func classifyDBusPolicyScope(attrs string) dbusPolicyScope {
+	user := extractDBusAttr(reDBusUser, attrs)
+	group := extractDBusAttr(reDBusGroup, attrs)
+	if (user != "" && user != "*") || (group != "" && group != "*") {
+		return dbusPolicyScoped
+	}
+	ctx := strings.ToLower(extractDBusAttr(reDBusContext, attrs))
+	if ctx == "default" || ctx == "mandatory" || user == "*" || group == "*" {
+		return dbusPolicyDefault
+	}
+	if strings.EqualFold(extractDBusAttr(reDBusConsole, attrs), "true") {
+		return dbusPolicyConsole
+	}
+	return dbusPolicyNone
 }
 
 // parseSingleDBusAllowAttr extracts a summary string, wildcard status, and
@@ -546,65 +608,80 @@ func parseSingleDBusAllowAttr(attrs string) (summary string, isWild, isConsole b
 	return strings.Join(parts, " "), isWild, isConsole
 }
 
-// parseDBusAllowRulesFromReader reads D-Bus XML policy content from r in 32 KiB
-// chunks and returns rule summaries, wildcard presence, and console-only status.
-func parseDBusAllowRulesFromReader(r io.Reader) (rules []string, hasWildcard bool, consoleOnly bool) {
+// parseDBusPolicyFromReader reads up to 1 MiB of D-Bus XML policy content from r,
+// tracking <policy ...> context so scoped user/group blocks are ignored
+// and default-context own="..." rules are flagged.
+func parseDBusPolicyFromReader(r io.Reader) dbusPolicyParseResult {
 	if r == nil {
-		return nil, false, false
+		return dbusPolicyParseResult{}
 	}
 
 	var sb strings.Builder
-	buf := make([]byte, 32768)
-	for {
-		n, err := r.Read(buf)
-		if n > 0 {
-			sb.Write(buf[:n])
-		}
-		if err != nil {
-			break
-		}
-	}
+	_, _ = io.Copy(&sb, io.LimitReader(r, 1<<20))
 
-	matches := reDBusAllow.FindAllStringSubmatch(sb.String(), -1)
+	matches := reDBusTag.FindAllStringSubmatch(sb.String(), -1)
 	if len(matches) == 0 {
-		return nil, false, false
+		return dbusPolicyParseResult{}
 	}
 
+	var res dbusPolicyParseResult
+	scope := dbusPolicyNone
 	allConsole := true
 	for _, m := range matches {
-		attrs := m[1] // capture group: attribute string inside <allow ... />
+		tag := m[0]
+		if strings.HasPrefix(tag, "<!--") {
+			continue
+		}
+		if len(tag) >= 2 && tag[1] == '/' {
+			scope = dbusPolicyNone
+			continue
+		}
+		if len(tag) >= 2 && (tag[1] == 'p' || tag[1] == 'P') {
+			if !strings.HasSuffix(strings.TrimSpace(m[1]), "/") {
+				scope = classifyDBusPolicyScope(m[1])
+			}
+			continue
+		}
+		if scope == dbusPolicyScoped {
+			continue
+		}
+		attrs := m[2]
 		if strings.TrimSpace(attrs) == "" {
 			continue
 		}
 		summary, isWild, isConsole := parseSingleDBusAllowAttr(attrs)
+		if scope == dbusPolicyConsole {
+			isConsole = true
+		}
 		if !isConsole {
 			allConsole = false
 		}
 		if isWild {
-			hasWildcard = true
+			res.hasWildcard = true
+		}
+		if scope == dbusPolicyDefault && extractDBusAttr(reDBusOwn, attrs) != "" {
+			res.hasDefaultOwn = true
 		}
 		if summary != "" {
-			rules = append(rules, summary)
+			res.rules = append(res.rules, summary)
 		}
 	}
 
-	// consoleOnly is only meaningful if we actually found rules
-	if len(rules) == 0 {
-		return nil, false, false
+	if len(res.rules) == 0 {
+		return dbusPolicyParseResult{}
 	}
-	return rules, hasWildcard, allConsole
+	res.consoleOnly = allConsole
+	return res
 }
 
-// parseDBusAllowRules scans a D-Bus XML policy file for <allow .../> rules.
-// Returns: the list of rule summaries, whether any wildcard rule was found,
-// and whether all rules are console-only.
-func parseDBusAllowRules(filePath string) (rules []string, hasWildcard bool, consoleOnly bool) {
+// parseDBusPolicyFile opens a D-Bus XML policy file and parses it with <policy> context tracking.
+func parseDBusPolicyFile(filePath string) dbusPolicyParseResult {
 	f, err := os.Open(filePath)
 	if err != nil {
-		return nil, false, false
+		return dbusPolicyParseResult{}
 	}
 	defer f.Close()
-	return parseDBusAllowRulesFromReader(f)
+	return parseDBusPolicyFromReader(f)
 }
 
 // isDBusServiceRunning checks if a process matching the D-Bus service name

@@ -305,8 +305,11 @@ func classifyProcNetEntry(entry procNetEntry, protocol string, inodeMap map[stri
 	if entry.state == "ESTABLISHED" && entry.localPort >= 32768 {
 		return NetworkConnectionResult{}, false
 	}
-	// Skip common benign ports
+	// Skip common benign ports and local loopback DNS stub resolvers (e.g. systemd-resolved on 127.0.0.53:53)
 	if entry.localPort == 22 || entry.localPort == 80 || entry.localPort == 443 {
+		return NetworkConnectionResult{}, false
+	}
+	if entry.localPort == 53 && (strings.HasPrefix(entry.localIP, "127.") || entry.localIP == "::1") {
 		return NetworkConnectionResult{}, false
 	}
 
@@ -330,7 +333,7 @@ func classifyProcNetEntry(entry procNetEntry, protocol string, inodeMap map[stri
 	}
 
 	isExposedAll := (entry.localIP == "0.0.0.0" || entry.localIP == "::") && entry.state == "LISTEN"
-	isLocalhost := (entry.localIP == "127.0.0.1" || entry.localIP == "::1") && entry.state == "LISTEN"
+	isLocalhost := (strings.HasPrefix(entry.localIP, "127.") || entry.localIP == "::1") && entry.state == "LISTEN"
 
 	// Ephemeral high ports on 0.0.0.0 → skip (dynamic RPC/NFS helper ports)
 	if isExposedAll && entry.localPort >= 32768 {

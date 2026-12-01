@@ -33,7 +33,7 @@ func ScanProcEnvAuditor(procResults []ProcessResult) ([]ProcEnvResult, error) {
 	return scanProcEnvWithContext(procResults, GetUserContext())
 }
 
-// scanProcEnvWithContext inspects process environment variables while skipping unprivileged self-owned processes.
+// scanProcEnvWithContext inspects process environment variables, downgrading unprivileged self-owned processes to MEDIUM risk.
 func scanProcEnvWithContext(procResults []ProcessResult, userCtx *UserContext) ([]ProcEnvResult, error) {
 	procMap := make(map[int]string, len(procResults))
 	for _, p := range procResults {
@@ -42,26 +42,42 @@ func scanProcEnvWithContext(procResults []ProcessResult, userCtx *UserContext) (
 
 	snap, err := GetProcSnapshot()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("proc_env: get process snapshot: %w", err)
+	}
+	if snap == nil {
+		return nil, nil
 	}
 
 	var results []ProcEnvResult
 	for _, p := range snap.Processes {
-		if len(p.EnvironRaw) == 0 || shouldSkipOwnProcess(p.UID, userCtx) {
+		if len(p.EnvironRaw) == 0 {
 			continue
 		}
 		procName := resolveProcDisplayName(p, procMap)
-		if parsed := parseProcEnviron(p.PID, procName, p.EnvironRaw, AuditCfg.MaskSecrets); len(parsed) > 0 {
-			results = append(results, parsed...)
+		parsed := parseProcEnviron(p.PID, procName, p.EnvironRaw, AuditCfg.MaskSecrets)
+		if len(parsed) == 0 {
+			continue
 		}
+		if isOwnUnprivilegedProcess(p.UID, userCtx) {
+			applySelfUIDEnvRisk(parsed)
+		}
+		results = append(results, parsed...)
 	}
 
 	return results, nil
 }
 
-// shouldSkipOwnProcess skips the current user's own processes when running unprivileged.
-func shouldSkipOwnProcess(procUID int, userCtx *UserContext) bool {
+// isOwnUnprivilegedProcess returns true when running unprivileged and the target process belongs to the same UID.
+func isOwnUnprivilegedProcess(procUID int, userCtx *UserContext) bool {
 	return userCtx != nil && userCtx.UID != 0 && procUID >= 0 && procUID == userCtx.UID
+}
+
+// applySelfUIDEnvRisk downgrades same-UID environment secret findings from CRITICAL to MEDIUM while preserving IsDangerous.
+func applySelfUIDEnvRisk(findings []ProcEnvResult) {
+	for i := range findings {
+		findings[i].RiskLevel = "MEDIUM"
+		findings[i].Reason += " (accessible current-UID process environment; secret harvesting risk)"
+	}
 }
 
 // resolveProcDisplayName resolves the process display name using procMap, Cmdline, Comm, or a PID fallback.

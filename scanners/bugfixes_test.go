@@ -17,6 +17,8 @@ func TestSecretsExactAndSuffixMatching(t *testing.T) {
 		{"libshadow.so", "/usr/lib/libshadow.so"},
 		{"shadowsocks.json", "/etc/shadowsocks.json"},
 		{"commit_history.txt", "/home/user/commit_history.txt"},
+		{".bash_history", "/home/user/.bash_history"},
+		{"id_rsa.txt", "/home/user/docs/id_rsa.txt"},
 	}
 
 	for _, tc := range fps {
@@ -39,7 +41,6 @@ func TestSecretsExactAndSuffixMatching(t *testing.T) {
 		{"id_rsa", "/home/user/.ssh/id_rsa"},
 		{"id_ed25519", "/home/user/.ssh/id_ed25519"},
 		{"id_rsa.backup", "/tmp/id_rsa.backup"},
-		{".bash_history", "/home/user/.bash_history"},
 		{"key.kdbx", "/home/user/keepass/key.kdbx"},
 	}
 

@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"talaria/models"
@@ -13,11 +14,13 @@ import (
 // ShellRCResult represents an audit finding for a writable shell initialization or environment file.
 type ShellRCResult = models.ShellRCResult
 
-// shellRCTarget describes a root or system-wide shell startup or environment file to audit.
+// shellRCTarget describes a root, peer-user, or system-wide shell startup or environment file to audit.
 type shellRCTarget struct {
 	path             string
 	isRoot           bool
 	isCreatableCheck bool
+	peerUser         string
+	peerHome         string
 }
 
 const maxShellRCSourceDepth = 4
@@ -26,6 +29,14 @@ var defaultSystemShellRCTargets = []string{
 	"/etc/bash.bashrc",
 	"/etc/profile",
 	"/etc/environment",
+}
+
+var peerUserShellRCFiles = []string{
+	".bashrc",
+	".bash_profile",
+	".profile",
+	".zshrc",
+	".zprofile",
 }
 
 // buildShellRCTargets returns the ordered list of root and system shell startup targets.
@@ -171,6 +182,7 @@ func classifyWritableShellRC(target shellRCTarget, resolvedPath string) ShellRCR
 	risk := "HIGH"
 	reason := fmt.Sprintf("System startup file '%s' is writable by current user — executes commands on user or administrator interactive shell sessions", resolvedPath)
 	exploit := fmt.Sprintf("echo 'echo \"hacked\"' >> %s", resolvedPath)
+	remediation := fmt.Sprintf("chown root:root %s && chmod 0644 %s", resolvedPath, resolvedPath)
 
 	if target.isRoot {
 		risk = "CRITICAL"
@@ -180,6 +192,11 @@ func classifyWritableShellRC(target shellRCTarget, resolvedPath string) ShellRCR
 		risk = "HIGH"
 		reason = "System-wide /etc/environment file is writable — can inject malicious environment variables (e.g., PATH manipulation or LD_PRELOAD) during login"
 		exploit = fmt.Sprintf("echo 'PATH=/tmp/evil:$PATH' >> %s", resolvedPath)
+	} else if target.peerUser != "" {
+		risk = "HIGH"
+		reason = fmt.Sprintf("User '%s' shell startup script '%s' is writable by current user — payload executes as '%s' on next interactive shell session", target.peerUser, resolvedPath, target.peerUser)
+		exploit = fmt.Sprintf("echo 'id > /tmp/pwned' >> %s", resolvedPath)
+		remediation = fmt.Sprintf("chown %s %s && chmod 0644 %s", target.peerUser, resolvedPath, resolvedPath)
 	}
 
 	return ShellRCResult{
@@ -187,7 +204,7 @@ func classifyWritableShellRC(target shellRCTarget, resolvedPath string) ShellRCR
 		RiskLevel:     risk,
 		Reason:        reason,
 		ExploitHint:   exploit,
-		Remediation:   fmt.Sprintf("chown root:root %s && chmod 0644 %s", resolvedPath, resolvedPath),
+		Remediation:   remediation,
 		ComplianceTag: "CIS-Linux-5.4.4 / DISA-STIG-V-230356",
 		IsDangerous:   true,
 	}
@@ -529,8 +546,71 @@ func scanRCSourcedFiles(parentPath string, isRoot bool, rootHome string, depth i
 }
 
 type readableShellRC struct {
-	path   string
-	isRoot bool
+	path    string
+	isRoot  bool
+	homeDir string
+}
+
+// isNonLoginShell reports whether shell is empty or a standard non-interactive/service shell.
+func isNonLoginShell(shell string) bool {
+	shell = strings.TrimSpace(shell)
+	if shell == "" {
+		return true
+	}
+	base := filepath.Base(shell)
+	switch base {
+	case "nologin", "false", "sync", "halt", "shutdown":
+		return true
+	}
+	return strings.Contains(shell, "nologin")
+}
+
+// collectPeerUserRCTargets parses passwdPath for non-root, non-current-user login accounts
+// and returns existing-only shell startup targets in their home directories.
+func collectPeerUserRCTargets(passwdPath string, userCtx *UserContext) []shellRCTarget {
+	f, err := os.Open(passwdPath)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+
+	var targets []shellRCTarget
+	seenHomes := make(map[string]bool)
+	scanner := newLineScanner(f)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		parts := strings.Split(line, ":")
+		if len(parts) < 7 {
+			continue
+		}
+		username := strings.TrimSpace(parts[0])
+		uid, err := strconv.Atoi(strings.TrimSpace(parts[2]))
+		if username == "" || err != nil || uid <= 0 || (userCtx != nil && uid == userCtx.UID) {
+			continue
+		}
+		homeDir := strings.TrimSpace(parts[5])
+		if homeDir == "" {
+			continue
+		}
+		homeDir = filepath.Clean(homeDir)
+		if homeDir == "/" || !filepath.IsAbs(homeDir) || isNonLoginShell(parts[6]) || seenHomes[homeDir] {
+			continue
+		}
+		seenHomes[homeDir] = true
+		for _, rcFile := range peerUserShellRCFiles {
+			targets = append(targets, shellRCTarget{
+				path:             filepath.Join(homeDir, rcFile),
+				isRoot:           false,
+				isCreatableCheck: false,
+				peerUser:         username,
+				peerHome:         homeDir,
+			})
+		}
+	}
+	return targets
 }
 
 // ScanShellRC audits root shell startup scripts and system-wide environment files for unauthorized writability.
@@ -538,7 +618,7 @@ func ScanShellRC() ([]ShellRCResult, error) {
 	return scanShellRCInternal("/etc/passwd", "", defaultSystemShellRCTargets)
 }
 
-// scanShellRCInternal audits root and system-wide shell startup files using passwdPath, optional customRootHome, and systemTargets.
+// scanShellRCInternal audits root, peer-user, and system-wide shell startup files using passwdPath, optional customRootHome, and systemTargets.
 func scanShellRCInternal(passwdPath string, customRootHome string, systemTargets []string) ([]ShellRCResult, error) {
 	var results []ShellRCResult
 	userCtx := GetUserContext()
@@ -552,6 +632,7 @@ func scanShellRCInternal(passwdPath string, customRootHome string, systemTargets
 	}
 
 	targets := buildShellRCTargets(rootHome, systemTargets)
+	targets = append(targets, collectPeerUserRCTargets(passwdPath, userCtx)...)
 	checkedDirs := make(map[string]bool)
 	reported := make(map[string]bool)
 	visited := make(map[string]bool)
@@ -577,12 +658,16 @@ func scanShellRCInternal(passwdPath string, customRootHome string, systemTargets
 			reported[resolvedPath] = true
 		}
 		if filepath.Base(target.path) != "environment" {
-			readableRCs = append(readableRCs, readableShellRC{path: resolvedPath, isRoot: target.isRoot})
+			rcHome := rootHome
+			if target.peerHome != "" {
+				rcHome = target.peerHome
+			}
+			readableRCs = append(readableRCs, readableShellRC{path: resolvedPath, isRoot: target.isRoot, homeDir: rcHome})
 		}
 	}
 
 	for _, rc := range readableRCs {
-		scanRCSourcedFiles(rc.path, rc.isRoot, rootHome, 0, userCtx, visited, reported, checkedDirs, &results)
+		scanRCSourcedFiles(rc.path, rc.isRoot, rc.homeDir, 0, userCtx, visited, reported, checkedDirs, &results)
 	}
 
 	return results, nil

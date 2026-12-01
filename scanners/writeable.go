@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"talaria/models"
 
@@ -22,7 +23,7 @@ var writeableDangerousBinaries = []string{"bash", "python", "perl", "vim", "find
 var writeableTempDirs = []string{"/tmp", "/var/tmp", "/dev/shm"}
 
 // writeableSensitiveRootFiles lists critical root-owned system files flagged as CRITICAL when writable.
-var writeableSensitiveRootFiles = []string{"/etc/passwd", "/etc/shadow", "/etc/sudoers", "/etc/crontab", "/etc/hosts"}
+var writeableSensitiveRootFiles = []string{"/etc/passwd", "/etc/shadow", "/etc/sudoers", "/etc/crontab", "/etc/hosts", "/etc/ld.so.preload"}
 
 // motdHijackTarget describes a login-script directory audited by ScanMotdProfiledHijack.
 type motdHijackTarget struct {
@@ -138,6 +139,8 @@ func classifyWritableOtherUser(path string, ownerUID int, isExecutable bool) Wri
 func classifyWritableRootFile(path string, isExecutable bool) (WriteableResult, bool) {
 	isDangerous := false
 	riskLevel := "MEDIUM"
+	resultType := "Writable (Root)"
+	remediation := fmt.Sprintf("chmod o-w,g-w %s && chown root:root %s", path, path)
 
 	if isExecutable {
 		isDangerous = true
@@ -164,6 +167,13 @@ func classifyWritableRootFile(path string, isExecutable bool) (WriteableResult, 
 		}
 	}
 
+	if !isDangerous && !isExecutable && strings.HasPrefix(path, "/etc/") && path != "/etc/mtab" {
+		isDangerous = true
+		riskLevel = "HIGH"
+		resultType = "Writable /etc Config (Root)"
+		remediation = fmt.Sprintf("chmod 0644 %s", path)
+	}
+
 	if !isDangerous {
 		return WriteableResult{}, false
 	}
@@ -173,6 +183,8 @@ func classifyWritableRootFile(path string, isExecutable bool) (WriteableResult, 
 		reason = "Root-owned executable is writable. Critical privilege escalation vector."
 	} else if riskLevel == "CRITICAL" {
 		reason = "Critical system file is world-writable. High risk of system compromise."
+	} else if resultType == "Writable /etc Config (Root)" {
+		reason = "Root-owned /etc configuration file is writable. Can be abused for privilege escalation."
 	}
 
 	return WriteableResult{
@@ -181,12 +193,59 @@ func classifyWritableRootFile(path string, isExecutable bool) (WriteableResult, 
 		CurrentUserOwns: false,
 		IsExecutable:    isExecutable,
 		IsDangerous:     true,
-		Type:            "Writable (Root)",
+		Type:            resultType,
 		RiskLevel:       riskLevel,
 		Reason:          reason,
-		Remediation:     fmt.Sprintf("chmod o-w,g-w %s && chown root:root %s", path, path),
+		Remediation:     remediation,
 		ComplianceTag:   "CIS-Linux-6.2.11 / NIST-CM-6",
 	}, true
+}
+
+// evaluateWriteableDir flags world-writable directories lacking the sticky bit outside ignored paths.
+func evaluateWriteableDir(path string, info os.FileInfo, ownerUID, currentUID int) []WriteableResult {
+	if ShouldIgnore(filepath.Clean(path)) {
+		return nil
+	}
+	if info.Mode().Perm()&0002 == 0 || info.Mode()&os.ModeSticky != 0 {
+		return nil
+	}
+	return []WriteableResult{{
+		Path:            path,
+		OwnerUID:        ownerUID,
+		CurrentUserOwns: ownerUID == currentUID,
+		IsExecutable:    false,
+		IsDangerous:     true,
+		Type:            "World-Writable Directory (No Sticky Bit)",
+		RiskLevel:       "HIGH",
+		Reason:          "World-writable directory lacks the sticky bit. Any local user can rename or delete files inside it.",
+		Remediation:     fmt.Sprintf("chmod +t,o-w %s", path),
+		ComplianceTag:   "CIS-Linux-1.1.21 / NIST-AC-6",
+	}}
+}
+
+// evaluateWriteableDirInfo checks a directory FileInfo for world-writable missing sticky bit findings.
+func evaluateWriteableDirInfo(path string, info os.FileInfo, userCtx *UserContext) []WriteableResult {
+	if userCtx == nil || info == nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return nil
+	}
+	if ShouldIgnore(filepath.Clean(path)) {
+		return nil
+	}
+	if info.Mode().Perm()&0002 == 0 || info.Mode()&os.ModeSticky != 0 {
+		return nil
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return nil
+	}
+	ownerUID := int(stat.Uid)
+	if !userCtx.CanWrite(ownerUID, int(stat.Gid), stat.Mode) {
+		return nil
+	}
+	if isUserOwnedTempPath(path, ownerUID, userCtx.UID) {
+		return nil
+	}
+	return evaluateWriteableDir(path, info, ownerUID, userCtx.UID)
 }
 
 // evaluateWriteableEntry inspects a single directory entry and returns any applicable writable-file findings.
@@ -196,8 +255,11 @@ func evaluateWriteableEntry(path string, d os.DirEntry, userCtx *UserContext) []
 	}
 
 	info, err := d.Info()
-	if err != nil {
+	if err != nil || info.Mode()&os.ModeSymlink != 0 {
 		return nil
+	}
+	if info.IsDir() {
+		return evaluateWriteableDirInfo(path, info, userCtx)
 	}
 	stat, ok := info.Sys().(*syscall.Stat_t)
 	if !ok {
@@ -236,14 +298,35 @@ func evaluateWriteableEntry(path string, d os.DirEntry, userCtx *UserContext) []
 	return results
 }
 
-// ScanWriteable walks root to detect writable SUID binaries, other-user files, and root-owned files.
+// ScanWriteable walks root to detect writable SUID binaries, other-user files, root-owned files, and unsafe world-writable directories.
 func ScanWriteable(root string) ([]WriteableResult, error) {
 	var results []WriteableResult
 	userCtx := GetUserContext()
 
-	for entry := range walkpool.Walk(context.Background(), root, poolWorkers(), ShouldIgnore) {
+	if rootInfo, err := os.Lstat(root); err == nil && rootInfo.IsDir() {
+		results = append(results, evaluateWriteableDirInfo(root, rootInfo, userCtx)...)
+	}
+
+	var mu sync.Mutex
+	var dirResults []WriteableResult
+	skipOrAuditDir := func(dirPath string) bool {
+		if ShouldIgnore(dirPath) {
+			return true
+		}
+		if info, err := os.Lstat(dirPath); err == nil {
+			if found := evaluateWriteableDirInfo(dirPath, info, userCtx); len(found) > 0 {
+				mu.Lock()
+				dirResults = append(dirResults, found...)
+				mu.Unlock()
+			}
+		}
+		return false
+	}
+
+	for entry := range walkpool.Walk(context.Background(), root, poolWorkers(), skipOrAuditDir) {
 		results = append(results, evaluateWriteableEntry(entry.Path, entry.Entry, userCtx)...)
 	}
+	results = append(results, dirResults...)
 	return results, nil
 }
 

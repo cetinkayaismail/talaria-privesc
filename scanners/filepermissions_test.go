@@ -36,6 +36,8 @@ func TestFilePermissions(t *testing.T) {
 	t.Run("T3.1.C3_ScanWritableConfigDir", testScanWritableConfigDir)
 	t.Run("T3.1.C7_ScanWorldWritableDirs", testScanWorldWritableDirs)
 	t.Run("T3.1.C7_CheckShadowReadable", testCheckShadowReadable)
+	t.Run("T3.1.C7_LdSoPreloadCriticalFile", testLdSoPreloadCriticalFile)
+	t.Run("T3.1.C7_EtcBackupFiles", testEtcBackupFiles)
 }
 
 func createPermFile(t *testing.T, dir, name string, mode os.FileMode) string {
@@ -953,6 +955,11 @@ func TestFilePermissionsInternalTempDir(t *testing.T) {
 		}
 
 		shadowFile := createPermFile(t, root, "mock_shadow", 0644)
+		shadowCrit := createPermFile(t, root, "shadow", 0644)
+		shadowBak := createPermFile(t, root, "shadow.bak", 0644)
+		shadowDash := createPermFile(t, root, "shadow-", 0644)
+		sudoersBak := createPermFile(t, root, "sudoers.bak", 0666)
+		ldPreload := createPermFile(t, root, "ld.so.preload", 0666)
 
 		confDir := filepath.Join(root, "sudoers.d")
 		if err := os.Mkdir(confDir, 0755); err != nil {
@@ -963,7 +970,10 @@ func TestFilePermissionsInternalTempDir(t *testing.T) {
 		cfg := filePermissionsConfig{
 			CriticalFiles: []criticalFileSpec{
 				{Path: critFile, ExpectedPerms: 0644, Description: "Mock Crontab"},
+				{Path: shadowCrit, ExpectedPerms: 0600, Description: "Mock Shadow"},
+				{Path: ldPreload, ExpectedPerms: 0644, Description: "Mock ld.so.preload"},
 			},
+			EtcDir:     root,
 			WWPaths:    []string{wwDir},
 			ShadowPath: shadowFile,
 			ConfigDirs: []writableConfigDirSpec{
@@ -981,8 +991,8 @@ func TestFilePermissionsInternalTempDir(t *testing.T) {
 		if err != nil {
 			t.Fatalf("scanFilePermissionsInternal error: %v", err)
 		}
-		if len(results) != 4 {
-			t.Fatalf("expected 4 findings, got %d: %+v", len(results), results)
+		if len(results) != 9 {
+			t.Fatalf("expected 9 findings, got %d: %+v", len(results), results)
 		}
 
 		byPath := make(map[string]FilePermissionResult, len(results))
@@ -992,6 +1002,21 @@ func TestFilePermissionsInternalTempDir(t *testing.T) {
 
 		if r, ok := byPath[critFile]; !ok || r.Owner != "mockowner" || !r.IsGroupWritable {
 			t.Errorf("unexpected critical file finding: %+v (ok=%v)", r, ok)
+		}
+		if r, ok := byPath[shadowCrit]; !ok || !r.IsWorldReadable || !r.IsDangerous {
+			t.Errorf("unexpected shadow finding: %+v (ok=%v)", r, ok)
+		}
+		if r, ok := byPath[shadowBak]; !ok || !r.IsWorldReadable || !r.IsDangerous {
+			t.Errorf("unexpected shadow.bak finding: %+v (ok=%v)", r, ok)
+		}
+		if r, ok := byPath[shadowDash]; !ok || !r.IsWorldReadable || !r.IsDangerous {
+			t.Errorf("unexpected shadow- finding: %+v (ok=%v)", r, ok)
+		}
+		if r, ok := byPath[sudoersBak]; !ok || !r.IsWorldWritable || !r.IsWorldReadable || !r.IsDangerous {
+			t.Errorf("unexpected sudoers.bak finding: %+v (ok=%v)", r, ok)
+		}
+		if r, ok := byPath[ldPreload]; !ok || !r.IsWorldWritable || !r.IsDangerous {
+			t.Errorf("unexpected ld.so.preload finding: %+v (ok=%v)", r, ok)
 		}
 		if r, ok := byPath[wwDir]; !ok || !r.IsWorldWritable || r.Issue != "World-writable directory detected" {
 			t.Errorf("unexpected world-writable dir finding: %+v (ok=%v)", r, ok)
@@ -1007,6 +1032,15 @@ func TestFilePermissionsInternalTempDir(t *testing.T) {
 	t.Run("NegativeBoundary_SafeAndSticky", func(t *testing.T) {
 		root := t.TempDir()
 		safeFile := createPermFile(t, root, "safe.conf", 0600)
+		safePreload := createPermFile(t, root, "ld.so.preload", 0644)
+		_ = createPermFile(t, root, "shadow.bak", 0640)
+		_ = createPermFile(t, root, "shadow-", 0000)
+		_ = createPermFile(t, root, "sudoers.bak", 0440)
+
+		sudoersDir := filepath.Join(root, "sudoers.d")
+		if err := os.Mkdir(sudoersDir, 0750); err != nil {
+			t.Fatalf("mkdir sudoers.d: %v", err)
+		}
 
 		stickyDir := filepath.Join(root, "sticky_dir")
 		if err := os.Mkdir(stickyDir, 0755); err != nil {
@@ -1027,7 +1061,9 @@ func TestFilePermissionsInternalTempDir(t *testing.T) {
 		cfg := filePermissionsConfig{
 			CriticalFiles: []criticalFileSpec{
 				{Path: safeFile, ExpectedPerms: 0600, Description: "Safe Config"},
+				{Path: safePreload, ExpectedPerms: 0644, Description: "Safe ld.so.preload"},
 			},
+			EtcDir:     root,
 			WWPaths:    []string{stickyDir},
 			ShadowPath: missingShadow,
 			ConfigDirs: []writableConfigDirSpec{
@@ -1049,5 +1085,89 @@ func TestFilePermissionsInternalTempDir(t *testing.T) {
 			t.Errorf("expected 0 findings for safe temp setup, got %d: %+v", len(results), results)
 		}
 	})
+}
+
+func testLdSoPreloadCriticalFile(t *testing.T) {
+	found := false
+	for _, cf := range CriticalFiles {
+		if cf.Path == "/etc/ld.so.preload" {
+			found = true
+			if cf.ExpectedPerms != 0644 {
+				t.Errorf("CriticalFiles /etc/ld.so.preload ExpectedPerms = %04o, want 0644", cf.ExpectedPerms)
+			}
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("/etc/ld.so.preload missing from CriticalFiles")
+	}
+
+	ctxNonRoot := &UserContext{UID: 1000, GID: 1000, GIDs: map[int]bool{1000: true}}
+	resWW := evaluateFileMode("/etc/ld.so.preload", 0666, 0, 0, 0644, ctxNonRoot, nil)
+	if resWW == nil || !resWW.IsDangerous || !resWW.IsWorldWritable {
+		t.Fatalf("expected dangerous world-writable finding for /etc/ld.so.preload 0666, got %+v", resWW)
+	}
+
+	resOwned := evaluateFileMode("/etc/ld.so.preload", 0644, 1000, 1000, 0644, ctxNonRoot, nil)
+	if resOwned == nil || !resOwned.IsDangerous || !resOwned.CanWrite {
+		t.Fatalf("expected dangerous writable finding for user-owned /etc/ld.so.preload 0644, got %+v", resOwned)
+	}
+
+	resSafe := evaluateFileMode("/etc/ld.so.preload", 0644, 0, 0, 0644, ctxNonRoot, nil)
+	if resSafe != nil {
+		t.Errorf("expected nil for root-owned 0644 /etc/ld.so.preload, got %+v", resSafe)
+	}
+}
+
+func testEtcBackupFiles(t *testing.T) {
+	if got := collectEtcBackupFiles("", nil); len(got) != 0 {
+		t.Fatalf("expected nil/empty for empty etcDir, got %+v", got)
+	}
+
+	tmpDir := t.TempDir()
+	shadowMain := createPermFile(t, tmpDir, "shadow", 0600)
+	sudoersMain := createPermFile(t, tmpDir, "sudoers", 0440)
+	shadowBak := createPermFile(t, tmpDir, "shadow.bak", 0666)
+	shadowDash := createPermFile(t, tmpDir, "shadow-", 0644)
+	sudoersBak := createPermFile(t, tmpDir, "sudoers.bak", 0666)
+	safeShadowBak := createPermFile(t, tmpDir, "shadow.safe", 0640)
+	safeSudoersBak := createPermFile(t, tmpDir, "sudoers.safe", 0440)
+
+	sudoersDir := filepath.Join(tmpDir, "sudoers.d")
+	if err := os.Mkdir(sudoersDir, 0755); err != nil {
+		t.Fatalf("mkdir sudoers.d: %v", err)
+	}
+
+	existing := []criticalFileSpec{
+		{Path: shadowMain, ExpectedPerms: 0600, Description: "Shadow"},
+		{Path: sudoersMain, ExpectedPerms: 0440, Description: "Sudoers"},
+	}
+	backups := collectEtcBackupFiles(tmpDir, existing)
+
+	gotPaths := make(map[string]bool, len(backups))
+	for _, b := range backups {
+		gotPaths[b.Path] = true
+	}
+	if gotPaths[shadowMain] || gotPaths[sudoersMain] || gotPaths[sudoersDir] {
+		t.Errorf("unexpected existing file or directory in backups: %+v", backups)
+	}
+	for _, want := range []string{shadowBak, shadowDash, sudoersBak, safeShadowBak, safeSudoersBak} {
+		if !gotPaths[want] {
+			t.Errorf("missing expected backup file %s in %+v", want, backups)
+		}
+	}
+
+	ctxUnpriv := &UserContext{UID: os.Getuid() + 9999, GID: os.Getgid() + 9999}
+	for _, pos := range []string{shadowBak, shadowDash, sudoersBak} {
+		res := checkSingleFile(pos, 0600, ctxUnpriv)
+		if res == nil || !res.IsDangerous {
+			t.Errorf("expected IsDangerous == true for %s, got %+v", pos, res)
+		}
+	}
+	for _, neg := range []string{safeShadowBak, safeSudoersBak} {
+		if res := checkSingleFile(neg, 0600, ctxUnpriv); res != nil {
+			t.Errorf("expected nil for hardened backup %s, got %+v", neg, res)
+		}
+	}
 }
 

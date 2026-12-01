@@ -1054,6 +1054,54 @@ func TestParseProcNetReader(t *testing.T) {
 			t.Errorf("unexpected ipv6 grading: %+v", got[0])
 		}
 	})
+
+	t.Run("loopback_dns_stub_negative_and_listeners_positive", func(t *testing.T) {
+		// Negative boundary: loopback DNS stub resolvers (127.0.0.53:53, 127.0.0.1:53, ::1:53) must be skipped
+		negV4 := strings.Join([]string{
+			// 127.0.0.53:53 (3500007F:0035), LISTEN, uid 0
+			"   0: 3500007F:0035 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 4001 1",
+			// 127.0.0.1:53 (0100007F:0035), LISTEN, uid 0
+			"   1: 0100007F:0035 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 4002 1",
+			"",
+		}, "\n")
+		if got := parseProcNetReader(strings.NewReader(header+negV4), "tcp", nil); len(got) != 0 {
+			t.Fatalf("expected 0 results for IPv4 loopback DNS stub listeners, got %d: %+v", len(got), got)
+		}
+
+		negV6 := "   0: 00000000000000000000000000000001:0035 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 4003 1\n"
+		if got := parseProcNetReader(strings.NewReader(header+negV6), "tcp6", nil); len(got) != 0 {
+			t.Fatalf("expected 0 results for IPv6 ::1:53 DNS stub listener, got %d: %+v", len(got), got)
+		}
+
+		// Positive boundary: 127.0.0.1:8080, 0.0.0.0:4444, 0.0.0.0:53, and 127.0.0.53:3306 remain flagged
+		posV4 := strings.Join([]string{
+			// 127.0.0.1:8080 (0100007F:1F90), LISTEN, uid 0 -> MEDIUM
+			"   0: 0100007F:1F90 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 4004 1",
+			// 0.0.0.0:4444 (00000000:115C), LISTEN, uid 0 -> HIGH
+			"   1: 00000000:115C 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 4005 1",
+			// 0.0.0.0:53 (00000000:0035), LISTEN, uid 0 -> HIGH (exposed DNS is still flagged)
+			"   2: 00000000:0035 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 4006 1",
+			// 127.0.0.53:3306 (3500007F:0CEA), LISTEN, uid 0 -> CRITICAL with localhost reason
+			"   3: 3500007F:0CEA 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 4007 1",
+			"",
+		}, "\n")
+		got := parseProcNetReader(strings.NewReader(header+posV4), "tcp", nil)
+		if len(got) != 4 {
+			t.Fatalf("expected 4 positive listener findings, got %d: %+v", len(got), got)
+		}
+		if got[0].LocalAddr != "127.0.0.1" || got[0].LocalPort != 8080 || got[0].RiskLevel != "MEDIUM" {
+			t.Errorf("unexpected 127.0.0.1:8080 finding: %+v", got[0])
+		}
+		if got[1].LocalAddr != "0.0.0.0" || got[1].LocalPort != 4444 || got[1].RiskLevel != "HIGH" || !got[1].IsDangerous {
+			t.Errorf("unexpected 0.0.0.0:4444 finding: %+v", got[1])
+		}
+		if got[2].LocalAddr != "0.0.0.0" || got[2].LocalPort != 53 || got[2].RiskLevel != "HIGH" || !got[2].IsDangerous {
+			t.Errorf("unexpected 0.0.0.0:53 finding: %+v", got[2])
+		}
+		if got[3].LocalAddr != "127.0.0.53" || got[3].LocalPort != 3306 || got[3].RiskLevel != "CRITICAL" || !strings.Contains(got[3].Reason, "on localhost") {
+			t.Errorf("unexpected 127.0.0.53:3306 finding: %+v", got[3])
+		}
+	})
 }
 
 // TestNetworkInternalE2E verifies scanNetworkEnvironmentInternal and scanNetworkConnectionsInternal

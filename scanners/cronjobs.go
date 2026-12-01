@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"talaria/models"
@@ -107,12 +108,18 @@ func parseFile(filePath string) []CronJobResult {
 					if info, statErr := os.Stat(filePath); statErr == nil {
 						if stat, ok := info.Sys().(*syscall.Stat_t); ok {
 							userCtx := GetUserContext()
-							if userCtx != nil && userCtx.CanWrite(int(stat.Uid), int(stat.Gid), stat.Mode) {
+							envOwner := "root"
+							envIsRoot := true
+							if isUserCrontabPath(filePath) {
+								envOwner = userCrontabOwner(filePath)
+								envIsRoot = envOwner == "root" || envOwner == "0"
+							}
+							if userCtx != nil && userCtx.CanWrite(int(stat.Uid), int(stat.Gid), stat.Mode) && !isSameUnprivCronUser(envOwner, envIsRoot, userCtx) {
 								results = append(results, CronJobResult{
-									Owner:       "root",
+									Owner:       envOwner,
 									Schedule:    "env",
 									Command:     line,
-									IsRootJob:   true,
+									IsRootJob:   envIsRoot,
 									IsDangerous: true,
 									Reason:      fmt.Sprintf("Writable crontab sets dangerous env var %s=%s — can hijack root job execution", envKey, envVal),
 									CronFile:    filePath,
@@ -162,8 +169,98 @@ var cronInterpreters = map[string]bool{
 // cronSuspiciousDirs lists non-standard or user-writable directories flagged in root cron jobs.
 var cronSuspiciousDirs = []string{"/var/www", "/tmp", "/dev/shm", "/var/tmp", "/srv", "/home"}
 
-// cronWildcardCmds lists commands vulnerable to wildcard argument injection.
-var cronWildcardCmds = []string{"tar", "chown", "chmod", "rsync", "7z", "zip", "rar", "7zip"}
+// cronWildcardCmdSet lists commands vulnerable to wildcard argument injection.
+var cronWildcardCmdSet = map[string]bool{
+	"tar":   true,
+	"chown": true,
+	"chmod": true,
+	"rsync": true,
+	"7z":    true,
+	"zip":   true,
+	"rar":   true,
+	"7zip":  true,
+}
+
+type shellToken struct {
+	value           string
+	hasUnquotedStar bool
+}
+
+// splitShellTokens splits a single shell subcommand into tokens while preserving
+// quote boundaries and recording whether each token contains an unquoted '*'.
+func splitShellTokens(sub string) []shellToken {
+	var tokens []shellToken
+	var cur strings.Builder
+	inToken, inSingle, inDouble, hasStar := false, false, false, false
+
+	flush := func() {
+		if inToken {
+			tokens = append(tokens, shellToken{value: cur.String(), hasUnquotedStar: hasStar})
+			cur.Reset()
+			inToken, hasStar = false, false
+		}
+	}
+
+	for i := 0; i < len(sub); i++ {
+		c := sub[i]
+		if !inSingle && !inDouble {
+			if c == ' ' || c == '\t' {
+				flush()
+				continue
+			}
+			inToken = true
+			if c == '\\' && i+1 < len(sub) {
+				cur.WriteByte(sub[i+1])
+				i++
+				continue
+			}
+			if c == '\'' {
+				inSingle = true
+				continue
+			}
+			if c == '"' {
+				inDouble = true
+				continue
+			}
+			if c == '*' {
+				hasStar = true
+			}
+			cur.WriteByte(c)
+			continue
+		}
+		inToken = true
+		if inSingle {
+			if c == '\'' {
+				inSingle = false
+			} else {
+				cur.WriteByte(c)
+			}
+			continue
+		}
+		if c == '\\' && i+1 < len(sub) {
+			cur.WriteByte(sub[i+1])
+			i++
+			continue
+		}
+		if c == '"' {
+			inDouble = false
+			continue
+		}
+		cur.WriteByte(c)
+	}
+	flush()
+	return tokens
+}
+
+// splitShellTokenValues returns only the unquoted string values from splitShellTokens.
+func splitShellTokenValues(sub string) []string {
+	raw := splitShellTokens(sub)
+	vals := make([]string, len(raw))
+	for i, tok := range raw {
+		vals[i] = tok.value
+	}
+	return vals
+}
 
 // stripCronWrappers skips leading environment assignments and command wrappers
 // (sudo, env, nohup, nice) along with their flags, returning the command token index
@@ -202,62 +299,113 @@ func stripCronWrappers(tokens []string) (idx int, hasSudo bool) {
 	return idx, hasSudo
 }
 
-// extractCronSubCmdTarget parses a single subcommand from a cron job, updating workingDir
-// for `cd` statements and returning the resolved execution target if present.
-func extractCronSubCmdTarget(sub string, workingDir *string) (cronExtractedTarget, bool) {
+// updateCronWorkingDir handles `cd` subcommands and updates workingDir if applicable.
+func updateCronWorkingDir(tokens []string, workingDir *string, defaultDir string) bool {
+	if len(tokens) == 0 || tokens[0] != "cd" {
+		return false
+	}
+	if workingDir == nil {
+		return true
+	}
+	if len(tokens) == 1 || tokens[1] == "~" {
+		*workingDir = defaultDir
+		return true
+	}
+	dir := tokens[1]
+	if dir == "" || dir == "." {
+		return true
+	}
+	if filepath.IsAbs(dir) {
+		*workingDir = filepath.Clean(dir)
+	} else if *workingDir != "" {
+		*workingDir = filepath.Clean(filepath.Join(*workingDir, dir))
+	} else {
+		*workingDir = dir
+	}
+	return true
+}
+
+// resolveCronInterpreterTarget extracts the script target for interpreter or `.` commands.
+// Returns (targetPath, inlineTargets, handled).
+func resolveCronInterpreterTarget(execToken string, tokens []string, idx int, workingDir string, depth int, hasSudo bool) (string, []cronExtractedTarget, bool) {
+	if execToken == "." {
+		for a := idx + 1; a < len(tokens); a++ {
+			if !strings.HasPrefix(tokens[a], "-") {
+				return tokens[a], nil, true
+			}
+		}
+		return "", nil, true
+	}
+	base := filepath.Base(execToken)
+	if !cronInterpreters[base] {
+		return execToken, nil, true
+	}
+	isInline := false
+	for a := idx + 1; a < len(tokens); a++ {
+		if strings.HasPrefix(tokens[a], "-") {
+			if tokens[a] == "-c" || ((base == "perl" || base == "ruby" || base == "node") && tokens[a] == "-e") || (base == "php" && tokens[a] == "-r") {
+				isInline = true
+			}
+			continue
+		}
+		if isInline {
+			if (base == "sh" || base == "bash" || base == "dash" || base == "zsh") && depth < 2 {
+				return "", extractCronTargetsDepth(tokens[a], workingDir, depth+1, hasSudo), true
+			}
+			return "", nil, true
+		}
+		return tokens[a], nil, true
+	}
+	return "", nil, true
+}
+
+// extractCronSubCmdTargets parses a single subcommand from a cron job, updating workingDir
+// for `cd` statements and returning resolved execution targets if present.
+func extractCronSubCmdTargets(sub string, workingDir *string, depth int, inheritedSudo bool) []cronExtractedTarget {
 	sub = strings.TrimSpace(sub)
 	if sub == "" {
-		return cronExtractedTarget{}, false
+		return nil
 	}
-	if strings.HasPrefix(sub, "cd ") {
-		dir := strings.TrimSpace(strings.TrimPrefix(sub, "cd "))
-		dir = strings.Trim(dir, "\"'")
-		if dir != "" && workingDir != nil {
-			*workingDir = dir
-		}
-		return cronExtractedTarget{}, false
-	}
-
-	tokens := strings.Fields(sub)
-	if len(tokens) == 0 {
-		return cronExtractedTarget{}, false
+	tokens := splitShellTokenValues(sub)
+	if len(tokens) == 0 || updateCronWorkingDir(tokens, workingDir, "") {
+		return nil
 	}
 
 	idx, hasSudo := stripCronWrappers(tokens)
+	hasSudo = hasSudo || inheritedSudo
 	if idx >= len(tokens) {
-		return cronExtractedTarget{}, false
+		return nil
 	}
 
-	execToken := tokens[idx]
-	var targetPath string
-	if cronInterpreters[filepath.Base(execToken)] {
-		for a := idx + 1; a < len(tokens); a++ {
-			if !strings.HasPrefix(tokens[a], "-") {
-				targetPath = tokens[a]
-				break
-			}
-		}
-	} else {
-		targetPath = execToken
+	execToken := strings.Trim(tokens[idx], "\"'")
+	if execToken == "" || execToken == ".." {
+		return nil
 	}
-	if targetPath == "" {
-		return cronExtractedTarget{}, false
-	}
-
-	targetPath = strings.Trim(targetPath, "\"'")
-	resolved := targetPath
 	wd := ""
 	if workingDir != nil {
 		wd = *workingDir
 	}
-	if !filepath.IsAbs(targetPath) && wd != "" {
-		resolved = filepath.Join(wd, strings.TrimPrefix(targetPath, "./"))
+	targetPath, inlineTargets, _ := resolveCronInterpreterTarget(execToken, tokens, idx, wd, depth, hasSudo)
+	if inlineTargets != nil {
+		return inlineTargets
 	}
-	return cronExtractedTarget{
+
+	targetPath = strings.Trim(targetPath, "\"'")
+	if targetPath == "" || targetPath == "." || targetPath == ".." {
+		return nil
+	}
+	resolved := targetPath
+	if !filepath.IsAbs(targetPath) && wd != "" {
+		resolved = filepath.Clean(filepath.Join(wd, strings.TrimPrefix(targetPath, "./")))
+	}
+	if resolved == "." || resolved == ".." {
+		return nil
+	}
+	return []cronExtractedTarget{{
 		path:       resolved,
 		workingDir: wd,
 		hasSudo:    hasSudo,
-	}, true
+	}}
 }
 
 // stripCronStdinData truncates a cron command at the first unescaped '%' (which
@@ -282,23 +430,28 @@ func stripCronStdinData(command string) string {
 	return b.String()
 }
 
-// extractCronTargets splits a cron command on shell chaining operators and extracts
-// each subcommand's resolved target path, working directory, and sudo usage.
-func extractCronTargets(command string) []cronExtractedTarget {
+// splitCronSubCommands normalizes stdin '%' and splits a cron command on shell operators.
+func splitCronSubCommands(command string) []string {
 	cmdNormalized := stripCronStdinData(command)
 	for _, op := range []string{"&&", "||", ";", "|"} {
 		cmdNormalized = strings.ReplaceAll(cmdNormalized, op, "\n")
 	}
-	subCmds := strings.Split(cmdNormalized, "\n")
+	return strings.Split(cmdNormalized, "\n")
+}
 
-	var workingDir string
+func extractCronTargetsDepth(command, initWorkingDir string, depth int, inheritedSudo bool) []cronExtractedTarget {
+	workingDir := initWorkingDir
 	var targets []cronExtractedTarget
-	for _, sub := range subCmds {
-		if tgt, ok := extractCronSubCmdTarget(sub, &workingDir); ok {
-			targets = append(targets, tgt)
-		}
+	for _, sub := range splitCronSubCommands(command) {
+		targets = append(targets, extractCronSubCmdTargets(sub, &workingDir, depth, inheritedSudo)...)
 	}
 	return targets
+}
+
+// extractCronTargets splits a cron command on shell chaining operators and extracts
+// each subcommand's resolved target path, working directory, and sudo usage.
+func extractCronTargets(command string) []cronExtractedTarget {
+	return extractCronTargetsDepth(command, "", 0, false)
 }
 
 // cronSpecialSchedules lists Vixie/POSIX cron special schedule nicknames.
@@ -319,6 +472,23 @@ func isUserCrontabPath(filePath string) bool {
 	return strings.HasPrefix(slashed, "/var/spool/cron/") || strings.Contains(slashed, "/var/spool/cron/")
 }
 
+// userCrontabOwner derives the owner username from a spool crontab file path.
+func userCrontabOwner(filePath string) string {
+	owner := filepath.Base(filePath)
+	if owner == "" || owner == "." || owner == "/" {
+		return "root"
+	}
+	return owner
+}
+
+// isSameUnprivCronUser reports whether jobOwner matches the current non-root user.
+func isSameUnprivCronUser(jobOwner string, isRoot bool, userCtx *UserContext) bool {
+	if userCtx == nil || userCtx.UID == 0 || isRoot {
+		return false
+	}
+	return (userCtx.Username != "" && jobOwner == userCtx.Username) || jobOwner == strconv.Itoa(userCtx.UID)
+}
+
 // parseCronJobOwnerAndCommand extracts the job owner and command string from
 // tokenized crontab fields, defaulting to root when field 6 is not a valid user.
 func parseCronJobOwnerAndCommand(fields []string) (jobOwner, command string) {
@@ -334,16 +504,13 @@ func parseCronScheduleAndCommand(fields []string, filePath string) (schedule, jo
 	if len(fields) == 0 {
 		return "", "", "", false
 	}
+	isUserSpool := isUserCrontabPath(filePath)
 	if cronSpecialSchedules[strings.ToLower(fields[0])] {
-		if isUserCrontabPath(filePath) {
+		if isUserSpool {
 			if len(fields) < 2 {
 				return "", "", "", false
 			}
-			owner := filepath.Base(filePath)
-			if owner == "" || owner == "." || owner == "/" {
-				owner = "root"
-			}
-			return fields[0], owner, strings.Join(fields[1:], " "), true
+			return fields[0], userCrontabOwner(filePath), strings.Join(fields[1:], " "), true
 		}
 		if len(fields) < 3 {
 			return "", "", "", false
@@ -352,6 +519,9 @@ func parseCronScheduleAndCommand(fields []string, filePath string) (schedule, jo
 	}
 	if len(fields) < 6 {
 		return "", "", "", false
+	}
+	if isUserSpool {
+		return strings.Join(fields[0:5], " "), userCrontabOwner(filePath), strings.Join(fields[5:], " "), true
 	}
 	jobOwner, command = parseCronJobOwnerAndCommand(fields)
 	return strings.Join(fields[0:5], " "), jobOwner, command, true
@@ -408,24 +578,30 @@ func classifySuspiciousRootCron(tgt cronExtractedTarget, command string) (string
 func evaluateCronTargetRisk(tgt cronExtractedTarget, command string, isRoot bool, userCtx *UserContext) (riskLevel, reason string, dangerous bool) {
 	target := tgt.path
 
-	// 1. Check writability of target file
-	if info, err := os.Stat(target); err == nil {
-		if stat, ok := info.Sys().(*syscall.Stat_t); ok && userCtx != nil {
-			if userCtx.CanWrite(int(stat.Uid), int(stat.Gid), stat.Mode) {
-				return "CRITICAL", fmt.Sprintf("Cron executes a WRITABLE target: %s", target), true
-			}
-			// If target is owned by non-root user (e.g. www-data, unprivileged user)
-			if isRoot && stat.Uid != 0 {
-				return "CRITICAL", fmt.Sprintf("Root cron executes target owned by unprivileged user (UID %d): %s", stat.Uid, target), true
+	// Only stat absolute paths (or relative paths resolved against an explicit absolute `cd`).
+	// Never call os.Stat(".") or os.Stat(relative) against Talaria's own working directory.
+	if filepath.IsAbs(target) {
+		// 1. Check writability of target file
+		if info, err := os.Stat(target); err == nil {
+			if stat, ok := info.Sys().(*syscall.Stat_t); ok && userCtx != nil {
+				if userCtx.CanWrite(int(stat.Uid), int(stat.Gid), stat.Mode) {
+					return "CRITICAL", fmt.Sprintf("Cron executes a WRITABLE target: %s", target), true
+				}
+				// If target is owned by non-root user (e.g. www-data, unprivileged user)
+				if isRoot && stat.Uid != 0 {
+					return "CRITICAL", fmt.Sprintf("Root cron executes target owned by unprivileged user (UID %d): %s", stat.Uid, target), true
+				}
 			}
 		}
-	}
 
-	// 2. Check writability of parent directory
-	parentDir := filepath.Dir(target)
-	if info, err := os.Stat(parentDir); err == nil {
-		if stat, ok := info.Sys().(*syscall.Stat_t); ok && userCtx != nil && userCtx.CanWrite(int(stat.Uid), int(stat.Gid), stat.Mode) {
-			return "CRITICAL", fmt.Sprintf("Cron executes target in a WRITABLE directory: %s", parentDir), true
+		// 2. Check writability of parent directory
+		parentDir := filepath.Dir(target)
+		if filepath.IsAbs(parentDir) && parentDir != "." {
+			if info, err := os.Stat(parentDir); err == nil {
+				if stat, ok := info.Sys().(*syscall.Stat_t); ok && userCtx != nil && userCtx.CanWrite(int(stat.Uid), int(stat.Gid), stat.Mode) {
+					return "CRITICAL", fmt.Sprintf("Cron executes target in a WRITABLE directory: %s", parentDir), true
+				}
+			}
 		}
 	}
 
@@ -439,12 +615,82 @@ func evaluateCronTargetRisk(tgt cronExtractedTarget, command string, isRoot bool
 	return "INFO", "", false
 }
 
-// detectCronWildcardInjection checks whether a cron command passes a wildcard (*)
-// to an archive or permission command vulnerable to argument injection.
-func detectCronWildcardInjection(command string) (string, bool) {
-	for _, vulnerableCmd := range cronWildcardCmds {
-		if strings.Contains(command, vulnerableCmd+" ") && strings.Contains(command, "*") {
-			return "Cron executes '" + vulnerableCmd + "' with wildcard (*) - vulnerable to Wildcard Injection", true
+// isCronDirWritable reports whether dir exists as a directory and is writable by userCtx.
+func isCronDirWritable(dir string, userCtx *UserContext) bool {
+	if userCtx == nil || !filepath.IsAbs(dir) || dir == "." {
+		return false
+	}
+	info, err := os.Stat(dir)
+	if err != nil || !info.IsDir() {
+		return false
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return false
+	}
+	return userCtx.CanWrite(int(stat.Uid), int(stat.Gid), stat.Mode)
+}
+
+// defaultCronWorkingDir returns the effective initial working directory for cron jobs
+// owned by jobOwner when no `cd` is present (user's home directory or "/"), never ".".
+func defaultCronWorkingDir(jobOwner string) string {
+	if jobOwner != "" {
+		if u, err := user.Lookup(jobOwner); err == nil && filepath.IsAbs(u.HomeDir) {
+			return u.HomeDir
+		}
+	}
+	if jobOwner == "root" || jobOwner == "0" {
+		return "/root"
+	}
+	return "/"
+}
+
+// detectCronWildcardInjection checks whether a cron command passes an unquoted wildcard (*)
+// argument to an archive/permission command whose target directory is writable by userCtx.
+func detectCronWildcardInjection(command, jobOwner string, isRoot bool, userCtx *UserContext) (string, bool) {
+	if userCtx == nil || isSameUnprivCronUser(jobOwner, isRoot, userCtx) {
+		return "", false
+	}
+	defaultDir := defaultCronWorkingDir(jobOwner)
+	workingDir := defaultDir
+
+	for _, sub := range splitCronSubCommands(command) {
+		sub = strings.TrimSpace(sub)
+		if sub == "" {
+			continue
+		}
+		tokens := splitShellTokens(sub)
+		if len(tokens) == 0 {
+			continue
+		}
+		strs := make([]string, len(tokens))
+		for i, tok := range tokens {
+			strs[i] = tok.value
+		}
+		if updateCronWorkingDir(strs, &workingDir, defaultDir) {
+			continue
+		}
+		idx, _ := stripCronWrappers(strs)
+		if idx >= len(tokens) {
+			continue
+		}
+		cmdBase := filepath.Base(strs[idx])
+		if !cronWildcardCmdSet[cmdBase] {
+			continue
+		}
+		for _, arg := range tokens[idx+1:] {
+			if !arg.hasUnquotedStar || strings.HasPrefix(arg.value, "-") {
+				continue
+			}
+			globDir := workingDir
+			if filepath.IsAbs(arg.value) {
+				globDir = filepath.Dir(arg.value)
+			} else if d := filepath.Dir(arg.value); d != "." {
+				globDir = filepath.Clean(filepath.Join(workingDir, d))
+			}
+			if isCronDirWritable(globDir, userCtx) {
+				return "Cron executes '" + cmdBase + "' with wildcard (*) - vulnerable to Wildcard Injection", true
+			}
 		}
 	}
 	return "", false
@@ -460,12 +706,16 @@ func analyzeCronLine(line string, filePath string) *CronJobResult {
 	}
 
 	isRoot := jobOwner == "root" || jobOwner == "0"
+	userCtx := GetUserContext()
+	if isSameUnprivCronUser(jobOwner, isRoot, userCtx) {
+		return nil
+	}
+
 	isDangerous := false
 	riskLevel := "INFO"
 	reason := ""
 
 	execCmd := stripCronStdinData(command)
-	userCtx := GetUserContext()
 	for _, tgt := range extractCronTargets(command) {
 		if rl, rsn, dang := evaluateCronTargetRisk(tgt, execCmd, isRoot, userCtx); dang {
 			riskLevel = rl
@@ -476,7 +726,7 @@ func analyzeCronLine(line string, filePath string) *CronJobResult {
 	}
 
 	if !isDangerous {
-		if rsn, ok := detectCronWildcardInjection(execCmd); ok {
+		if rsn, ok := detectCronWildcardInjection(execCmd, jobOwner, isRoot, userCtx); ok {
 			isDangerous = true
 			riskLevel = "CRITICAL"
 			reason = rsn
@@ -589,15 +839,16 @@ func extractFirstExecToken(cmdLine string) string {
 	return ""
 }
 
-// parseSystemdUnitExecTargets extracts absolute executable paths from ExecStart*,
-// stripping systemd command prefixes (-, @, +, !). Returns nil if r is nil.
-func parseSystemdUnitExecTargets(r io.Reader) []string {
+// parseSystemdUnitInfo extracts the [Service] User= directive (defaulting to "root")
+// and absolute executable paths from ExecStart*, stripping systemd command prefixes.
+func parseSystemdUnitInfo(r io.Reader) (serviceUser string, targets []string) {
+	serviceUser = "root"
 	if r == nil {
-		return nil
+		return serviceUser, nil
 	}
-	var targets []string
 	scanner := newLineScanner(r)
 	firstLine := true
+	inService := true
 	for scanner.Scan() {
 		text := scanner.Text()
 		if firstLine {
@@ -605,8 +856,23 @@ func parseSystemdUnitExecTargets(r io.Reader) []string {
 			firstLine = false
 		}
 		line := strings.TrimSpace(text)
-		if line == "" || strings.HasPrefix(line, "#") {
+		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") {
 			continue
+		}
+		if strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
+			inService = strings.EqualFold(line, "[Service]")
+			continue
+		}
+		if inService {
+			if k, v, found := strings.Cut(line, "="); found && strings.TrimSpace(k) == "User" {
+				u := strings.Trim(strings.TrimSpace(v), "\"'")
+				if u != "" {
+					serviceUser = u
+				} else {
+					serviceUser = "root"
+				}
+				continue
+			}
 		}
 		var cmdLine string
 		switch {
@@ -626,7 +892,15 @@ func parseSystemdUnitExecTargets(r io.Reader) []string {
 			targets = append(targets, execTarget)
 		}
 	}
-	return targets
+	return serviceUser, targets
+}
+
+// isSystemdSameUnprivUser reports whether a .service User= matches the current non-root user.
+func isSystemdSameUnprivUser(serviceUser string, userCtx *UserContext) bool {
+	if userCtx == nil || userCtx.UID == 0 || serviceUser == "" || serviceUser == "root" || serviceUser == "0" {
+		return false
+	}
+	return (userCtx.Username != "" && serviceUser == userCtx.Username) || serviceUser == strconv.Itoa(userCtx.UID)
 }
 
 // auditSystemdUnitEntry checks a single .timer or .service directory entry for
@@ -672,7 +946,11 @@ func auditSystemdUnitEntry(p string, d os.DirEntry, userCtx *UserContext) []Syst
 	}
 	defer file.Close()
 
-	for _, execPath := range parseSystemdUnitExecTargets(file) {
+	serviceUser, execTargets := parseSystemdUnitInfo(file)
+	if strings.HasSuffix(d.Name(), ".service") && isSystemdSameUnprivUser(serviceUser, userCtx) {
+		return results
+	}
+	for _, execPath := range execTargets {
 		if writable, reason := isSystemdPathWritable(execPath, userCtx); writable {
 			results = append(results, SystemdTimerResult{
 				Path:          p,

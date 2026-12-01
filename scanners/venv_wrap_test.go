@@ -729,7 +729,7 @@ func TestVirtualEnvsAndWrappers_T3_1_C2_Helpers(t *testing.T) {
 		}
 	})
 
-	t.Run("auditVenvSitePackages", func(t *testing.T) {
+	t.Run("auditVenvSitePackagesWithVisited", func(t *testing.T) {
 		venvDir := t.TempDir()
 		writableSP := filepath.Join(venvDir, "lib", "python3.11", "site-packages")
 		writableDP := filepath.Join(venvDir, "lib", "python3.11", "dist-packages")
@@ -743,7 +743,7 @@ func TestVirtualEnvsAndWrappers_T3_1_C2_Helpers(t *testing.T) {
 		createVenvWrapDir(t, filepath.Join(venvDir, "lib64", "python3.10", "site-packages"), 0555)
 		createVenvWrapDir(t, filepath.Join(venvDir, "lib", "ruby3.2", "site-packages"), 0777)
 
-		got := auditVenvSitePackages(venvDir, userCtx)
+		got := auditVenvSitePackagesWithVisited(venvDir, userCtx, make(map[dirVisitKey]bool), make(map[dirVisitKey]bool))
 		if len(got) != 4 {
 			t.Fatalf("expected 4 SitePackages findings, got %d: %+v", len(got), got)
 		}
@@ -759,7 +759,7 @@ func TestVirtualEnvsAndWrappers_T3_1_C2_Helpers(t *testing.T) {
 		dedupSP := filepath.Join(dedupDir, "lib", "python3.11", "site-packages")
 		createVenvWrapDir(t, dedupSP, 0777)
 		_ = os.Symlink(filepath.Join(dedupDir, "lib"), filepath.Join(dedupDir, "lib64"))
-		if gotDedup := auditVenvSitePackages(dedupDir, userCtx); len(gotDedup) != 1 || gotDedup[0].Path != dedupSP {
+		if gotDedup := auditVenvSitePackagesWithVisited(dedupDir, userCtx, make(map[dirVisitKey]bool), make(map[dirVisitKey]bool)); len(gotDedup) != 1 || gotDedup[0].Path != dedupSP {
 			t.Errorf("expected 1 deduplicated finding for lib64->lib, got %+v", gotDedup)
 		}
 
@@ -769,23 +769,23 @@ func TestVirtualEnvsAndWrappers_T3_1_C2_Helpers(t *testing.T) {
 		standaloneDirect := filepath.Join(standaloneDir, "site-packages")
 		createVenvWrapDir(t, standalonePySP, 0777)
 		createVenvWrapDir(t, standaloneDirect, 0777)
-		if gotStandalone := auditVenvSitePackages(standaloneDir, userCtx); len(gotStandalone) != 2 {
+		if gotStandalone := auditVenvSitePackagesWithVisited(standaloneDir, userCtx, make(map[dirVisitKey]bool), make(map[dirVisitKey]bool)); len(gotStandalone) != 2 {
 			t.Errorf("expected 2 standalone SitePackages findings, got %+v", gotStandalone)
 		}
 
 		// Direct directory named site-packages
 		directNamed := filepath.Join(t.TempDir(), "site-packages")
 		createVenvWrapDir(t, directNamed, 0777)
-		if gotNamed := auditVenvSitePackages(directNamed, userCtx); len(gotNamed) != 1 || gotNamed[0].Path != directNamed {
+		if gotNamed := auditVenvSitePackagesWithVisited(directNamed, userCtx, make(map[dirVisitKey]bool), make(map[dirVisitKey]bool)); len(gotNamed) != 1 || gotNamed[0].Path != directNamed {
 			t.Errorf("expected 1 finding for direct site-packages dir, got %+v", gotNamed)
 		}
 
-		if missing := auditVenvSitePackages(filepath.Join(venvDir, "missing"), userCtx); len(missing) != 0 {
+		if missing := auditVenvSitePackagesWithVisited(filepath.Join(venvDir, "missing"), userCtx, make(map[dirVisitKey]bool), make(map[dirVisitKey]bool)); len(missing) != 0 {
 			t.Errorf("expected 0 findings for missing lib dir, got %+v", missing)
 		}
 	})
 
-	t.Run("auditVenvPath", func(t *testing.T) {
+	t.Run("auditVenvPathWithVisited", func(t *testing.T) {
 		root := t.TempDir()
 
 		// Writable activate + writable site-packages
@@ -795,7 +795,7 @@ func TestVirtualEnvsAndWrappers_T3_1_C2_Helpers(t *testing.T) {
 		createVenvWrapFile(t, actPath, "#!/bin/sh\n", 0666)
 		createVenvWrapDir(t, spPath, 0777)
 
-		got := auditVenvPath(vulnVenv, userCtx)
+		got := auditVenvPathWithVisited(vulnVenv, userCtx, make(map[dirVisitKey]bool), make(map[dirVisitKey]bool))
 		if len(got) != 2 || got[0].TargetType != "VirtualEnv" || got[0].Path != actPath || got[1].TargetType != "SitePackages" || got[1].Path != spPath {
 			t.Fatalf("expected [VirtualEnv, SitePackages], got %+v", got)
 		}
@@ -804,7 +804,7 @@ func TestVirtualEnvsAndWrappers_T3_1_C2_Helpers(t *testing.T) {
 		nonVenv := filepath.Join(root, "non_venv")
 		nonVenvSP := filepath.Join(nonVenv, "lib", "python3.11", "site-packages")
 		createVenvWrapDir(t, nonVenvSP, 0777)
-		gotNon := auditVenvPath(nonVenv, userCtx)
+		gotNon := auditVenvPathWithVisited(nonVenv, userCtx, make(map[dirVisitKey]bool), make(map[dirVisitKey]bool))
 		if len(gotNon) != 1 || gotNon[0].TargetType != "SitePackages" || gotNon[0].Path != nonVenvSP {
 			t.Errorf("expected 1 SitePackages finding without bin/activate, got %+v", gotNon)
 		}
@@ -812,7 +812,7 @@ func TestVirtualEnvsAndWrappers_T3_1_C2_Helpers(t *testing.T) {
 		// Non-python writable directory without bin/activate -> ignored
 		nonPyDir := filepath.Join(root, "non_py")
 		createVenvWrapDir(t, filepath.Join(nonPyDir, "lib", "ruby3.0", "site-packages"), 0777)
-		if gotNonPy := auditVenvPath(nonPyDir, userCtx); len(gotNonPy) != 0 {
+		if gotNonPy := auditVenvPathWithVisited(nonPyDir, userCtx, make(map[dirVisitKey]bool), make(map[dirVisitKey]bool)); len(gotNonPy) != 0 {
 			t.Errorf("expected 0 findings for non-python dir, got %+v", gotNonPy)
 		}
 
@@ -820,12 +820,12 @@ func TestVirtualEnvsAndWrappers_T3_1_C2_Helpers(t *testing.T) {
 		benignVenv := filepath.Join(root, "benign")
 		createVenvWrapFile(t, filepath.Join(benignVenv, "bin", "activate"), "#!/bin/sh\n", 0444)
 		createVenvWrapDir(t, filepath.Join(benignVenv, "lib", "python3.11", "site-packages"), 0555)
-		if gotBenign := auditVenvPath(benignVenv, userCtx); len(gotBenign) != 0 {
+		if gotBenign := auditVenvPathWithVisited(benignVenv, userCtx, make(map[dirVisitKey]bool), make(map[dirVisitKey]bool)); len(gotBenign) != 0 {
 			t.Errorf("expected 0 findings for read-only venv, got %+v", gotBenign)
 		}
 
 		// Missing path
-		if gotMissing := auditVenvPath(filepath.Join(root, "missing"), userCtx); len(gotMissing) != 0 {
+		if gotMissing := auditVenvPathWithVisited(filepath.Join(root, "missing"), userCtx, make(map[dirVisitKey]bool), make(map[dirVisitKey]bool)); len(gotMissing) != 0 {
 			t.Errorf("expected 0 findings for missing venv path, got %+v", gotMissing)
 		}
 	})
@@ -909,4 +909,113 @@ func TestVirtualEnvsAndWrappers_ParameterizedInternal(t *testing.T) {
 	if nilRes, err := scanVirtualEnvsAndWrappersInternal([]string{wrapperDir}, []string{venvBase}); err != nil || len(nilRes) != 0 {
 		t.Errorf("expected 0 results for nil UserContext, got err=%v res=%+v", err, nilRes)
 	}
+}
+
+// TestVirtualEnvsAndWrappers_DepthAndNestedSitePackages verifies depth-2/3 recursive venv discovery and pruning boundaries.
+func TestVirtualEnvsAndWrappers_DepthAndNestedSitePackages(t *testing.T) {
+	t.Run("Positive_Depth2And3Nested", func(t *testing.T) {
+		tmpDir := setupVenvWrapTestEnvironment(t)
+
+		// Depth-2 venv bin/activate: <base>/venvs/app/bin/activate
+		depth2Act := filepath.Join(tmpDir, "venvs", "app", "bin", "activate")
+		createVenvWrapFile(t, depth2Act, "#!/bin/sh\n", 0666)
+		createVenvWrapDir(t, filepath.Join(tmpDir, "venvs", "app", "lib", "python3.12", "site-packages"), 0555)
+
+		// Depth-2 symlinked venv: <base>/venvs/app-link -> external venv
+		extApp := filepath.Join(t.TempDir(), "ext_app")
+		createVenvWrapFile(t, filepath.Join(extApp, "bin", "activate"), "#!/bin/sh\n", 0666)
+		depth2Link := filepath.Join(tmpDir, "venvs", "app-link")
+		if err := os.Symlink(extApp, depth2Link); err != nil {
+			t.Fatalf("failed to create symlink %s: %v", depth2Link, err)
+		}
+		depth2LinkAct := filepath.Join(depth2Link, "bin", "activate")
+
+		// Depth-2 lib64 site-packages: <base>/venvs/app_lib64/lib64/python3.12/site-packages
+		depth2Lib64SP := filepath.Join(tmpDir, "venvs", "app_lib64", "lib64", "python3.12", "site-packages")
+		createVenvWrapFile(t, filepath.Join(tmpDir, "venvs", "app_lib64", "bin", "activate"), "#!/bin/sh\n", 0444)
+		createVenvWrapDir(t, depth2Lib64SP, 0777)
+
+		// Depth-2 standalone site-packages: <base>/pylab/standalone/site-packages (must not duplicate at depth 3)
+		depth2StandaloneSP := filepath.Join(tmpDir, "pylab", "standalone", "site-packages")
+		createVenvWrapDir(t, depth2StandaloneSP, 0777)
+
+		// Depth-3 venv bin/activate: <base>/org/team/svc/bin/activate
+		depth3Act := filepath.Join(tmpDir, "org", "team", "svc", "bin", "activate")
+		createVenvWrapFile(t, depth3Act, "#!/bin/sh\n", 0666)
+
+		raw, err := ScanVirtualEnvsAndWrappers()
+		if err != nil {
+			t.Fatalf("ScanVirtualEnvsAndWrappers failed: %v", err)
+		}
+		results := filterVenvWrapResults(raw, tmpDir)
+
+		want := map[string]string{
+			depth2Act:          "VirtualEnv",
+			depth2LinkAct:      "VirtualEnv",
+			depth2Lib64SP:      "SitePackages",
+			depth2StandaloneSP: "SitePackages",
+			depth3Act:          "VirtualEnv",
+		}
+		if len(results) != len(want) {
+			t.Fatalf("expected %d findings, got %d: %+v", len(want), len(results), results)
+		}
+		seen := make(map[string]bool, len(results))
+		for _, r := range results {
+			wantType, ok := want[r.Path]
+			if !ok {
+				t.Errorf("unexpected finding: %+v", r)
+				continue
+			}
+			if r.TargetType != wantType {
+				t.Errorf("finding %s TargetType = %s, want %s", r.Path, r.TargetType, wantType)
+			}
+			if seen[r.Path] {
+				t.Errorf("duplicate finding for %s", r.Path)
+			}
+			seen[r.Path] = true
+		}
+	})
+
+	t.Run("Negative_DepthCapPrunedReadOnlyAndLoops", func(t *testing.T) {
+		tmpDir := setupVenvWrapTestEnvironment(t)
+
+		// 1. Depth-4 beyond maxVenvWalkDepth (3)
+		createVenvWrapFile(t, filepath.Join(tmpDir, "l1", "l2", "l3", "app_depth4", "bin", "activate"), "#!/bin/sh\n", 0666)
+		createVenvWrapDir(t, filepath.Join(tmpDir, "l1", "l2", "l3", "app_depth4", "lib64", "python3.12", "site-packages"), 0777)
+
+		// 2. Pruned subtrees (node_modules, .git, __pycache__, .cache, vendor, .svn)
+		for _, pruned := range []string{"node_modules", ".git", "__pycache__", ".cache", "vendor", ".svn"} {
+			createVenvWrapFile(t, filepath.Join(tmpDir, "proj", pruned, "bin", "activate"), "#!/bin/sh\n", 0666)
+			createVenvWrapDir(t, filepath.Join(tmpDir, "proj", pruned, "site-packages"), 0777)
+			createVenvWrapFile(t, filepath.Join(tmpDir, pruned, "app", "bin", "activate"), "#!/bin/sh\n", 0666)
+		}
+
+		// 3. Read-only depth-2 venvs and standalone site-packages
+		createVenvWrapFile(t, filepath.Join(tmpDir, "venvs", "ro_app", "bin", "activate"), "#!/bin/sh\n", 0444)
+		createVenvWrapDir(t, filepath.Join(tmpDir, "venvs", "ro_app", "lib64", "python3.12", "site-packages"), 0555)
+		createVenvWrapDir(t, filepath.Join(tmpDir, "pylab", "ro_standalone", "site-packages"), 0555)
+
+		// 4. Symlink loops across depths and duplicate symlink to read-only depth-2 venv
+		nested := filepath.Join(tmpDir, "nested")
+		createVenvWrapDir(t, nested, 0755)
+		_ = os.Symlink(tmpDir, filepath.Join(nested, "loop_to_base"))
+		_ = os.Symlink(nested, filepath.Join(nested, "loop_to_parent"))
+		_ = os.Symlink(filepath.Join(nested, "loop_b"), filepath.Join(nested, "loop_a"))
+		_ = os.Symlink(filepath.Join(nested, "loop_a"), filepath.Join(nested, "loop_b"))
+		_ = os.Symlink(filepath.Join(tmpDir, "venvs", "ro_app"), filepath.Join(tmpDir, "venvs", "ro_app_dup_link"))
+
+		// 5. Recursion stops at bin/activate and site-packages roots
+		createVenvWrapFile(t, filepath.Join(tmpDir, "venvs", "outer_venv", "bin", "activate"), "#!/bin/sh\n", 0444)
+		createVenvWrapDir(t, filepath.Join(tmpDir, "venvs", "outer_venv", "inner", "site-packages"), 0777)
+		createVenvWrapDir(t, filepath.Join(tmpDir, "site-packages", "nested_pkg", "site-packages"), 0777)
+		chmodVenvWrapPath(t, filepath.Join(tmpDir, "site-packages"), 0555)
+
+		raw, err := ScanVirtualEnvsAndWrappers()
+		if err != nil {
+			t.Fatalf("ScanVirtualEnvsAndWrappers failed: %v", err)
+		}
+		if results := filterVenvWrapResults(raw, tmpDir); len(results) != 0 {
+			t.Fatalf("expected 0 findings for negative depth/prune/loop boundaries, got %d: %+v", len(results), results)
+		}
+	})
 }

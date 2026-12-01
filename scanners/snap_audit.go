@@ -8,9 +8,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"talaria/models"
 	"time"
 )
+
+const defaultFlatpakGlobalOverridePath = "/var/lib/flatpak/overrides/global"
 
 // SnapAuditResult represents an audit finding for a vulnerable or misconfigured snapd/flatpak component.
 type SnapAuditResult = models.SnapAuditResult
@@ -213,11 +216,132 @@ func auditSnapDevmodePackages(snapDir string) []SnapAuditResult {
 	return results
 }
 
+// matchDangerousFlatpakOverride returns a canonical override token if key/item weakens Flatpak sandboxing.
+func matchDangerousFlatpakOverride(key, item string) (string, bool) {
+	switch key {
+	case "filesystems":
+		if item == "host" || strings.HasPrefix(item, "host:") {
+			return "filesystems=" + item, true
+		}
+		if item == "home" || strings.HasPrefix(item, "home:") {
+			return "filesystems=" + item, true
+		}
+	case "shared":
+		if item == "network" {
+			return "shared=network", true
+		}
+	case "sockets":
+		if item == "session-bus" || item == "system-bus" {
+			return key + "=" + item, true
+		}
+	case "devices":
+		if item == "all" {
+			return "devices=all", true
+		}
+	}
+	return "", false
+}
+
+// parseFlatpakOverrides scans a Flatpak override stream and returns unique dangerous override tokens.
+func parseFlatpakOverrides(r io.Reader) []string {
+	if r == nil {
+		return nil
+	}
+	var found []string
+	seen := make(map[string]bool)
+	scanner := newLineScanner(r)
+	for scanner.Scan() {
+		line := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(scanner.Text()), "\ufeff"))
+		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") || strings.HasPrefix(line, "[") {
+			continue
+		}
+		key, val, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		key = strings.TrimSpace(key)
+		for _, rawItem := range strings.Split(val, ";") {
+			item := strings.TrimSpace(rawItem)
+			if item == "" || strings.HasPrefix(item, "!") {
+				continue
+			}
+			if token, dangerous := matchDangerousFlatpakOverride(key, item); dangerous && !seen[token] {
+				seen[token] = true
+				found = append(found, token)
+			}
+		}
+	}
+	return found
+}
+
+// isFlatpakOverrideWritable evaluates whether globalOverridePath is writable by userCtx (safe when UID == 0).
+func isFlatpakOverrideWritable(userCtx *UserContext, info os.FileInfo) bool {
+	if info == nil || userCtx == nil {
+		return false
+	}
+	uid, gid := getSyscallOwnership(info)
+	mode := uint32(info.Mode().Perm())
+	if userCtx.UID != 0 {
+		return userCtx.CanWrite(uid, gid, mode)
+	}
+	return (mode&syscall.S_IWOTH != 0) || (gid != 0 && (mode&syscall.S_IWGRP != 0))
+}
+
+// buildFlatpakOverrideResult constructs a SnapAuditResult for a writable or permissive Flatpak global override file.
+func buildFlatpakOverrideResult(globalOverridePath string, writable bool, dangerous []string) SnapAuditResult {
+	risk := "HIGH"
+	var reason, hint string
+	if writable {
+		risk = "CRITICAL"
+		hint = fmt.Sprintf("echo -e '[Context]\\nfilesystems=host;' >> %s && flatpak run <app> # Escape sandbox with host access", globalOverridePath)
+		if len(dangerous) > 0 {
+			reason = fmt.Sprintf("Flatpak global override '%s' is writable by current user and grants dangerous overrides (%s)", globalOverridePath, strings.Join(dangerous, ", "))
+		} else {
+			reason = fmt.Sprintf("Flatpak global override '%s' is writable by current user — allows granting host filesystem/bus access to all Flatpak apps", globalOverridePath)
+		}
+	} else {
+		reason = fmt.Sprintf("Flatpak global override '%s' grants dangerous sandbox-weakening permissions (%s) to all Flatpak apps", globalOverridePath, strings.Join(dangerous, ", "))
+		hint = "Any installed Flatpak application inherits global overrides and can abuse exposed host filesystem, D-Bus, or device access"
+	}
+	return SnapAuditResult{
+		Path:          globalOverridePath,
+		Binary:        "flatpak",
+		RiskLevel:     risk,
+		Reason:        reason,
+		ExploitHint:   hint,
+		Remediation:   fmt.Sprintf("chown root:root %s && chmod 0644 %s; remove broad global overrides (use per-app overrides instead)", globalOverridePath, globalOverridePath),
+		ComplianceTag: "Flatpak-Sandbox-Confinement",
+		IsDangerous:   true,
+	}
+}
+
+// auditFlatpakOverrides audits the Flatpak global overrides file directly without directory traversal.
+func auditFlatpakOverrides(globalOverridePath string, userCtx *UserContext) []SnapAuditResult {
+	if globalOverridePath == "" {
+		globalOverridePath = defaultFlatpakGlobalOverridePath
+	}
+	info, err := os.Stat(globalOverridePath)
+	if err != nil || info.IsDir() {
+		return nil
+	}
+	writable := isFlatpakOverrideWritable(userCtx, info)
+	var dangerous []string
+	if f, openErr := os.Open(globalOverridePath); openErr == nil {
+		dangerous = parseFlatpakOverrides(f)
+		_ = f.Close()
+	}
+	if !writable && len(dangerous) == 0 {
+		return nil
+	}
+	return []SnapAuditResult{buildFlatpakOverrideResult(globalOverridePath, writable, dangerous)}
+}
+
 func scanSnapAuditInternal(confinePaths []string, snapdVer, flatpakVer, snapDir string, checkSUID bool) ([]SnapAuditResult, error) {
 	results := auditSnapConfinePaths(confinePaths, snapdVer, checkSUID)
 	if res, ok := auditFlatpakVersion(flatpakVer); ok {
 		results = append(results, res)
 	}
 	results = append(results, auditSnapDevmodePackages(snapDir)...)
+	results = append(results, auditFlatpakOverrides(defaultFlatpakGlobalOverridePath, GetUserContext())...)
 	return results, nil
 }

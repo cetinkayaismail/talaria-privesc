@@ -29,6 +29,7 @@ func TestAuditdAuditor(t *testing.T) {
 	t.Run("T0.5.8_HostExecution", testAuditdHostExecution)
 	t.Run("T0.5.9_DaemonOverrideAndDeduplication", testAuditdOverrideAndDeduplication)
 	t.Run("T0.5.10_GoldenJSON", testAuditdGoldenJSON)
+	t.Run("T0.5.11_RuleFileTamperAndWritable", testAuditdRuleFileTamperAndWritable)
 }
 
 func testAuditdPositiveDaemons(t *testing.T) {
@@ -409,4 +410,73 @@ func testAuditdGoldenJSON(t *testing.T) {
 	if ruleCount := parseRuleFile(fixedRulePath); ruleCount != 4 {
 		t.Fatalf("expected 4 rules from fixed rule file, got %d", ruleCount)
 	}
+}
+
+func testAuditdRuleFileTamperAndWritable(t *testing.T) {
+	nonOwnerUID := os.Geteuid() + 1000
+	nonOwnerCtx := &UserContext{UID: nonOwnerUID, GID: nonOwnerUID, Username: "unpriv"}
+
+	t.Run("Positive_WritableAndTampered_NoAuditd", func(t *testing.T) {
+		rulesDir := t.TempDir()
+		labRules := filepath.Join(rulesDir, "lab.rules")
+		if err := os.WriteFile(labRules, []byte("-D\n-e 0\n-w /etc/passwd -p wa\n"), 0666); err != nil {
+			t.Fatalf("failed to write lab.rules: %v", err)
+		}
+		if err := os.Chmod(labRules, 0666); err != nil {
+			t.Fatalf("failed to chmod lab.rules: %v", err)
+		}
+
+		results := auditAuditdRuleFiles(rulesDir, filepath.Join(t.TempDir(), "missing.rules"), nonOwnerCtx)
+		if len(results) != 1 {
+			t.Fatalf("expected 1 finding for 0666 tampered lab.rules without running auditd, got %d: %+v", len(results), results)
+		}
+		res := results[0]
+		if res.DaemonName != "auditd" || res.Status != "Tampered / Writable Rules" || res.RiskLevel != "HIGH" || !res.IsDangerous {
+			t.Fatalf("unexpected finding metadata: %+v", res)
+		}
+		if !strings.Contains(res.Reason, labRules) || !strings.Contains(res.Reason, "-e 0") || !strings.Contains(res.Reason, "-D") {
+			t.Fatalf("expected path, -e 0, and -D in reason, got: %s", res.Reason)
+		}
+	})
+
+	t.Run("Positive_AuditRulesPathOnly_Tampered", func(t *testing.T) {
+		auditRules := filepath.Join(t.TempDir(), "audit.rules")
+		if err := os.WriteFile(auditRules, []byte("-e 0\n"), 0644); err != nil {
+			t.Fatalf("failed to write audit.rules: %v", err)
+		}
+		results := auditAuditdRuleFiles("", auditRules, nonOwnerCtx)
+		if len(results) != 1 {
+			t.Fatalf("expected 1 finding for audit.rules with -e 0, got %d", len(results))
+		}
+		if !strings.Contains(results[0].Reason, auditRules) || !strings.Contains(results[0].Reason, "-e 0") {
+			t.Fatalf("unexpected reason for audit.rules: %s", results[0].Reason)
+		}
+	})
+
+	t.Run("Negative_Benign0644Rules", func(t *testing.T) {
+		rulesDir := t.TempDir()
+		benignRules := filepath.Join(rulesDir, "benign.rules")
+		content := "# -e 0\n# -D\n-w /etc/passwd -p wa -k passwd_watch # -e 0 -D\n-e 2\n-a always,exit -F arch=b64 -S execve -k -D_tag\n"
+		if err := os.WriteFile(benignRules, []byte(content), 0644); err != nil {
+			t.Fatalf("failed to write benign.rules: %v", err)
+		}
+		if err := os.Chmod(benignRules, 0644); err != nil {
+			t.Fatalf("failed to chmod benign.rules: %v", err)
+		}
+		benignAuditRules := filepath.Join(t.TempDir(), "audit.rules")
+		if err := os.WriteFile(benignAuditRules, []byte("-w /etc/passwd -p wa\n"), 0644); err != nil {
+			t.Fatalf("failed to write benign audit.rules: %v", err)
+		}
+		if err := os.Chmod(benignAuditRules, 0644); err != nil {
+			t.Fatalf("failed to chmod benign audit.rules: %v", err)
+		}
+
+		results := auditAuditdRuleFiles(rulesDir, benignAuditRules, nonOwnerCtx)
+		if len(results) != 0 {
+			t.Fatalf("expected 0 findings for 0644 benign rules, got %d: %+v", len(results), results)
+		}
+		if resNil := auditAuditdRuleFiles(rulesDir, benignAuditRules, nil); len(resNil) != 0 {
+			t.Fatalf("expected 0 findings with nil userCtx on benign rules, got %d", len(resNil))
+		}
+	})
 }

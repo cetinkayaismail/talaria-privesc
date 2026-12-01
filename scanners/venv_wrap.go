@@ -19,11 +19,20 @@ var venvSearchDirs = []string{
 	"/srv",
 }
 
+const maxVenvWalkDepth = 3
+
 type dirVisitKey struct {
 	hasInode bool
 	dev      uint64
 	ino      uint64
 	path     string
+}
+
+type venvWalkState struct {
+	userCtx           *UserContext
+	visitedDirs       map[dirVisitKey]bool
+	visitedContainers map[dirVisitKey]bool
+	visitedPackages   map[dirVisitKey]bool
 }
 
 // getDirVisitKey computes a canonical identity for a directory to prevent symlink loops and duplicate scans.
@@ -112,7 +121,7 @@ func auditWrapperDir(dir string, userCtx *UserContext) []VenvWrapResult {
 	return results
 }
 
-// auditVenvBaseDir iterates subdirectories (including symlinks to directories) under a base search path and audits each.
+// auditVenvBaseDir recursively audits subdirectories up to maxVenvWalkDepth under a base search path.
 func auditVenvBaseDir(baseDir string, userCtx *UserContext) []VenvWrapResult {
 	if userCtx == nil {
 		return nil
@@ -121,34 +130,77 @@ func auditVenvBaseDir(baseDir string, userCtx *UserContext) []VenvWrapResult {
 	if err != nil || !baseInfo.IsDir() {
 		return nil
 	}
-	entries, err := os.ReadDir(baseDir)
+
+	state := &venvWalkState{
+		userCtx: userCtx,
+		visitedDirs: map[dirVisitKey]bool{
+			getDirVisitKey(baseDir, baseInfo): true,
+		},
+		visitedContainers: make(map[dirVisitKey]bool),
+		visitedPackages:   make(map[dirVisitKey]bool),
+	}
+	return walkVenvDir(baseDir, 0, state)
+}
+
+// walkVenvDir walks subdirectories up to maxVenvWalkDepth, pruning ignored subtrees and venv/package roots.
+func walkVenvDir(dir string, depth int, state *venvWalkState) []VenvWrapResult {
+	if depth >= maxVenvWalkDepth {
+		return nil
+	}
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil
 	}
 
-	visited := map[dirVisitKey]bool{
-		getDirVisitKey(baseDir, baseInfo): true,
-	}
-
 	var results []VenvWrapResult
 	for _, entry := range entries {
-		subPath := filepath.Join(baseDir, entry.Name())
+		name := entry.Name()
+		subPath := filepath.Join(dir, name)
+		if isPrunedVenvSubdir(subPath, name) {
+			continue
+		}
 		subInfo, err := os.Stat(subPath)
 		if err != nil || !subInfo.IsDir() {
 			continue
 		}
 		key := getDirVisitKey(subPath, subInfo)
-		if visited[key] {
+		if state.visitedDirs[key] {
 			continue
 		}
-		visited[key] = true
-		results = append(results, auditVenvPath(subPath, userCtx)...)
+		state.visitedDirs[key] = true
+
+		results = append(results, auditVenvPathWithVisited(subPath, state.userCtx, state.visitedContainers, state.visitedPackages)...)
+		if depth+1 < maxVenvWalkDepth && !shouldStopVenvRecursion(subPath) {
+			results = append(results, walkVenvDir(subPath, depth+1, state)...)
+		}
 	}
 	return results
 }
 
-// auditVenvPath checks a candidate directory for a writable bin/activate and site-packages/dist-packages.
-func auditVenvPath(subPath string, userCtx *UserContext) []VenvWrapResult {
+// isPrunedVenvSubdir reports whether a subdirectory should be skipped during virtualenv discovery.
+func isPrunedVenvSubdir(path, name string) bool {
+	if ShouldIgnore(path) {
+		return true
+	}
+	switch name {
+	case ".git", "node_modules", "__pycache__", ".cache", "vendor", ".svn":
+		return true
+	}
+	return false
+}
+
+// shouldStopVenvRecursion reports whether dir is a venv or package container whose subtree should not be walked further.
+func shouldStopVenvRecursion(dir string) bool {
+	switch filepath.Base(dir) {
+	case "site-packages", "dist-packages", "lib", "lib64":
+		return true
+	}
+	actInfo, err := os.Stat(filepath.Join(dir, "bin", "activate"))
+	return err == nil && !actInfo.IsDir()
+}
+
+// auditVenvPathWithVisited checks a candidate directory using shared container/package deduplication maps.
+func auditVenvPathWithVisited(subPath string, userCtx *UserContext, visitedContainers, visitedPackages map[dirVisitKey]bool) []VenvWrapResult {
 	if userCtx == nil {
 		return nil
 	}
@@ -159,20 +211,17 @@ func auditVenvPath(subPath string, userCtx *UserContext) []VenvWrapResult {
 		results = append(results, buildVenvWrapResult("VirtualEnv", activatePath))
 	}
 
-	results = append(results, auditVenvSitePackages(subPath, userCtx)...)
+	results = append(results, auditVenvSitePackagesWithVisited(subPath, userCtx, visitedContainers, visitedPackages)...)
 	return results
 }
 
-// auditVenvSitePackages checks lib/lib64 python* directories and standalone site-packages/dist-packages paths.
-func auditVenvSitePackages(subPath string, userCtx *UserContext) []VenvWrapResult {
+// auditVenvSitePackagesWithVisited checks lib/lib64 python* and standalone site/dist-packages using shared visited maps.
+func auditVenvSitePackagesWithVisited(subPath string, userCtx *UserContext, visitedContainers, visitedPackages map[dirVisitKey]bool) []VenvWrapResult {
 	if userCtx == nil {
 		return nil
 	}
 
-	visitedContainers := make(map[dirVisitKey]bool)
-	visitedPackages := make(map[dirVisitKey]bool)
 	var results []VenvWrapResult
-
 	base := filepath.Base(subPath)
 	if base == "site-packages" || base == "dist-packages" {
 		results = append(results, checkSitePackageDir(subPath, userCtx, visitedPackages)...)

@@ -64,7 +64,80 @@ func ScanCloudAndContainerMetadata() ([]CloudMetaResult, error) {
 	// 3. Cloud Provider Metadata Service (IMDS) Check (Fail-fast non-blocking 200ms timeout)
 	checkIMDSEndpoints(&results)
 
+	// 4. Cloud-Init User-Data Provisioning Files
+	results = append(results, checkCloudInitUserData([]string{
+		"/var/lib/cloud/instance/user-data.txt",
+		"/var/lib/cloud/instance/user-data",
+	})...)
+
 	return results, nil
+}
+
+var cloudInitSensitiveDirectives = []string{
+	"chpasswd",
+	"plain_text_passwd",
+	"passwd:",
+	"password",
+	"ssh_authorized_keys",
+	"aws_secret",
+	"secret",
+	"token",
+	"api_key",
+	"-----begin",
+}
+
+func checkCloudInitUserData(paths []string) []CloudMetaResult {
+	var results []CloudMetaResult
+	for _, p := range paths {
+		if res, ok := scanCloudInitUserDataFile(p); ok {
+			results = append(results, res)
+		}
+	}
+	return results
+}
+
+func scanCloudInitUserDataFile(p string) (CloudMetaResult, bool) {
+	info, err := os.Stat(p)
+	if err != nil || !info.Mode().IsRegular() {
+		return CloudMetaResult{}, false
+	}
+	f, err := os.Open(p)
+	if err != nil {
+		return CloudMetaResult{}, false
+	}
+	defer f.Close()
+
+	const maxCloudInitLines = 500
+	scanner := newLineScanner(f)
+	hasCloudConfig := false
+	hasSensitive := false
+	for lineNum := 0; lineNum < maxCloudInitLines && scanner.Scan(); lineNum++ {
+		lower := strings.ToLower(scanner.Text())
+		if strings.Contains(lower, "#cloud-config") {
+			hasCloudConfig = true
+		}
+		if !hasSensitive {
+			for _, dir := range cloudInitSensitiveDirectives {
+				if strings.Contains(lower, dir) {
+					hasSensitive = true
+					break
+				}
+			}
+		}
+		if hasCloudConfig && hasSensitive {
+			return CloudMetaResult{
+				Provider:      "Cloud-Init",
+				Path:          p,
+				RiskLevel:     "HIGH",
+				Reason:        fmt.Sprintf("Readable cloud-init user-data %s contains sensitive provisioning directives/credentials", p),
+				ExploitHint:   fmt.Sprintf("cat %s", p),
+				Remediation:   fmt.Sprintf("chmod 0600 %s && chown root:root %s; remove plaintext credentials from cloud-init user-data", p, p),
+				ComplianceTag: "CIS-Linux-6.1 / NIST-SC-28",
+				IsDangerous:   true,
+			}, true
+		}
+	}
+	return CloudMetaResult{}, false
 }
 
 func checkIMDSEndpoints(results *[]CloudMetaResult) {

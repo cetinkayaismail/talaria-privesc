@@ -25,6 +25,7 @@ var CriticalFiles = []struct {
 	{"/etc/ssh/sshd_config", 0600, "SSH config"},
 	{"/etc/crontab", 0644, "System crontab"},
 	{"/etc/ld.so.conf", 0644, "Shared library config"},
+	{"/etc/ld.so.preload", 0644, "Shared library preload config"},
 	{"/etc/logrotate.conf", 0644, "Logrotate config"},
 	{"/etc/fstab", 0644, "Filesystem mount table"},
 }
@@ -45,6 +46,7 @@ type writableConfigDirSpec struct {
 
 type filePermissionsConfig struct {
 	CriticalFiles []criticalFileSpec
+	EtcDir        string
 	WWPaths       []string
 	ShadowPath    string
 	ConfigDirs    []writableConfigDirSpec
@@ -54,6 +56,7 @@ type filePermissionsConfig struct {
 func ScanFilePermissions() ([]FilePermissionResult, error) {
 	return scanFilePermissionsInternal(filePermissionsConfig{
 		CriticalFiles: CriticalFiles,
+		EtcDir:        "/etc",
 		WWPaths:       []string{"/tmp", "/var/tmp", "/dev/shm", "/var/run", "/opt"},
 		ShadowPath:    "/etc/shadow",
 		ConfigDirs: []writableConfigDirSpec{
@@ -94,6 +97,9 @@ func scanFilePermissionsInternal(cfg filePermissionsConfig) ([]FilePermissionRes
 	var results []FilePermissionResult
 
 	results = append(results, scanCriticalSystemFilesList(ctx, cfg.CriticalFiles)...)
+	if backups := collectEtcBackupFiles(cfg.EtcDir, cfg.CriticalFiles); len(backups) > 0 {
+		results = append(results, scanCriticalSystemFilesList(ctx, backups)...)
+	}
 	results = append(results, scanWorldWritableDirsList(ctx, cfg.WWPaths)...)
 
 	if shadow := checkShadowReadablePath(cfg.ShadowPath); shadow != nil {
@@ -107,6 +113,50 @@ func scanFilePermissionsInternal(cfg filePermissionsConfig) ([]FilePermissionRes
 	}
 
 	return results, nil
+}
+
+// collectEtcBackupFiles discovers shadow* and sudoers* backup files in etcDir,
+// skipping directories (such as sudoers.d) and deduplicating against existing specs.
+func collectEtcBackupFiles(etcDir string, existing []criticalFileSpec) []criticalFileSpec {
+	if etcDir == "" {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(existing))
+	for _, cf := range existing {
+		seen[filepath.Clean(cf.Path)] = struct{}{}
+	}
+	patterns := []struct {
+		glob     string
+		expected os.FileMode
+		desc     string
+	}{
+		{"shadow*", 0600, "Shadow backup file"},
+		{"sudoers*", 0440, "Sudoers backup file"},
+	}
+	var backups []criticalFileSpec
+	for _, pat := range patterns {
+		matches, err := filepath.Glob(filepath.Join(etcDir, pat.glob))
+		if err != nil {
+			continue
+		}
+		for _, m := range matches {
+			clean := filepath.Clean(m)
+			if _, ok := seen[clean]; ok {
+				continue
+			}
+			info, err := os.Stat(clean)
+			if err != nil || info.IsDir() {
+				continue
+			}
+			seen[clean] = struct{}{}
+			backups = append(backups, criticalFileSpec{
+				Path:          clean,
+				ExpectedPerms: pat.expected,
+				Description:   pat.desc,
+			})
+		}
+	}
+	return backups
 }
 
 func scanCriticalSystemFilesList(ctx *UserContext, files []criticalFileSpec) []FilePermissionResult {
@@ -223,38 +273,15 @@ func evaluateFileMode(
 		canWrite = ctx.CanWrite(uid, gid, uint32(mode))
 	}
 
-	isDangerous := false
-	issue := ""
-	remediation := ""
-	complianceTag := "CIS-Linux-6.2.1 / NIST-CM-6"
-
-	// Logic: If it's a critical /etc file and it's world-writable, it's a critical finding
-	if strings.HasPrefix(path, "/etc") && isWorldWritable {
-		isDangerous = true
-		issue = "Critical system file is world-writable!"
-		remediation = fmt.Sprintf("chmod o-w %s && chown root:root %s", path, path)
-	}
-
-	// Logic: If shadow or sudoers is world-readable
-	if (strings.Contains(path, "shadow") || strings.Contains(path, "sudoers")) && isWorldReadable {
-		isDangerous = true
-		issue = "Sensitive file is world-readable!"
-		if strings.Contains(path, "shadow") {
-			remediation = "chmod 0640 /etc/shadow && chown root:shadow /etc/shadow"
-			complianceTag = "CIS-Linux-6.2.2 / DISA-STIG-V-230280"
-		} else {
-			remediation = "chmod 0440 /etc/sudoers && chown root:root /etc/sudoers"
-			complianceTag = "CIS-Linux-5.3.4 / DISA-STIG-V-230534"
-		}
-	}
+	isDangerous, issue, remediation, complianceTag := applySensitiveFileRules(
+		path, isWorldWritable, isWorldReadable, canWrite,
+	)
 
 	if isDangerous || canWrite || isWorldWritable || isGroupWritable {
-		ownerName := "unknown"
-		if lookupOwner != nil {
-			ownerName = lookupOwner(uid)
-		} else {
-			ownerName = defaultLookupOwner(uid)
+		if lookupOwner == nil {
+			lookupOwner = defaultLookupOwner
 		}
+		ownerName := lookupOwner(uid)
 
 		if remediation == "" && expected > 0 {
 			remediation = fmt.Sprintf("chmod %04o %s && chown root:root %s", expected, path, path)
@@ -277,4 +304,42 @@ func evaluateFileMode(
 	}
 
 	return nil
+}
+
+func applySensitiveFileRules(path string, isWorldWritable, isWorldReadable, canWrite bool) (bool, string, string, string) {
+	isDangerous := false
+	issue := ""
+	remediation := ""
+	complianceTag := "CIS-Linux-6.2.1 / NIST-CM-6"
+
+	// Logic: If it's a critical /etc file and it's world-writable, it's a critical finding
+	if strings.HasPrefix(path, "/etc") && isWorldWritable {
+		isDangerous = true
+		issue = "Critical system file is world-writable!"
+		remediation = fmt.Sprintf("chmod o-w %s && chown root:root %s", path, path)
+	}
+
+	if filepath.Base(path) == "ld.so.preload" && (canWrite || isWorldWritable) {
+		isDangerous = true
+		if issue == "" {
+			issue = "Critical system file /etc/ld.so.preload is writable — hijack shared library loading for privilege escalation!"
+			remediation = fmt.Sprintf("chmod 0644 %s && chown root:root %s", path, path)
+		}
+		complianceTag = "CIS-Linux-5.4.2 / NIST-SI-7"
+	}
+
+	// Logic: If shadow or sudoers is world-readable
+	if (strings.Contains(path, "shadow") || strings.Contains(path, "sudoers")) && isWorldReadable {
+		isDangerous = true
+		issue = "Sensitive file is world-readable!"
+		if strings.Contains(path, "shadow") {
+			remediation = "chmod 0640 /etc/shadow && chown root:shadow /etc/shadow"
+			complianceTag = "CIS-Linux-6.2.2 / DISA-STIG-V-230280"
+		} else {
+			remediation = "chmod 0440 /etc/sudoers && chown root:root /etc/sudoers"
+			complianceTag = "CIS-Linux-5.3.4 / DISA-STIG-V-230534"
+		}
+	}
+
+	return isDangerous, issue, remediation, complianceTag
 }

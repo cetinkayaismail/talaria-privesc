@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"syscall"
 	"talaria/models"
 
 	"talaria/internal/walkpool"
@@ -30,11 +31,19 @@ type SensitiveFileResult = models.SensitiveFileResult
 // SensitiveContentResult represents a specific credential found inside a file
 type SensitiveContentResult = models.SensitiveContentResult
 
+// nonKeyDocExts lists non-key documentation/text/backup extensions that should not trigger
+// filename-only CRITICAL alerts for SSH private key name substrings.
+var nonKeyDocExts = map[string]bool{
+	".txt": true, ".md": true, ".rst": true, ".doc": true,
+	".pdf": true, ".bak": true, ".pub": true, ".log": true,
+	".json": true, ".yaml": true, ".yml": true,
+}
+
 // matchCriticalPattern checks if a file matches high-value secret patterns with exact or path-suffix matching.
 func matchCriticalPattern(fileName, path string) (bool, string) {
 	// 1. Path suffix matches for files located inside specific directories
 	pathSuffixes := []string{
-		"/.aws/credentials", "/.aws/config", "/.kube/config",
+		"/.aws/credentials", "/.kube/config",
 		"/.docker/config.json", "/.gnupg/secring.gpg",
 		"/.local/share/keyrings",
 	}
@@ -47,7 +56,7 @@ func matchCriticalPattern(fileName, path string) (bool, string) {
 	// 2. Exact matches for critical system and user secret files (avoids box-shadow.css matching 'shadow')
 	exactFiles := []string{
 		"shadow", "gshadow", "sudoers", "shadow-", "gshadow-",
-		".netrc", ".bash_history", ".zsh_history", ".sh_history", ".history",
+		".netrc", "application_default_credentials.json",
 		"logins.json", "cookies", "login data", "web data", "cookies.sqlite",
 		"key4.db", "key3.db", "cert9.db",
 	}
@@ -62,13 +71,18 @@ func matchCriticalPattern(fileName, path string) (bool, string) {
 	if strings.HasSuffix(fileName, ".pub") {
 		return false, ""
 	}
-	keyPatterns := []string{
-		"id_rsa", "id_dsa", "id_ed25519", "id_ecdsa",
-		".p12", ".pfx", ".kdbx", ".kdb", ".keyring",
+	if !nonKeyDocExts[filepath.Ext(fileName)] {
+		sshKeyPatterns := []string{"id_rsa", "id_dsa", "id_ed25519", "id_ecdsa"}
+		for _, kp := range sshKeyPatterns {
+			if strings.Contains(fileName, kp) {
+				return true, kp
+			}
+		}
 	}
-	for _, kp := range keyPatterns {
-		if strings.Contains(fileName, kp) {
-			return true, kp
+	storePatterns := []string{".p12", ".pfx", ".kdbx", ".kdb", ".keyring"}
+	for _, sp := range storePatterns {
+		if strings.Contains(fileName, sp) {
+			return true, sp
 		}
 	}
 
@@ -93,6 +107,11 @@ func matchMediumPattern(fileName string) (bool, string) {
 		return true, ".ovpn"
 	}
 	if strings.HasPrefix(fileName, ".env.") {
+		for _, tmplExt := range []string{".example", ".sample", ".template", ".dist"} {
+			if strings.HasSuffix(fileName, tmplExt) {
+				return false, ""
+			}
+		}
 		return true, ".env.*"
 	}
 	return false, ""
@@ -103,14 +122,15 @@ var (
 	// High-confidence specific patterns
 	awsKeyRegex       = regexp.MustCompile(`\bAKIA[0-9A-Z]{16}\b`)
 	googleApiKeyRegex = regexp.MustCompile(`\bAIza[0-9A-Za-z\-_]{35}\b`)
-	privateKeyRegex   = regexp.MustCompile(`-----BEGIN (RSA|DSA|EC|PGP|OPENSSH) PRIVATE KEY-----`)
+	privateKeyRegex   = regexp.MustCompile(`-----BEGIN (?:(?:RSA|DSA|EC|PGP|OPENSSH) )?PRIVATE KEY-----`)
+	dbConnURIRegex    = regexp.MustCompile(`(?i)(?:mysql|postgres|postgresql|mongodb|redis|amqp)://[^:\s/"']+:([^@\s"']+)@`)
 	dockerAuthRegex   = regexp.MustCompile(`"auth"\s*:\s*"([A-Za-z0-9+/]{20,}={0,2})"`)
 	gitCredRegex      = regexp.MustCompile(`https?://[^:]+:([^@\s]+)@`)
 	netrcPassRegex    = regexp.MustCompile(`(?i)password\s+(\S{6,})`)
 
 	// Assignment regex — supports BOTH quoted and unquoted values
 	assignmentRegex = regexp.MustCompile(
-		`(?i)(?:password|passwd|pass|pwd|secret|api[_-]?key|token|credential|auth)[^a-z0-9]{0,5}` +
+		`(?i)(?:password|passwd|pass|pwd|secret[_-]?(?:access[_-]?)?key|secret|api[_-]?key|private[_-]?key|preshared[_-]?key|token|credential|auth)[^a-z0-9]{0,5}` +
 			`(?:[=:]\s*)` +
 			`(?:"([^"]{6,})"|'([^']{6,})'|([^\s;#"']{6,}))`,
 	)
@@ -162,6 +182,64 @@ func ScanSecrets(rootPath string) ([]SensitiveFileResult, []SensitiveContentResu
 	return fileResults, contentResults
 }
 
+// isUnderCurrentUserSSHDir reports whether path resides inside the current user's ~/.ssh directory.
+func isUnderCurrentUserSSHDir(path string, userCtx *UserContext) bool {
+	cleanPath := filepath.Clean(path)
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		sshDir := filepath.Join(filepath.Clean(home), ".ssh") + string(filepath.Separator)
+		if strings.HasPrefix(cleanPath, sshDir) {
+			return true
+		}
+	}
+	if userCtx.Username != "" && !strings.HasPrefix(userCtx.Username, "uid:") {
+		sshDir := filepath.Join("/home", userCtx.Username, ".ssh") + string(filepath.Separator)
+		if strings.HasPrefix(cleanPath, sshDir) {
+			return true
+		}
+	}
+	return false
+}
+
+// isOwnPersonalSSHFile reports whether entry is a file inside the current non-root user's ~/.ssh
+// owned by the current user, avoiding false positives on the operator's own SSH keys.
+func isOwnPersonalSSHFile(path string, d fs.DirEntry) bool {
+	userCtx := GetUserContext()
+	if userCtx == nil || userCtx.UID == 0 {
+		return false
+	}
+	if !isUnderCurrentUserSSHDir(path, userCtx) {
+		return false
+	}
+	info, err := d.Info()
+	if err != nil {
+		return false
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	return ok && stat != nil && stat.Uid == uint32(userCtx.UID)
+}
+
+// isSSHPrivateKeyPattern reports whether pattern is an SSH private key filename pattern.
+func isSSHPrivateKeyPattern(pattern string) bool {
+	switch pattern {
+	case "id_rsa", "id_dsa", "id_ed25519", "id_ecdsa":
+		return true
+	default:
+		return false
+	}
+}
+
+// verifyCriticalSecretPreview reads a critical file's preview and requires PEM header confirmation for SSH keys.
+func verifyCriticalSecretPreview(path, pattern string) string {
+	snippet := previewFirstLine(path)
+	if snippet == "" {
+		return ""
+	}
+	if isSSHPrivateKeyPattern(pattern) && !strings.HasPrefix(snippet, "-----BEGIN") {
+		return ""
+	}
+	return snippet
+}
+
 // processSecretWalkEntry applies tiered secret detection (critical -> medium -> content) to one walked entry.
 func processSecretWalkEntry(entry walkpool.WalkEntry) ([]SensitiveFileResult, []SensitiveContentResult) {
 	path := entry.Path
@@ -169,6 +247,9 @@ func processSecretWalkEntry(entry walkpool.WalkEntry) ([]SensitiveFileResult, []
 
 	// Don't follow symlinks
 	if d.Type()&os.ModeSymlink != 0 {
+		return nil, nil
+	}
+	if isOwnPersonalSSHFile(path, d) {
 		return nil, nil
 	}
 
@@ -179,7 +260,7 @@ func processSecretWalkEntry(entry walkpool.WalkEntry) ([]SensitiveFileResult, []
 		// Verify the file is actually readable before flagging as CRITICAL.
 		// Files like /etc/shadow exist on every system but are only a finding
 		// if the current user can read them.
-		if snippet := previewFirstLine(path); snippet != "" {
+		if snippet := verifyCriticalSecretPreview(path, pattern); snippet != "" {
 			fRes, cRes := buildCriticalSecretFinding(path, "Critical File ("+pattern+")", snippet)
 			return []SensitiveFileResult{fRes}, []SensitiveContentResult{cRes}
 		}
@@ -290,7 +371,7 @@ func auditRootSecretDir(dir string) ([]SensitiveFileResult, []SensitiveContentRe
 		isCritical := false
 		if isCrit, pattern := matchCriticalPattern(fileName, path); isCrit {
 			// Verify the file is actually readable before flagging as CRITICAL (FP-01)
-			if snippet := previewFirstLine(path); snippet != "" {
+			if snippet := verifyCriticalSecretPreview(path, pattern); snippet != "" {
 				fRes, cRes := buildCriticalSecretFinding(path, "Root Hidden Secret ("+pattern+")", snippet)
 				fileResults = append(fileResults, fRes)
 				contentResults = append(contentResults, cRes)
@@ -415,8 +496,27 @@ func analyzeFileContent(path, fileName string) string {
 		f.Seek(0, 0)
 	}
 
-	// --- Generic content scan (max 300 lines) ---
+	// --- Generic content scan (max 500 lines) ---
 	return genericContentScan(f, path)
+}
+
+// readOVPNCredentials streams at most 2 lines from an OpenVPN credential file.
+func readOVPNCredentials(credFile string) (string, string, bool) {
+	f, err := os.Open(credFile)
+	if err != nil {
+		return "", "", false
+	}
+	defer f.Close()
+
+	scanner := newLineScanner(f)
+	lines := make([]string, 0, 2)
+	for len(lines) < 2 && scanner.Scan() {
+		lines = append(lines, strings.TrimSpace(scanner.Text()))
+	}
+	if len(lines) < 2 || lines[0] == "" || lines[1] == "" {
+		return "", "", false
+	}
+	return lines[0], lines[1], true
 }
 
 // analyzeOVPN reads an OpenVPN config and checks for auth-user-pass directive.
@@ -434,13 +534,8 @@ func analyzeOVPN(f *os.File, ovpnPath string) string {
 			if !filepath.IsAbs(credFile) {
 				credFile = filepath.Join(filepath.Dir(ovpnPath), credFile)
 			}
-			if creds, err := os.ReadFile(credFile); err == nil {
-				lines := strings.Split(strings.TrimSpace(string(creds)), "\n")
-				if len(lines) >= 2 {
-					user := strings.TrimSpace(lines[0])
-					pass := strings.TrimSpace(lines[1])
-					return "OpenVPN Credentials → User: " + user + " | Password: " + pass + " (from " + credFile + ")"
-				}
+			if user, pass, ok := readOVPNCredentials(credFile); ok {
+				return "OpenVPN Credentials → User: " + user + " | Password: " + pass + " (from " + credFile + ")"
 			}
 			return "OpenVPN: auth-user-pass → " + credFile + " (could not read credential file)"
 		}
@@ -546,7 +641,7 @@ func analyzeFstab(f *os.File) string {
 }
 
 // genericContentScan is the fallback scanner for unknown file types.
-// Scans up to 300 lines for high-confidence patterns and secret assignments.
+// Scans up to 500 lines for high-confidence patterns and secret assignments.
 func genericContentScan(f *os.File, path string) string {
 	if f == nil {
 		return ""
@@ -554,7 +649,7 @@ func genericContentScan(f *os.File, path string) string {
 	return scanGenericContent(f, path)
 }
 
-// scanGenericContent parses up to 300 lines from r for high-confidence keys, comments, and secret assignments.
+// scanGenericContent parses up to 500 lines from r for high-confidence keys, comments, and secret assignments.
 func scanGenericContent(r io.Reader, path string) string {
 	if r == nil {
 		return ""
@@ -564,7 +659,7 @@ func scanGenericContent(r io.Reader, path string) string {
 	fileName := strings.ToLower(filepath.Base(path))
 	isScript := strings.HasSuffix(fileName, ".sh") || strings.HasSuffix(fileName, ".py") || strings.HasSuffix(fileName, ".pl")
 
-	for scanner.Scan() && lineNum < 300 {
+	for scanner.Scan() && lineNum < 500 {
 		lineNum++
 		line := scanner.Text()
 		trimmed := strings.TrimSpace(line)
@@ -572,6 +667,9 @@ func scanGenericContent(r io.Reader, path string) string {
 			continue
 		}
 		if strings.HasPrefix(trimmed, "#") || strings.HasPrefix(trimmed, ";") || strings.HasPrefix(trimmed, "//") {
+			if match := matchDBConnURI(trimmed); match != "" {
+				return match
+			}
 			if match := scanCommentCredential(trimmed); match != "" {
 				return match
 			}
@@ -617,28 +715,85 @@ func scanCommentCredential(trimmed string) string {
 
 // stripInlineComment heuristically strips trailing unquoted inline comments (#, //, ;).
 func stripInlineComment(line string) string {
+	earliest := len(line)
 	for _, marker := range []string{"#", "//", ";"} {
-		if idx := strings.Index(line, marker); idx >= 0 {
+		searchFrom := 0
+		for searchFrom < len(line) {
+			rel := strings.Index(line[searchFrom:], marker)
+			if rel < 0 {
+				break
+			}
+			idx := searchFrom + rel
+			// Preserve URL scheme separators like "mysql://" or "https://".
+			if marker == "//" && idx > 0 && line[idx-1] == ':' {
+				searchFrom = idx + len(marker)
+				continue
+			}
 			prefix := line[:idx]
 			// If quotes before the marker are even, the marker is an inline comment
 			if strings.Count(prefix, "\"")%2 == 0 && strings.Count(prefix, "'")%2 == 0 {
-				return prefix
+				if idx < earliest {
+					earliest = idx
+				}
+				break
 			}
+			searchFrom = idx + len(marker)
 		}
 	}
-	return line
+	return line[:earliest]
 }
 
-// matchHighConfidenceLine checks a cleaned line for high-confidence provider keys, private key headers, or netrc passwords.
+// isTemplatePlaceholder reports whether val is a template/placeholder token such as ${VAR}, {{SECRET}}, or <PASSWORD>.
+func isTemplatePlaceholder(val string) bool {
+	valTrim := strings.TrimSpace(val)
+	return strings.HasPrefix(valTrim, "${") ||
+		strings.HasPrefix(valTrim, "{{") ||
+		strings.Contains(valTrim, "$(") ||
+		(strings.HasPrefix(valTrim, "<") && strings.HasSuffix(valTrim, ">")) ||
+		(strings.HasPrefix(valTrim, "__") && strings.HasSuffix(valTrim, "__"))
+}
+
+// isFilePathValue reports whether val looks like a filesystem path rather than a secret value.
+func isFilePathValue(val string) bool {
+	return strings.HasPrefix(val, "/") ||
+		strings.HasPrefix(val, "./") ||
+		strings.HasPrefix(val, "../") ||
+		strings.HasPrefix(val, "~/")
+}
+
+// matchDBConnURI detects database connection URIs containing non-placeholder embedded credentials.
+func matchDBConnURI(line string) string {
+	if !strings.Contains(line, "://") {
+		return ""
+	}
+	m := dbConnURIRegex.FindStringSubmatch(line)
+	if len(m) <= 1 {
+		return ""
+	}
+	pass := m[1]
+	if isFalsePositive(pass) || isTemplatePlaceholder(pass) {
+		return ""
+	}
+	return "Database URI Credential → Password: " + pass
+}
+
+// matchHighConfidenceLine checks a cleaned line for high-confidence provider keys, private key headers, DB URIs, or netrc passwords.
 func matchHighConfidenceLine(cleanLine, fileName string) string {
-	if awsKeyRegex.MatchString(cleanLine) {
-		return "AWS Access Key ID: " + awsKeyRegex.FindString(cleanLine)
+	if strings.Contains(cleanLine, "AKIA") {
+		if key := awsKeyRegex.FindString(cleanLine); key != "" {
+			return "AWS Access Key ID: " + key
+		}
 	}
-	if googleApiKeyRegex.MatchString(cleanLine) {
-		return "Google API Key: " + googleApiKeyRegex.FindString(cleanLine)
+	if strings.Contains(cleanLine, "AIza") {
+		if key := googleApiKeyRegex.FindString(cleanLine); key != "" {
+			return "Google API Key: " + key
+		}
 	}
-	if privateKeyRegex.MatchString(cleanLine) {
+	if strings.Contains(cleanLine, "-----BEGIN") && privateKeyRegex.MatchString(cleanLine) {
 		return "Private Key Header detected"
+	}
+	if match := matchDBConnURI(cleanLine); match != "" {
+		return match
 	}
 	// Netrc check: ONLY apply if the filename actually is a netrc file.
 	if fileName == ".netrc" || fileName == "_netrc" || fileName == "netrc" {
@@ -651,6 +806,9 @@ func matchHighConfidenceLine(cleanLine, fileName string) string {
 
 // matchAssignmentSecret extracts key=value secret assignments after filtering placeholders, templates, and low entropy.
 func matchAssignmentSecret(cleanLine, path string, isScript bool) string {
+	if !strings.ContainsAny(cleanLine, "=:") {
+		return ""
+	}
 	m := assignmentRegex.FindStringSubmatch(cleanLine)
 	if len(m) <= 1 {
 		return ""
@@ -666,7 +824,7 @@ func matchAssignmentSecret(cleanLine, path string, isScript bool) string {
 			break
 		}
 	}
-	if value == "" || isFalsePositive(value) {
+	if value == "" || isFalsePositive(value) || isFilePathValue(value) {
 		return ""
 	}
 
@@ -676,10 +834,7 @@ func matchAssignmentSecret(cleanLine, path string, isScript bool) string {
 		return ""
 	}
 	// 2. Skip template variables like ${VARIABLE}, {{SECRET}}, <PASSWORD> or __PLACEHOLDER__
-	valTrim := strings.TrimSpace(value)
-	if strings.HasPrefix(valTrim, "${") || strings.HasPrefix(valTrim, "{{") || strings.Contains(valTrim, "$(") ||
-		(strings.HasPrefix(valTrim, "<") && strings.HasSuffix(valTrim, ">")) ||
-		(strings.HasPrefix(valTrim, "__") && strings.HasSuffix(valTrim, "__")) {
+	if isTemplatePlaceholder(value) {
 		return ""
 	}
 	// 3. Skip if unquoted and contains multiple spaces (likely a description/sentence)

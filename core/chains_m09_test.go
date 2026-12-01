@@ -334,8 +334,22 @@ func TestT2_2_2_And_T2_2_3_BinaryPermsAndCapabilitiesChains(t *testing.T) {
 	posFpe := &models.ScanReport{FilePermsExploit: []models.FilePermExploitResult{
 		{Path: "/usr/local/bin/vuln", IsDangerous: true, ExploitMethod: "relative PATH hijack"},
 	}}
-	if res := fpeChain.Evaluate(posFpe); len(res) != 1 || res[0].RiskLevel != "100% CONFIRMED" {
-		t.Errorf("T2.2.2 FilePermExploit: expected 1 finding, got %+v", res)
+	if res := fpeChain.Evaluate(posFpe); len(res) != 1 || res[0].RiskLevel != "100% CONFIRMED" || !strings.Contains(res[0].Name, "uses relative calls") {
+		t.Errorf("T2.2.2 FilePermExploit: expected 1 confirmed relative-call finding, got %+v", res)
+	}
+	nonStdFpe := &models.ScanReport{FilePermsExploit: []models.FilePermExploitResult{
+		{
+			Path:                  "/opt/benign-suid-abs",
+			IsDangerous:           true,
+			ExploitMethod:         "SUID Root (Non-Standard Path)",
+			PotentialAttackVector: "SUID binary outside standard system directories — higher abuse potential",
+		},
+	}}
+	if res := fpeChain.Evaluate(nonStdFpe); len(res) != 1 ||
+		res[0].Name != "Privileged Binary '/opt/benign-suid-abs' in non-standard path → SUID Root (Non-Standard Path)" ||
+		strings.Contains(res[0].Name, "uses relative calls") ||
+		res[0].RiskLevel != "POTENTIAL" {
+		t.Errorf("FilePermExploitChain non-standard path: unexpected result %+v", res)
 	}
 	negFpe := &models.ScanReport{FilePermsExploit: []models.FilePermExploitResult{
 		{Path: "/bin/ls", IsDangerous: false},

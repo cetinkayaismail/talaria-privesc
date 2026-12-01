@@ -51,7 +51,7 @@
   {
     "owner": "root",
     "schedule": "15 2 * * *",
-    "command": "/bin/tar czf /opt/backup.tgz *",
+    "command": "/bin/tar czf /opt/backup.tgz <TEMP>/wdir/*",
     "is_root_job": true,
     "is_privileged_job": true,
     "is_dangerous": true,

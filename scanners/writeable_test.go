@@ -650,54 +650,90 @@ func TestIsUserOwnedTempPath(t *testing.T) {
 // TestClassifyWritableRootFile tests root-owned file classification and branch precedence (T3.0.4 / T3.0.6).
 func TestClassifyWritableRootFile(t *testing.T) {
 	cases := []struct {
-		name         string
-		path         string
-		isExecutable bool
-		wantOK       bool
-		wantRisk     string
-		wantReason   string
+		name            string
+		path            string
+		isExecutable    bool
+		wantOK          bool
+		wantType        string
+		wantRisk        string
+		wantReason      string
+		wantRemediation string
 	}{
 		{
-			name:         "root_executable_critical",
-			path:         "/usr/local/bin/custom_helper",
-			isExecutable: true,
-			wantOK:       true,
-			wantRisk:     "CRITICAL",
-			wantReason:   "Root-owned executable is writable. Critical privilege escalation vector.",
+			name:            "root_executable_critical",
+			path:            "/usr/local/bin/custom_helper",
+			isExecutable:    true,
+			wantOK:          true,
+			wantType:        "Writable (Root)",
+			wantRisk:        "CRITICAL",
+			wantReason:      "Root-owned executable is writable. Critical privilege escalation vector.",
+			wantRemediation: "chmod o-w,g-w /usr/local/bin/custom_helper && chown root:root /usr/local/bin/custom_helper",
 		},
 		{
-			name:         "sensitive_sudoers_critical",
-			path:         "/etc/sudoers",
-			isExecutable: false,
-			wantOK:       true,
-			wantRisk:     "CRITICAL",
-			wantReason:   "Critical system file is world-writable. High risk of system compromise.",
+			name:            "sensitive_sudoers_critical",
+			path:            "/etc/sudoers",
+			isExecutable:    false,
+			wantOK:          true,
+			wantType:        "Writable (Root)",
+			wantRisk:        "CRITICAL",
+			wantReason:      "Critical system file is world-writable. High risk of system compromise.",
+			wantRemediation: "chmod o-w,g-w /etc/sudoers && chown root:root /etc/sudoers",
 		},
 		{
-			name:         "sudoers_dropin_critical",
-			path:         "/etc/sudoers.d/custom",
-			isExecutable: false,
-			wantOK:       true,
-			wantRisk:     "CRITICAL",
-			wantReason:   "Critical system file is world-writable. High risk of system compromise.",
+			name:            "sensitive_ld_so_preload_critical",
+			path:            "/etc/ld.so.preload",
+			isExecutable:    false,
+			wantOK:          true,
+			wantType:        "Writable (Root)",
+			wantRisk:        "CRITICAL",
+			wantReason:      "Critical system file is world-writable. High risk of system compromise.",
+			wantRemediation: "chmod o-w,g-w /etc/ld.so.preload && chown root:root /etc/ld.so.preload",
 		},
 		{
-			name:         "executable_bash_high",
-			path:         "/usr/local/bin/bash",
-			isExecutable: true,
-			wantOK:       true,
-			wantRisk:     "HIGH",
-			wantReason:   "Root-owned executable is writable. Critical privilege escalation vector.",
+			name:            "sudoers_dropin_critical",
+			path:            "/etc/sudoers.d/custom",
+			isExecutable:    false,
+			wantOK:          true,
+			wantType:        "Writable (Root)",
+			wantRisk:        "CRITICAL",
+			wantReason:      "Critical system file is world-writable. High risk of system compromise.",
+			wantRemediation: "chmod o-w,g-w /etc/sudoers.d/custom && chown root:root /etc/sudoers.d/custom",
 		},
 		{
-			name:         "non_executable_bash_ignored",
-			path:         "/etc/bash",
+			name:            "writable_etc_config_high",
+			path:            "/etc/lab-root.conf",
+			isExecutable:    false,
+			wantOK:          true,
+			wantType:        "Writable /etc Config (Root)",
+			wantRisk:        "HIGH",
+			wantReason:      "Root-owned /etc configuration file is writable. Can be abused for privilege escalation.",
+			wantRemediation: "chmod 0644 /etc/lab-root.conf",
+		},
+		{
+			name:            "executable_bash_high",
+			path:            "/usr/local/bin/bash",
+			isExecutable:    true,
+			wantOK:          true,
+			wantType:        "Writable (Root)",
+			wantRisk:        "HIGH",
+			wantReason:      "Root-owned executable is writable. Critical privilege escalation vector.",
+			wantRemediation: "chmod o-w,g-w /usr/local/bin/bash && chown root:root /usr/local/bin/bash",
+		},
+		{
+			name:         "etc_mtab_ignored",
+			path:         "/etc/mtab",
 			isExecutable: false,
 			wantOK:       false,
 		},
 		{
-			name:         "benign_motd_ignored",
-			path:         "/etc/motd",
+			name:         "non_executable_bash_ignored",
+			path:         "/opt/bash",
+			isExecutable: false,
+			wantOK:       false,
+		},
+		{
+			name:         "benign_non_etc_ignored",
+			path:         "/opt/motd",
 			isExecutable: false,
 			wantOK:       false,
 		},
@@ -718,10 +754,118 @@ func TestClassifyWritableRootFile(t *testing.T) {
 			if got.Reason != tc.wantReason {
 				t.Errorf("Reason = %q; want %q", got.Reason, tc.wantReason)
 			}
-			if got.Type != "Writable (Root)" || got.OwnerUID != 0 || !got.IsDangerous {
+			if got.Type != tc.wantType || got.OwnerUID != 0 || !got.IsDangerous {
 				t.Errorf("unexpected result metadata: %+v", got)
 			}
+			if got.Remediation != tc.wantRemediation {
+				t.Errorf("Remediation = %q; want %q", got.Remediation, tc.wantRemediation)
+			}
 		})
+	}
+}
+
+// TestWriteableWorldWritableDirsNoSticky tests world-writable directory detection without sticky bit and boundary controls.
+func TestWriteableWorldWritableDirsNoSticky(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("skipping unprivileged world-writable dir test when running as root")
+	}
+
+	InitUserContext()
+	origCtx := cachedUserCtx
+	cachedUserCtx = &UserContext{
+		UID:  os.Getuid() + 5000,
+		GID:  os.Getgid() + 5000,
+		GIDs: map[int]bool{os.Getgid(): true},
+	}
+	t.Cleanup(func() {
+		cachedUserCtx = origCtx
+	})
+
+	tmpDir := t.TempDir()
+	noStickyDir := filepath.Join(tmpDir, "shared_nosticky")
+	if err := os.MkdirAll(noStickyDir, 0777); err != nil {
+		t.Fatalf("mkdir noStickyDir: %v", err)
+	}
+	if err := os.Chmod(noStickyDir, 0777); err != nil {
+		t.Fatalf("chmod 0777 noStickyDir: %v", err)
+	}
+
+	stickyDir := filepath.Join(tmpDir, "shared_sticky")
+	if err := os.MkdirAll(stickyDir, 0777); err != nil {
+		t.Fatalf("mkdir stickyDir: %v", err)
+	}
+	if err := os.Chmod(stickyDir, os.ModeSticky|0777); err != nil {
+		t.Fatalf("chmod 1777 stickyDir: %v", err)
+	}
+
+	privateDir := filepath.Join(tmpDir, "shared_private")
+	if err := os.MkdirAll(privateDir, 0755); err != nil {
+		t.Fatalf("mkdir privateDir: %v", err)
+	}
+	if err := os.Chmod(privateDir, 0755); err != nil {
+		t.Fatalf("chmod 0755 privateDir: %v", err)
+	}
+
+	results, err := ScanWriteable(tmpDir)
+	if err != nil {
+		t.Fatalf("ScanWriteable returned error: %v", err)
+	}
+	if len(results) != 1 {
+		t.Fatalf("expected 1 finding for world-writable dir without sticky bit, got %d: %+v", len(results), results)
+	}
+
+	got := results[0]
+	if got.Path != noStickyDir {
+		t.Errorf("Path = %q; want %q", got.Path, noStickyDir)
+	}
+	if got.Type != "World-Writable Directory (No Sticky Bit)" {
+		t.Errorf("Type = %q; want %q", got.Type, "World-Writable Directory (No Sticky Bit)")
+	}
+	if !got.IsDangerous || got.IsExecutable || got.RiskLevel != "HIGH" {
+		t.Errorf("unexpected flags/risk: %+v", got)
+	}
+	wantRem := "chmod +t,o-w " + noStickyDir
+	if got.Remediation != wantRem {
+		t.Errorf("Remediation = %q; want %q", got.Remediation, wantRem)
+	}
+
+	// Verify /srv/shared (0777 vs 1777) and virtual/ignored path boundaries via evaluateWriteableDir & evaluateWriteableEntry.
+	noStickyInfo, err := os.Stat(noStickyDir)
+	if err != nil {
+		t.Fatalf("stat noStickyDir: %v", err)
+	}
+	stickyInfo, err := os.Stat(stickyDir)
+	if err != nil {
+		t.Fatalf("stat stickyDir: %v", err)
+	}
+
+	srvRes := evaluateWriteableDir("/srv/shared", noStickyInfo, 0, 1000)
+	if len(srvRes) != 1 || srvRes[0].Path != "/srv/shared" || srvRes[0].Type != "World-Writable Directory (No Sticky Bit)" || !srvRes[0].IsDangerous || srvRes[0].Remediation != "chmod +t,o-w /srv/shared" {
+		t.Errorf("unexpected evaluateWriteableDir result for /srv/shared (0777): %+v", srvRes)
+	}
+	if gotSticky := evaluateWriteableDir("/srv/shared", stickyInfo, 0, 1000); len(gotSticky) != 0 {
+		t.Errorf("expected 0 findings for /srv/shared (1777), got %+v", gotSticky)
+	}
+	for _, virt := range []string{"/proc/shared", "/sys/shared", "/dev/shared", "/run/shared"} {
+		if gotVirt := evaluateWriteableDir(virt, noStickyInfo, 0, 1000); len(gotVirt) != 0 {
+			t.Errorf("expected 0 findings for virtual path %s, got %+v", virt, gotVirt)
+		}
+	}
+
+	// Verify current-user-owned 0777 directory inside /tmp is suppressed by C1 noise filter.
+	if strings.HasPrefix(noStickyDir, "/tmp/") {
+		entries, err := os.ReadDir(tmpDir)
+		if err != nil {
+			t.Fatalf("ReadDir tmpDir: %v", err)
+		}
+		ownCtx := &UserContext{UID: os.Getuid(), GID: os.Getgid(), GIDs: map[int]bool{os.Getgid(): true}}
+		for _, entry := range entries {
+			if entry.Name() == "shared_nosticky" {
+				if ownRes := evaluateWriteableEntry(noStickyDir, entry, ownCtx); len(ownRes) != 0 {
+					t.Errorf("expected 0 findings for current-user-owned /tmp dir %s, got %+v", noStickyDir, ownRes)
+				}
+			}
+		}
 	}
 }
 

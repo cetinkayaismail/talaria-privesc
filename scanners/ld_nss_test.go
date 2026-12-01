@@ -50,6 +50,10 @@ func TestLDNSS(t *testing.T) {
 	})
 	t.Run("T0.5.9_DACMatrix", testLDNSSDACMatrix)
 	t.Run("T0.5.10_GoldenJSON", testLDNSSGoldenJSON)
+	t.Run("T0.5.11_LDPreloadPositive", testLDNSSPreloadPositive)
+	t.Run("T0.5.12_LDPreloadEntries", testLDNSSPreloadEntries)
+	t.Run("T0.5.13_LDPreloadNegativeAndMissing", testLDNSSPreloadNegativeAndMissing)
+	t.Run("T0.5.14_InternalIntegration", testLDNSSInternalIntegration)
 }
 
 func createLDNSTestFile(t *testing.T, path, content string, mode os.FileMode) {
@@ -757,5 +761,186 @@ func testLDNSSGoldenJSON(t *testing.T) {
 	wantStr := strings.TrimSpace(string(wantBytes))
 	if gotStr != wantStr {
 		t.Fatalf("golden mismatch for %s:\n--- GOT ---\n%s\n--- WANT ---\n%s", goldenPath, gotStr, wantStr)
+	}
+}
+
+func testLDNSSPreloadPositive(t *testing.T) {
+	tmpDir := t.TempDir()
+	preloadPath := filepath.Join(tmpDir, "ld.so.preload")
+	createLDNSTestFile(t, preloadPath, "# empty preload\n", 0666)
+
+	origCtx := cachedUserCtx
+	t.Cleanup(func() { cachedUserCtx = origCtx })
+	cachedUserCtx = &UserContext{
+		UID:      os.Getuid() + 10000,
+		GID:      os.Getgid() + 10000,
+		Username: "unpriv_tester",
+		GIDs:     map[int]bool{os.Getgid() + 10000: true},
+	}
+
+	results, err := scanLDNSSConfigurationInternal(preloadPath, "", "", "")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(results) != 1 {
+		t.Fatalf("expected 1 finding for writable ld.so.preload, got %d: %+v", len(results), results)
+	}
+	assertLDNSSResultInvariants(t, results[0])
+	if results[0].Path != preloadPath {
+		t.Errorf("expected Path %q, got %q", preloadPath, results[0].Path)
+	}
+}
+
+func testLDNSSPreloadEntries(t *testing.T) {
+	tmpDir := t.TempDir()
+	origCtx := cachedUserCtx
+	t.Cleanup(func() { cachedUserCtx = origCtx })
+	cachedUserCtx = &UserContext{
+		UID:      os.Getuid() + 10000,
+		GID:      os.Getgid() + 10000,
+		Username: "unpriv_tester",
+		GIDs:     map[int]bool{os.Getgid() + 10000: true},
+	}
+
+	readOnlyDir := filepath.Join(tmpDir, "ro_libs")
+	createLDNSTestDir(t, readOnlyDir, 0755)
+	writableSO := filepath.Join(readOnlyDir, "libevil.so")
+	createLDNSTestFile(t, writableSO, "", 0666)
+	inlineSO := filepath.Join(readOnlyDir, "libinline.so")
+	createLDNSTestFile(t, inlineSO, "", 0666)
+
+	writableDir := filepath.Join(tmpDir, "rw_libs")
+	createLDNSTestDir(t, writableDir, 0777)
+	roSOInRWDir := filepath.Join(writableDir, "libplanted.so")
+	createLDNSTestFile(t, roSOInRWDir, "", 0644)
+	missingSOInRWDir := filepath.Join(writableDir, "libmissing.so")
+
+	preloadPath := filepath.Join(tmpDir, "ld.so.preload")
+	content := strings.Join([]string{
+		"# comment line",
+		"",
+		"relative/libignored.so",
+		writableSO,
+		inlineSO + " # inline comment",
+		roSOInRWDir,
+		missingSOInRWDir,
+	}, "\n")
+	createLDNSTestFile(t, preloadPath, content, 0644)
+
+	results, err := scanLDNSSConfigurationInternal(preloadPath, "", "", "")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	gotPaths := make(map[string]bool)
+	for _, r := range results {
+		assertLDNSSResultInvariants(t, r)
+		gotPaths[r.Path] = true
+	}
+
+	wantPaths := []string{writableSO, inlineSO, writableDir}
+	if len(results) != len(wantPaths) {
+		t.Fatalf("expected %d findings (%v), got %d: %+v", len(wantPaths), wantPaths, len(results), results)
+	}
+	for _, wp := range wantPaths {
+		if !gotPaths[wp] {
+			t.Errorf("expected finding for %q, got %+v", wp, results)
+		}
+	}
+}
+
+func testLDNSSPreloadNegativeAndMissing(t *testing.T) {
+	tmpDir := t.TempDir()
+	origCtx := cachedUserCtx
+	t.Cleanup(func() { cachedUserCtx = origCtx })
+
+	unprivCtx := &UserContext{
+		UID:      os.Getuid() + 10000,
+		GID:      os.Getgid() + 10000,
+		Username: "unpriv_tester",
+		GIDs:     map[int]bool{os.Getgid() + 10000: true},
+	}
+	cachedUserCtx = unprivCtx
+
+	// 1. Root-owned (simulated non-matching UID) 0644 ld.so.preload with 0644 .so in 0755 dir
+	safeDir := filepath.Join(tmpDir, "safe_libs")
+	createLDNSTestDir(t, safeDir, 0755)
+	safeSO := filepath.Join(safeDir, "libsafe.so")
+	createLDNSTestFile(t, safeSO, "", 0644)
+
+	preloadPath := filepath.Join(tmpDir, "ld.so.preload")
+	createLDNSTestFile(t, preloadPath, "# safe preload\n"+safeSO+"\n", 0644)
+
+	results, err := scanLDNSSConfigurationInternal(preloadPath, "", "", "")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(results) != 0 {
+		t.Fatalf("expected 0 findings for 0644 non-owned ld.so.preload, got %+v", results)
+	}
+
+	// Synthetic root-owned 0644 check against UID 1000
+	rootPreloadInfo := ldnssMockFileInfo{mode: 0644, stat: &syscall.Stat_t{Uid: 0, Gid: 0}}
+	if isStatWritable(rootPreloadInfo, &UserContext{UID: 1000, GID: 1000, GIDs: map[int]bool{1000: true}}) {
+		t.Errorf("expected 0644 root-owned ld.so.preload not writable by UID 1000")
+	}
+
+	// 2. Missing ld.so.preload
+	missingPath := filepath.Join(tmpDir, "missing.ld.so.preload")
+	results, err = scanLDNSSConfigurationInternal(missingPath, "", "", "")
+	if err != nil {
+		t.Fatalf("unexpected error for missing ld.so.preload: %v", err)
+	}
+	if len(results) != 0 {
+		t.Fatalf("expected 0 findings for missing ld.so.preload, got %+v", results)
+	}
+}
+
+func testLDNSSInternalIntegration(t *testing.T) {
+	tmpDir := t.TempDir()
+	origCtx := cachedUserCtx
+	t.Cleanup(func() { cachedUserCtx = origCtx })
+	cachedUserCtx = &UserContext{
+		UID:      os.Getuid() + 10000,
+		GID:      os.Getgid() + 10000,
+		Username: "unpriv_tester",
+		GIDs:     map[int]bool{os.Getgid() + 10000: true},
+	}
+
+	preloadPath := filepath.Join(tmpDir, "ld.so.preload")
+	createLDNSTestFile(t, preloadPath, "", 0666)
+
+	confDDir := filepath.Join(tmpDir, "ld.so.conf.d")
+	createLDNSTestDir(t, confDDir, 0777)
+
+	customLibDir := filepath.Join(tmpDir, "custom_libs")
+	createLDNSTestDir(t, customLibDir, 0777)
+	createLDNSTestFile(t, filepath.Join(confDDir, "custom.conf"), customLibDir+"\n", 0644)
+
+	confPath := filepath.Join(tmpDir, "ld.so.conf")
+	createLDNSTestFile(t, confPath, fmt.Sprintf("include %s/*.conf\n", confDDir), 0666)
+
+	nssPath := filepath.Join(tmpDir, "nsswitch.conf")
+	createLDNSTestFile(t, nssPath, "passwd: files\n", 0666)
+
+	results, err := scanLDNSSConfigurationInternal(preloadPath, confPath, confDDir, nssPath)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	gotPaths := make(map[string]bool)
+	for _, r := range results {
+		assertLDNSSResultInvariants(t, r)
+		gotPaths[r.Path] = true
+	}
+
+	wantPaths := []string{preloadPath, confDDir, confPath, customLibDir, nssPath}
+	if len(results) != len(wantPaths) {
+		t.Fatalf("expected %d findings, got %d: %+v", len(wantPaths), len(results), results)
+	}
+	for _, wp := range wantPaths {
+		if !gotPaths[wp] {
+			t.Errorf("expected finding for %q, got %+v", wp, results)
+		}
 	}
 }

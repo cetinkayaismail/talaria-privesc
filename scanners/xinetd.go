@@ -92,12 +92,16 @@ func scanXinetdDir(xinetdDir string, userCtx *UserContext, visitedDirs, visitedF
 	}
 	visitedDirs[canon] = true
 
-	entries, err := os.ReadDir(xinetdDir)
-	if err != nil {
-		return nil
+	var results []XinetdResult
+	if dirInfo.IsDir() && isXinetdFileWritable(dirInfo, userCtx) {
+		results = append(results, buildWritableXinetdDirResult(xinetdDir))
 	}
 
-	var results []XinetdResult
+	entries, err := os.ReadDir(xinetdDir)
+	if err != nil {
+		return results
+	}
+
 	for _, entry := range entries {
 		results = append(results, auditXinetdEntry(xinetdDir, entry, userCtx, visitedDirs, visitedFiles, depth)...)
 	}
@@ -406,6 +410,20 @@ func buildWritableXinetdServerResult(confPath, serviceName, serverBinary string)
 		Reason:        fmt.Sprintf("Target server binary '%s' configured in xinetd service '%s' is writable by current user — replacing binary achieves root execution upon service trigger", serverBinary, serviceName),
 		ExploitHint:   fmt.Sprintf("cp /tmp/rootshell %s", serverBinary),
 		Remediation:   fmt.Sprintf("chown root:root %s && chmod 0755 %s", serverBinary, serverBinary),
+		ComplianceTag: "Legacy-Service-Hijack",
+		IsDangerous:   true,
+	}
+}
+
+// buildWritableXinetdDirResult constructs a finding for a writable xinetd configuration or includedir directory.
+func buildWritableXinetdDirResult(dirPath string) XinetdResult {
+	return XinetdResult{
+		ConfigFile:    dirPath,
+		ServiceName:   "xinetd-includedir",
+		RiskLevel:     "CRITICAL",
+		Reason:        fmt.Sprintf("xinetd configuration directory '%s' is writable by current user — attacker can drop a new service config pointing 'server' to an arbitrary root-executed binary", dirPath),
+		ExploitHint:   fmt.Sprintf("printf 'service pwn\\n{\\n    disable = no\\n    server = /tmp/rootshell\\n}\\n' > %s/pwn", dirPath),
+		Remediation:   fmt.Sprintf("chown root:root %s && chmod 0755 %s", dirPath, dirPath),
 		ComplianceTag: "Legacy-Service-Hijack",
 		IsDangerous:   true,
 	}

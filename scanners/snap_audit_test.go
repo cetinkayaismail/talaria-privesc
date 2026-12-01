@@ -222,3 +222,69 @@ func TestSnapAuditDevmodePackages(t *testing.T) {
 		}
 	})
 }
+
+func TestSnapAuditFlatpakOverrides(t *testing.T) {
+	nonOwnerCtx := &UserContext{UID: 65534, GID: 65534, Username: "nobody"}
+
+	t.Run("positive_0666_filesystems_host", func(t *testing.T) {
+		overridePath := filepath.Join(t.TempDir(), "global")
+		if err := os.WriteFile(overridePath, []byte("[Context]\nfilesystems=host;\n"), 0644); err != nil {
+			t.Fatalf("write override: %v", err)
+		}
+		if err := os.Chmod(overridePath, 0666); err != nil {
+			t.Fatalf("chmod 0666: %v", err)
+		}
+
+		got := auditFlatpakOverrides(overridePath, nonOwnerCtx)
+		if len(got) != 1 {
+			t.Fatalf("expected 1 finding, got %d: %+v", len(got), got)
+		}
+		if got[0].Path != overridePath || got[0].Binary != "flatpak" || got[0].RiskLevel != "CRITICAL" || !got[0].IsDangerous {
+			t.Errorf("unexpected finding: %+v", got[0])
+		}
+		if !strings.Contains(got[0].Reason, "filesystems=host") {
+			t.Errorf("expected Reason to mention filesystems=host, got: %s", got[0].Reason)
+		}
+	})
+
+	t.Run("positive_0644_dangerous_overrides_high", func(t *testing.T) {
+		overridePath := filepath.Join(t.TempDir(), "global")
+		content := "[Context]\nfilesystems=home;xdg-download;\nshared=network;\nsockets=session-bus;system-bus;\ndevices=all;\n"
+		if err := os.WriteFile(overridePath, []byte(content), 0644); err != nil {
+			t.Fatalf("write override: %v", err)
+		}
+
+		got := auditFlatpakOverrides(overridePath, nonOwnerCtx)
+		if len(got) != 1 {
+			t.Fatalf("expected 1 finding, got %d: %+v", len(got), got)
+		}
+		if got[0].RiskLevel != "HIGH" || !got[0].IsDangerous || got[0].Binary != "flatpak" {
+			t.Errorf("unexpected finding: %+v", got[0])
+		}
+		for _, wantToken := range []string{"filesystems=home", "shared=network", "sockets=session-bus", "sockets=system-bus", "devices=all"} {
+			if !strings.Contains(got[0].Reason, wantToken) {
+				t.Errorf("expected Reason to mention %q, got: %s", wantToken, got[0].Reason)
+			}
+		}
+	})
+
+	t.Run("negative_missing_file", func(t *testing.T) {
+		got := auditFlatpakOverrides(filepath.Join(t.TempDir(), "nonexistent-global"), nonOwnerCtx)
+		if len(got) != 0 {
+			t.Errorf("expected 0 findings for missing file, got: %+v", got)
+		}
+	})
+
+	t.Run("negative_benign_0644", func(t *testing.T) {
+		overridePath := filepath.Join(t.TempDir(), "global")
+		content := "[Context]\n# filesystems=host;\n; devices=all;\nfilesystems=xdg-download;!host;\n"
+		if err := os.WriteFile(overridePath, []byte(content), 0644); err != nil {
+			t.Fatalf("write override: %v", err)
+		}
+
+		got := auditFlatpakOverrides(overridePath, nonOwnerCtx)
+		if len(got) != 0 {
+			t.Errorf("expected 0 findings for benign 0644 override, got: %+v", got)
+		}
+	})
+}

@@ -29,6 +29,12 @@ func boolPtr(b bool) *bool {
 	return &b
 }
 
+// parseDBusAllowRules is a test-only wrapper around parseDBusPolicyFile for legacy callers in dbus_test.go.
+func parseDBusAllowRules(filePath string) (rules []string, hasWildcard bool, consoleOnly bool) {
+	res := parseDBusPolicyFile(filePath)
+	return res.rules, res.hasWildcard, res.consoleOnly
+}
+
 func TestContainer(t *testing.T) {
 	t.Run("T0.5.1_Positive_CIEnvironment", testContainerPositiveCIEnvironment)
 	t.Run("T0.5.1_Positive_DBusAllowRules", testContainerPositiveDBusAllowRules)
@@ -68,7 +74,7 @@ func testContainerPositiveCIEnvironment(t *testing.T) {
 	}
 }
 
-// testContainerPositiveDBusAllowRules tests T0.5.1 for parseDBusAllowRules().
+// testContainerPositiveDBusAllowRules tests T0.5.1 for parseDBusPolicyFile().
 func testContainerPositiveDBusAllowRules(t *testing.T) {
 	tmpDir := t.TempDir()
 
@@ -82,15 +88,15 @@ func testContainerPositiveDBusAllowRules(t *testing.T) {
 	if err := os.WriteFile(destWildFile, []byte(destWildContent), 0644); err != nil {
 		t.Fatalf("failed to write %s: %v", destWildFile, err)
 	}
-	rules, hasWildcard, consoleOnly := parseDBusAllowRules(destWildFile)
-	if !hasWildcard {
+	res := parseDBusPolicyFile(destWildFile)
+	if !res.hasWildcard {
 		t.Errorf("expected hasWildcard=true for send_destination=\"*\", got false")
 	}
-	if consoleOnly {
+	if res.consoleOnly {
 		t.Errorf("expected consoleOnly=false for send_destination=\"*\", got true")
 	}
-	if len(rules) != 1 || rules[0] != "send_destination=*" {
-		t.Errorf("unexpected rules for send_destination=\"*\": %v", rules)
+	if len(res.rules) != 1 || res.rules[0] != "send_destination=*" {
+		t.Errorf("unexpected rules for send_destination=\"*\": %v", res.rules)
 	}
 
 	// 2. own="*"
@@ -103,15 +109,15 @@ func testContainerPositiveDBusAllowRules(t *testing.T) {
 	if err := os.WriteFile(ownWildFile, []byte(ownWildContent), 0644); err != nil {
 		t.Fatalf("failed to write %s: %v", ownWildFile, err)
 	}
-	rules, hasWildcard, consoleOnly = parseDBusAllowRules(ownWildFile)
-	if !hasWildcard {
+	res = parseDBusPolicyFile(ownWildFile)
+	if !res.hasWildcard {
 		t.Errorf("expected hasWildcard=true for own=\"*\", got false")
 	}
-	if consoleOnly {
+	if res.consoleOnly {
 		t.Errorf("expected consoleOnly=false for own=\"*\", got true")
 	}
-	if len(rules) != 1 || rules[0] != "own=*" {
-		t.Errorf("unexpected rules for own=\"*\": %v", rules)
+	if len(res.rules) != 1 || res.rules[0] != "own=*" {
+		t.Errorf("unexpected rules for own=\"*\": %v", res.rules)
 	}
 
 	// 3. send_destination + send_interface + at_console
@@ -124,16 +130,16 @@ func testContainerPositiveDBusAllowRules(t *testing.T) {
 	if err := os.WriteFile(pkgFile, []byte(pkgContent), 0644); err != nil {
 		t.Fatalf("failed to write %s: %v", pkgFile, err)
 	}
-	rules, hasWildcard, consoleOnly = parseDBusAllowRules(pkgFile)
-	if hasWildcard {
+	res = parseDBusPolicyFile(pkgFile)
+	if res.hasWildcard {
 		t.Errorf("expected hasWildcard=false for interface-restricted PackageKit rule, got true")
 	}
-	if !consoleOnly {
+	if !res.consoleOnly {
 		t.Errorf("expected consoleOnly=true for at_console rule, got false")
 	}
 	expectedRule := "send_destination=org.freedesktop.PackageKit send_interface=org.freedesktop.PackageKit.Transaction at_console=true"
-	if len(rules) != 1 || rules[0] != expectedRule {
-		t.Errorf("unexpected rules for PackageKit: got %v, want [%s]", rules, expectedRule)
+	if len(res.rules) != 1 || res.rules[0] != expectedRule {
+		t.Errorf("unexpected rules for PackageKit: got %v, want [%s]", res.rules, expectedRule)
 	}
 }
 
@@ -183,7 +189,7 @@ func testContainerNegativeBoundary(t *testing.T) {
 
 	tmpDir := t.TempDir()
 
-	// 2. parseDBusAllowRules with <allow user="root"/> (no send_destination, own, send_interface, at_console)
+	// 2. parseDBusPolicyFile with <allow user="root"/> (no send_destination, own, send_interface, at_console)
 	userFile := filepath.Join(tmpDir, "user_root.conf")
 	userContent := `<busconfig>
   <policy context="default">
@@ -193,12 +199,12 @@ func testContainerNegativeBoundary(t *testing.T) {
 	if err := os.WriteFile(userFile, []byte(userContent), 0644); err != nil {
 		t.Fatalf("failed to write %s: %v", userFile, err)
 	}
-	rules, hasWildcard, consoleOnly := parseDBusAllowRules(userFile)
-	if len(rules) != 0 || hasWildcard || consoleOnly {
-		t.Errorf("expected nil/false/false for user-only allow rule, got rules=%v, wild=%v, console=%v", rules, hasWildcard, consoleOnly)
+	res := parseDBusPolicyFile(userFile)
+	if len(res.rules) != 0 || res.hasWildcard || res.consoleOnly {
+		t.Errorf("expected empty/false/false for user-only allow rule, got rules=%v, wild=%v, console=%v", res.rules, res.hasWildcard, res.consoleOnly)
 	}
 
-	// 3. parseDBusAllowRules with send_interface restriction -> hasWildcard == false
+	// 3. parseDBusPolicyFile with send_interface restriction -> hasWildcard == false
 	ifaceFile := filepath.Join(tmpDir, "peer_restricted.conf")
 	ifaceContent := `<busconfig>
   <policy context="default">
@@ -208,12 +214,12 @@ func testContainerNegativeBoundary(t *testing.T) {
 	if err := os.WriteFile(ifaceFile, []byte(ifaceContent), 0644); err != nil {
 		t.Fatalf("failed to write %s: %v", ifaceFile, err)
 	}
-	rules, hasWildcard, consoleOnly = parseDBusAllowRules(ifaceFile)
-	if hasWildcard {
+	res = parseDBusPolicyFile(ifaceFile)
+	if res.hasWildcard {
 		t.Errorf("expected hasWildcard=false when send_interface is restricted, got true")
 	}
-	if len(rules) != 1 || rules[0] != "send_destination=* send_interface=org.freedesktop.DBus.Peer" {
-		t.Errorf("unexpected rules for peer-restricted allow: %v", rules)
+	if len(res.rules) != 1 || res.rules[0] != "send_destination=* send_interface=org.freedesktop.DBus.Peer" {
+		t.Errorf("unexpected rules for peer-restricted allow: %v", res.rules)
 	}
 
 	// 4. isDBusServiceRunning negative cases
@@ -262,16 +268,16 @@ func testContainerEmptyAndMissingFile(t *testing.T) {
 	if err := os.WriteFile(emptyFile, []byte{}, 0644); err != nil {
 		t.Fatalf("failed to write empty file: %v", err)
 	}
-	rules, hasWildcard, consoleOnly := parseDBusAllowRules(emptyFile)
-	if len(rules) != 0 || hasWildcard || consoleOnly {
-		t.Errorf("expected nil/false/false for empty file, got rules=%v wild=%v console=%v", rules, hasWildcard, consoleOnly)
+	res := parseDBusPolicyFile(emptyFile)
+	if len(res.rules) != 0 || res.hasWildcard || res.consoleOnly {
+		t.Errorf("expected nil/false/false for empty file, got rules=%v wild=%v console=%v", res.rules, res.hasWildcard, res.consoleOnly)
 	}
 
 	// Nonexistent path
 	missingPath := filepath.Join(tmpDir, "nonexistent.conf")
-	rules, hasWildcard, consoleOnly = parseDBusAllowRules(missingPath)
-	if len(rules) != 0 || hasWildcard || consoleOnly {
-		t.Errorf("expected nil/false/false for missing file, got rules=%v wild=%v console=%v", rules, hasWildcard, consoleOnly)
+	res = parseDBusPolicyFile(missingPath)
+	if len(res.rules) != 0 || res.hasWildcard || res.consoleOnly {
+		t.Errorf("expected nil/false/false for missing file, got rules=%v wild=%v console=%v", res.rules, res.hasWildcard, res.consoleOnly)
 	}
 }
 
@@ -284,9 +290,9 @@ func testContainerMalformedAndCRLF(t *testing.T) {
 	if err := os.WriteFile(unclosedFile, []byte(`<busconfig><allow send_destination="*"`), 0644); err != nil {
 		t.Fatalf("failed to write %s: %v", unclosedFile, err)
 	}
-	rules, hasWildcard, consoleOnly := parseDBusAllowRules(unclosedFile)
-	if len(rules) != 0 || hasWildcard || consoleOnly {
-		t.Errorf("expected nil/false/false for unclosed allow tag, got rules=%v", rules)
+	res := parseDBusPolicyFile(unclosedFile)
+	if len(res.rules) != 0 || res.hasWildcard || res.consoleOnly {
+		t.Errorf("expected nil/false/false for unclosed allow tag, got rules=%v", res.rules)
 	}
 
 	// 2. Empty allow tag
@@ -294,9 +300,9 @@ func testContainerMalformedAndCRLF(t *testing.T) {
 	if err := os.WriteFile(emptyAllowFile, []byte(`<busconfig><allow   /></busconfig>`), 0644); err != nil {
 		t.Fatalf("failed to write %s: %v", emptyAllowFile, err)
 	}
-	rules, hasWildcard, consoleOnly = parseDBusAllowRules(emptyAllowFile)
-	if len(rules) != 0 || hasWildcard || consoleOnly {
-		t.Errorf("expected nil/false/false for empty allow tag, got rules=%v", rules)
+	res = parseDBusPolicyFile(emptyAllowFile)
+	if len(res.rules) != 0 || res.hasWildcard || res.consoleOnly {
+		t.Errorf("expected nil/false/false for empty allow tag, got rules=%v", res.rules)
 	}
 
 	// 3. Binary garbage
@@ -305,9 +311,9 @@ func testContainerMalformedAndCRLF(t *testing.T) {
 	if err := os.WriteFile(binaryFile, binaryContent, 0644); err != nil {
 		t.Fatalf("failed to write %s: %v", binaryFile, err)
 	}
-	rules, hasWildcard, _ = parseDBusAllowRules(binaryFile)
-	if !hasWildcard || len(rules) != 1 || rules[0] != "send_destination=*" {
-		t.Errorf("unexpected parsing with binary garbage: rules=%v wild=%v", rules, hasWildcard)
+	res = parseDBusPolicyFile(binaryFile)
+	if !res.hasWildcard || len(res.rules) != 1 || res.rules[0] != "send_destination=*" {
+		t.Errorf("unexpected parsing with binary garbage: rules=%v wild=%v", res.rules, res.hasWildcard)
 	}
 
 	// 4. CRLF line endings
@@ -316,9 +322,9 @@ func testContainerMalformedAndCRLF(t *testing.T) {
 	if err := os.WriteFile(crlfFile, []byte(crlfContent), 0644); err != nil {
 		t.Fatalf("failed to write %s: %v", crlfFile, err)
 	}
-	rules, hasWildcard, _ = parseDBusAllowRules(crlfFile)
-	if !hasWildcard || len(rules) != 1 || rules[0] != "send_destination=*" {
-		t.Errorf("unexpected parsing with CRLF line endings: rules=%v wild=%v", rules, hasWildcard)
+	res = parseDBusPolicyFile(crlfFile)
+	if !res.hasWildcard || len(res.rules) != 1 || res.rules[0] != "send_destination=*" {
+		t.Errorf("unexpected parsing with CRLF line endings: rules=%v wild=%v", res.rules, res.hasWildcard)
 	}
 }
 
@@ -350,16 +356,16 @@ func testContainerLargeFileOver64KiB(t *testing.T) {
 		t.Fatalf("failed to write %s: %v", largeFile, err)
 	}
 
-	rules, hasWildcard, consoleOnly := parseDBusAllowRules(largeFile)
-	if !hasWildcard {
+	res := parseDBusPolicyFile(largeFile)
+	if !res.hasWildcard {
 		t.Errorf("expected hasWildcard=true in >64KiB policy file, got false")
 	}
-	if consoleOnly {
+	if res.consoleOnly {
 		t.Errorf("expected consoleOnly=false in >64KiB policy file, got true")
 	}
 	expectedRule := "send_destination=* own=org.test.Large"
-	if len(rules) != 1 || rules[0] != expectedRule {
-		t.Errorf("expected rule %q across multi-chunk read, got %v", expectedRule, rules)
+	if len(res.rules) != 1 || res.rules[0] != expectedRule {
+		t.Errorf("expected rule %q across multi-chunk read, got %v", expectedRule, res.rules)
 	}
 }
 
@@ -381,9 +387,9 @@ func testContainerPermissionDenied(t *testing.T) {
 		_ = os.Chmod(unreadableFile, 0644)
 	})
 
-	rules, hasWildcard, consoleOnly := parseDBusAllowRules(unreadableFile)
-	if len(rules) != 0 || hasWildcard || consoleOnly {
-		t.Errorf("expected nil/false/false for unreadable file, got rules=%v", rules)
+	res := parseDBusPolicyFile(unreadableFile)
+	if len(res.rules) != 0 || res.hasWildcard || res.consoleOnly {
+		t.Errorf("expected nil/false/false for unreadable file, got rules=%v", res.rules)
 	}
 }
 
@@ -396,9 +402,9 @@ func testContainerSymlinkLoopAndDangling(t *testing.T) {
 	if err := os.Symlink(filepath.Join(tmpDir, "nonexistent"), dangling); err != nil {
 		t.Fatalf("failed to create dangling symlink: %v", err)
 	}
-	rules, hasWildcard, consoleOnly := parseDBusAllowRules(dangling)
-	if len(rules) != 0 || hasWildcard || consoleOnly {
-		t.Errorf("expected nil/false/false for dangling symlink, got rules=%v", rules)
+	res := parseDBusPolicyFile(dangling)
+	if len(res.rules) != 0 || res.hasWildcard || res.consoleOnly {
+		t.Errorf("expected nil/false/false for dangling symlink, got rules=%v", res.rules)
 	}
 
 	// Symlink loop
@@ -406,9 +412,9 @@ func testContainerSymlinkLoopAndDangling(t *testing.T) {
 	if err := os.Symlink(loop, loop); err != nil {
 		t.Fatalf("failed to create symlink loop: %v", err)
 	}
-	rules, hasWildcard, consoleOnly = parseDBusAllowRules(loop)
-	if len(rules) != 0 || hasWildcard || consoleOnly {
-		t.Errorf("expected nil/false/false for symlink loop, got rules=%v", rules)
+	res = parseDBusPolicyFile(loop)
+	if len(res.rules) != 0 || res.hasWildcard || res.consoleOnly {
+		t.Errorf("expected nil/false/false for symlink loop, got rules=%v", res.rules)
 	}
 }
 
@@ -450,44 +456,44 @@ func testContainerResultLevelGolden(t *testing.T) {
 
 	// Case 1: parse_wildcard_dest
 	p1 := writeConf("c1.conf", `<busconfig><policy context="default"><allow send_destination="*"/></policy></busconfig>`)
-	r1, w1, c1 := parseDBusAllowRules(p1)
+	res1 := parseDBusPolicyFile(p1)
 
 	// Case 2: parse_wildcard_own
 	p2 := writeConf("c2.conf", `<busconfig><policy context="default"><allow own="*"/></policy></busconfig>`)
-	r2, w2, c2 := parseDBusAllowRules(p2)
+	res2 := parseDBusPolicyFile(p2)
 
 	// Case 3: parse_packagekit_console
 	p3 := writeConf("c3.conf", `<busconfig><policy context="default"><allow send_destination="org.freedesktop.PackageKit" send_interface="org.freedesktop.PackageKit.Transaction" at_console="true"/></policy></busconfig>`)
-	r3, w3, c3 := parseDBusAllowRules(p3)
+	res3 := parseDBusPolicyFile(p3)
 
 	// Case 4: parse_interface_restricted
 	p4 := writeConf("c4.conf", `<busconfig><policy context="default"><allow send_destination="*" send_interface="org.freedesktop.DBus.Peer"/></policy></busconfig>`)
-	r4, w4, c4 := parseDBusAllowRules(p4)
+	res4 := parseDBusPolicyFile(p4)
 
 	records := []charContainerEntry{
 		{
 			Case:        "parse_wildcard_dest",
-			Rules:       r1,
-			HasWildcard: boolPtr(w1),
-			ConsoleOnly: boolPtr(c1),
+			Rules:       res1.rules,
+			HasWildcard: boolPtr(res1.hasWildcard),
+			ConsoleOnly: boolPtr(res1.consoleOnly),
 		},
 		{
 			Case:        "parse_wildcard_own",
-			Rules:       r2,
-			HasWildcard: boolPtr(w2),
-			ConsoleOnly: boolPtr(c2),
+			Rules:       res2.rules,
+			HasWildcard: boolPtr(res2.hasWildcard),
+			ConsoleOnly: boolPtr(res2.consoleOnly),
 		},
 		{
 			Case:        "parse_packagekit_console",
-			Rules:       r3,
-			HasWildcard: boolPtr(w3),
-			ConsoleOnly: boolPtr(c3),
+			Rules:       res3.rules,
+			HasWildcard: boolPtr(res3.hasWildcard),
+			ConsoleOnly: boolPtr(res3.consoleOnly),
 		},
 		{
 			Case:        "parse_interface_restricted",
-			Rules:       r4,
-			HasWildcard: boolPtr(w4),
-			ConsoleOnly: boolPtr(c4),
+			Rules:       res4.rules,
+			HasWildcard: boolPtr(res4.hasWildcard),
+			ConsoleOnly: boolPtr(res4.consoleOnly),
 		},
 		{
 			Case:        "running_packagekitd_exact",
@@ -640,7 +646,9 @@ func TestContainerClassifyDBusAllowPolicy(t *testing.T) {
 		name           string
 		filePath       string
 		serviceName    string
+		rules          []string
 		hasWildcard    bool
+		hasDefaultOwn  bool
 		hasConsoleOnly bool
 		running        bool
 		wantRisk       string
@@ -648,6 +656,18 @@ func TestContainerClassifyDBusAllowPolicy(t *testing.T) {
 		wantHintSubstr string
 		wantCVE        bool
 	}{
+		{
+			name:           "HIGH_default_context_own_not_running",
+			filePath:       "/etc/dbus-1/system.d/com.talaria.LabOpen.conf",
+			serviceName:    "com.talaria.LabOpen",
+			rules:          []string{"own=com.talaria.LabOpen"},
+			hasDefaultOwn:  true,
+			running:        false,
+			wantRisk:       "HIGH",
+			wantDanger:     true,
+			wantHintSubstr: "com.talaria.LabOpen",
+			wantCVE:        false,
+		},
 		{
 			name:           "HIGH_high_value_running",
 			filePath:       "/etc/dbus-1/system.d/org.freedesktop.PackageKit.conf",
@@ -713,7 +733,11 @@ func TestContainerClassifyDBusAllowPolicy(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := classifyDBusAllowPolicy(tc.filePath, tc.serviceName, rules, tc.hasWildcard, tc.hasConsoleOnly, tc.running)
+			inRules := tc.rules
+			if len(inRules) == 0 {
+				inRules = rules
+			}
+			got := classifyDBusAllowPolicy(tc.filePath, tc.serviceName, inRules, tc.hasWildcard, tc.hasDefaultOwn, tc.hasConsoleOnly, tc.running)
 			if got.RiskLevel != tc.wantRisk {
 				t.Errorf("RiskLevel = %q, want %q", got.RiskLevel, tc.wantRisk)
 			}
@@ -734,7 +758,7 @@ func TestContainerClassifyDBusAllowPolicy(t *testing.T) {
 }
 
 // TestContainerParseDBusAllowRulesReader covers T3.0.1-T3.0.3 and T3.1.B1 for
-// parseDBusAllowRulesFromReader and parseSingleDBusAllowAttr.
+// parseDBusPolicyFromReader and parseSingleDBusAllowAttr.
 func TestContainerParseDBusAllowRulesReader(t *testing.T) {
 	attrTests := []struct {
 		name        string
@@ -760,6 +784,7 @@ func TestContainerParseDBusAllowRulesReader(t *testing.T) {
 		})
 	}
 
+	overLimit := strings.Repeat(" ", (1<<20)+64) + `<allow send_destination="*"/>`
 	readerTests := []struct {
 		name        string
 		reader      io.Reader
@@ -777,13 +802,14 @@ func TestContainerParseDBusAllowRulesReader(t *testing.T) {
 		{"at_console_single_quote", strings.NewReader(`<allow send_destination="org.test.Gui" at_console='true'/>`), []string{"send_destination=org.test.Gui at_console=true"}, false, true},
 		{"at_console_double_quote", strings.NewReader(`<allow send_destination="org.test.Gui" at_console="true"/>`), []string{"send_destination=org.test.Gui at_console=true"}, false, true},
 		{"mixed_user_and_console_not_console_only", strings.NewReader(`<allow user="root"/><allow send_destination="org.test.Gui" at_console='true'/>`), []string{"send_destination=org.test.Gui at_console=true"}, false, false},
+		{"exceeds_1mib_limit_ignored", strings.NewReader(overLimit), nil, false, false},
 	}
 	for _, tc := range readerTests {
 		t.Run("Reader/"+tc.name, func(t *testing.T) {
-			rules, wild, cons := parseDBusAllowRulesFromReader(tc.reader)
-			if !reflect.DeepEqual(rules, tc.wantRules) || wild != tc.wantWild || cons != tc.wantConsole {
-				t.Errorf("parseDBusAllowRulesFromReader() = (%v, %v, %v), want (%v, %v, %v)",
-					rules, wild, cons, tc.wantRules, tc.wantWild, tc.wantConsole)
+			res := parseDBusPolicyFromReader(tc.reader)
+			if !reflect.DeepEqual(res.rules, tc.wantRules) || res.hasWildcard != tc.wantWild || res.consoleOnly != tc.wantConsole {
+				t.Errorf("parseDBusPolicyFromReader() = (%v, %v, %v), want (%v, %v, %v)",
+					res.rules, res.hasWildcard, res.consoleOnly, tc.wantRules, tc.wantWild, tc.wantConsole)
 			}
 		})
 	}
@@ -1097,5 +1123,60 @@ func TestScanDBusPolicyInternalE2E(t *testing.T) {
 	}
 	if len(neg) != 0 {
 		t.Errorf("expected 0 findings for safe/empty dirs, got %+v", neg)
+	}
+}
+
+// TestDBusPolicyDefaultContextOwnership verifies positive detection of <allow own="..."/>
+// inside <policy context="default"> (dbus-open) and negative-control safety for
+// <policy user="root"><allow own="..."/></policy> and standalone send_destination rules.
+func TestDBusPolicyDefaultContextOwnership(t *testing.T) {
+	tmpDir := t.TempDir()
+	nonOwnerCtx := &UserContext{
+		UID:  os.Getuid() + 10000,
+		GID:  os.Getgid() + 10000,
+		GIDs: map[int]bool{os.Getgid() + 10000: true},
+	}
+
+	writeConf := func(name, content string) {
+		p := filepath.Join(tmpDir, name)
+		if err := os.WriteFile(p, []byte(content), 0644); err != nil {
+			t.Fatalf("write %s: %v", p, err)
+		}
+	}
+
+	// Positive: non-wildcard <allow own="com.talaria.LabOpen"/> in context="default"
+	writeConf("com.talaria.LabOpen.conf", `<busconfig>
+  <policy context="default">
+    <allow own="com.talaria.LabOpen"/>
+  </policy>
+</busconfig>`)
+
+	// Negative 1 (neg-dbus-safe): <allow own=.../> restricted to user="root" + deny in default
+	writeConf("com.talaria.LabSafe.conf", `<busconfig>
+  <policy user="root">
+    <allow own="com.talaria.LabSafe"/>
+  </policy>
+  <policy context="default">
+    <deny own="com.talaria.LabSafe"/>
+  </policy>
+</busconfig>`)
+
+	// Negative 2: standalone <allow send_destination="..."/> in context="default"
+	writeConf("com.example.ClientCall.conf", `<busconfig>
+  <policy context="default">
+    <allow send_destination="org.freedesktop.PolicyKit1"/>
+  </policy>
+</busconfig>`)
+
+	results := auditDBusPolicyDir(tmpDir, nonOwnerCtx, nil)
+	if len(results) != 1 {
+		t.Fatalf("expected exactly 1 finding (com.talaria.LabOpen), got %d: %+v", len(results), results)
+	}
+	got := results[0]
+	if got.ServiceName != "com.talaria.LabOpen" || got.RiskLevel != "HIGH" || !got.IsDangerous {
+		t.Errorf("unexpected finding: %+v", got)
+	}
+	if !strings.Contains(strings.ToLower(got.Reason), "hijack") {
+		t.Errorf("expected Reason to explain ownership hijacking, got %q", got.Reason)
 	}
 }

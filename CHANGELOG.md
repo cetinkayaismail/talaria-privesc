@@ -7,6 +7,32 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #262 — Black-Box FP Reduction & High-Impact Recall Remediation (`scanners/*.go`, `core/chains_binaries.go`, `docs/BLACKBOX_GAP_AND_TRADEOFF_REPORT.md`)
+**Impact:** 🎯📉⚡ Fixes 11+ black-box false positives and closes high-impact detection gaps across 18 scanner modules and `core/chains_binaries.go`
+
+- **False-Positive & Ownership Hardening (Batch 1 — `scanners/secrets.go`, `scanners/cronjobs.go`, `scanners/wildcards.go`, `scanners/fileperms_exploit.go`, `scanners/network.go`, `core/chains_binaries.go`):**
+  - `scanners/secrets.go`: Removed filename-only `CRITICAL` for shell history and `/.aws/config`; required `-----BEGIN` PEM headers and excluded doc extensions on SSH private key filename matches; skipped own `~/.ssh/` files for unprivileged `userCtx`; excluded `.env.{example,sample,template,dist}` from Tier-2 matching; added DB URI (`mysql://`, `postgres://`, etc. including SQL `--` comments), WireGuard `private[_-]?key`/`preshared[_-]?key`, `application_default_credentials.json`, and PKCS#8 `PRIVATE KEY` detection; added fast-path substring pre-filters and streaming OVPN credential parsing (`readOVPNCredentials`).
+  - `scanners/cronjobs.go` & `scanners/wildcards.go`: Gated wildcard injection on actual writable working directories and unquoted `*` (quote/flag-aware tokenizer); ignored standalone `.` and `..` tokens in `extractCronTargets`; derived `/var/spool/cron/...` owner from filename and skipped self-owned unprivileged cron jobs and systemd `User=<currentUser>` units; fixed `/etc/cron.daily` vs `/etc/cron.d` matching.
+  - `scanners/fileperms_exploit.go` & `core/chains_binaries.go`: Enforced token boundaries around relative command strings, verified `.dynsym` exec imports on dynamically linked ELFs, added `ShouldIgnore` pruning in `scanExploitDir`, distinguished `"SUID Root (Non-Standard Path)"` (`POTENTIAL`) from `"uses relative calls"` in `FilePermExploitChain`, and added `report == nil` guards across `Evaluate` methods.
+  - `scanners/network.go`: Skipped `127.0.0.0/8` / `::1` port `53` DNS stub listeners and extended `isLocalhost` for `127.*`.
+- **High-Impact Recall Additions (Batch 2 — `scanners/proc_env.go`, `scanners/ld_nss.go`, `scanners/writeable.go`, `scanners/filepermissions.go`, `scanners/venv_wrap.go`, `scanners/sudo.go`):**
+  - `scanners/proc_env.go`: Replaced self-UID skip with `MEDIUM` downgrade (`isOwnUnprivilegedProcess` / `applySelfUIDEnvRisk`) and wrapped `GetProcSnapshot` errors.
+  - `scanners/ld_nss.go`, `scanners/writeable.go`, `scanners/filepermissions.go`: Added `/etc/ld.so.preload` writability/target auditing, `/etc/*` non-executable world-writable file detection, `0777` non-sticky directory detection (`skipOrAuditDir`), and `/etc/shadow*` + `/etc/sudoers*` backup file checks (`collectEtcBackupFiles`).
+  - `scanners/venv_wrap.go`: Refactored `auditVenvBaseDir` to depth-3 bounded walk with `(dev, ino)` cycle deduplication, covering nested `site-packages`/`dist-packages`, and removed obsolete shims (`auditVenvPath`, `auditVenvSitePackages`).
+  - `scanners/sudo.go`: Added order-agnostic tag stripping (`SETENV: NOPASSWD: PASSWD:`), comma-separated multi-command splitting, `man`/`pg`/`less` support, `Defaults` (`!tty_tickets`, `timestamp_timeout`) checks, partial output handling on non-zero exit, and wrapped `execSudoList` errors.
+- **Targeted Vector Completions (Batch 3 — `scanners/xinetd.go`, `scanners/shell_rc.go`, `scanners/xauthority.go`, `scanners/auditd.go`, `scanners/snap_audit.go`, `scanners/cloud_meta.go`, `scanners/container.go`):**
+  - `scanners/xinetd.go`: Flagged writable `xinetdDir` / `includedir` directories in `scanXinetdDir` (`buildWritableXinetdDirResult`).
+  - `scanners/shell_rc.go`: Audited writable peer login user RC files (`collectPeerUserRCTargets`) while skipping `root`, `userCtx.UID`, and non-login shells.
+  - `scanners/xauthority.go`: Removed hard `/tmp/.X11-unix` early-exit gate, streamed `/etc/passwd` with `newLineScanner`, and audited readable foreign `.Xauthority` / `$XAUTHORITY` files.
+  - `scanners/auditd.go`: Added `auditAuditdRuleFiles` to inspect `/etc/audit/rules.d/*.rules` and `/etc/audit/audit.rules` for writability and `-e 0`/`-D` tampering even when `auditd` is stopped.
+  - `scanners/snap_audit.go`: Added `auditFlatpakOverrides` for `/var/lib/flatpak/overrides/global` writability and dangerous overrides (`filesystems=host`, etc.).
+  - `scanners/cloud_meta.go`: Added `checkCloudInitUserData` for readable `/var/lib/cloud/instance/user-data(.txt)` provisioning secrets/directives.
+  - `scanners/container.go`: Updated `parseDBusPolicyFromReader` (bounded via `io.LimitReader(r, 1<<20)`) and `classifyDBusAllowPolicy` to flag `<allow own="..."/>` inside `<policy context="default">` while leaving `user="root"` and `context="default"` `send_destination` rules unflagged; removed obsolete `parseDBusAllowRules*` production shims.
+
+**Files changed:** `core/chains_binaries.go`, `core/chains_m09_test.go`, `docs/BLACKBOX_GAP_AND_TRADEOFF_REPORT.md` *(new)*, `scanners/{auditd,cloud_meta,container,cronjobs,filepermissions,fileperms_exploit,ld_nss,network,proc_env,secrets,shell_rc,snap_audit,sudo,venv_wrap,wildcards,writeable,xauthority,xinetd}.go` + matching `*_test.go`, `scanners/bugfixes_test.go`, `scanners/testdata/char_cronjobs.json`, `CHANGELOG.md`
+
+---
+
 ### #261 — Pre-Black-Box Scanner Gap Remediation & E2E Host Normalization (`scanners/*.go`, `internal/testutil/e2e_normalizer.go`, `internal/testutil/lab_e2e_test.go`, `docs/refactor/SCANNER_GAPS.md`, `docs/BLACKBOX_DOCKER_SPEC.md`)
 **Impact:** 🎯📉⚡ Resolves all 22 recorded gaps from `docs/refactor/SCANNER_GAPS.md` across 22 scanner files and `internal/testutil`, cutting false positives (`sudo`, `ssh_keys`, `proc_env`), adding missing vector coverage (`history`, `fileperms_exploit`, `systemd_overrides`, `cronjobs`, `shell_rc`, `git_hooks`, `xinetd`, `pam`, `polkit`, `logrotate`, `modprobe`, `venv_wrap`, `ssh_keys`), adding `*Internal` path parameterization + `walkpool.Walk` pruning guards, and normalizing host kernel/namespace E2E diffs
 

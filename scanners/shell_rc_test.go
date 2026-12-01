@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -296,6 +297,14 @@ func TestClassifyWritableShellRC(t *testing.T) {
 			wantRisk:     "HIGH",
 			wantSubstr:   "System startup file '/etc/profile' is writable",
 			wantExploit:  "echo \"hacked\"",
+		},
+		{
+			name:         "PeerUser_HIGH",
+			target:       shellRCTarget{path: "/home/appuser/.zshrc", isRoot: false, peerUser: "appuser", peerHome: "/home/appuser"},
+			resolvedPath: "/home/appuser/.zshrc",
+			wantRisk:     "HIGH",
+			wantSubstr:   "User 'appuser' shell startup script '/home/appuser/.zshrc' is writable",
+			wantExploit:  "/home/appuser/.zshrc",
 		},
 	}
 
@@ -728,6 +737,113 @@ func TestScanShellRCSourcedScripts(t *testing.T) {
 	for _, neg := range []string{bashrc, readonlyScript, commentDecoy, subshellDecoy, backtickDecoy, cycleA, d5} {
 		if r, ok := byPath[neg]; ok {
 			t.Errorf("negative boundary %s should NOT be flagged, got: %+v", neg, r)
+		}
+	}
+}
+
+func TestScanShellRCPeerUsers(t *testing.T) {
+	InitUserContext()
+	userCtx := GetUserContext()
+	origUID, origGID, origGIDs := userCtx.UID, userCtx.GID, userCtx.GIDs
+	testUID := os.Getuid() + 10000
+	testGID := os.Getgid() + 10000
+	userCtx.UID = testUID
+	userCtx.GID = testGID
+	userCtx.GIDs = map[int]bool{testGID: true}
+	defer func() {
+		userCtx.UID = origUID
+		userCtx.GID = origGID
+		userCtx.GIDs = origGIDs
+	}()
+
+	tmpDir := t.TempDir()
+	rootHome := filepath.Join(tmpDir, "root")
+	testerHome := filepath.Join(tmpDir, "home", "tester")
+	appUserHome := filepath.Join(tmpDir, "home", "appuser")
+	safePeerHome := filepath.Join(tmpDir, "home", "safepeer")
+	nologinHome := filepath.Join(tmpDir, "home", "svc")
+	for _, dir := range []string{rootHome, testerHome, appUserHome, safePeerHome, nologinHome} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatalf("mkdir %s: %v", dir, err)
+		}
+	}
+
+	// Positive: 0666 peer /home/appuser/.zshrc
+	appUserZshrc := filepath.Join(appUserHome, ".zshrc")
+	if err := os.WriteFile(appUserZshrc, []byte("# appuser zshrc\n"), 0666); err != nil {
+		t.Fatalf("write appUserZshrc: %v", err)
+	}
+	if err := os.Chmod(appUserZshrc, 0666); err != nil {
+		t.Fatalf("chmod appUserZshrc: %v", err)
+	}
+
+	// Negative: 0666 current user .bashrc (neg-tester-bashrc) must be skipped
+	testerBashrc := filepath.Join(testerHome, ".bashrc")
+	if err := os.WriteFile(testerBashrc, []byte("# tester bashrc\n"), 0666); err != nil {
+		t.Fatalf("write testerBashrc: %v", err)
+	}
+	if err := os.Chmod(testerBashrc, 0666); err != nil {
+		t.Fatalf("chmod testerBashrc: %v", err)
+	}
+
+	// Negative: 0644 peer .zshrc must be skipped
+	safePeerZshrc := filepath.Join(safePeerHome, ".zshrc")
+	if err := os.WriteFile(safePeerZshrc, []byte("# safe peer zshrc\n"), 0644); err != nil {
+		t.Fatalf("write safePeerZshrc: %v", err)
+	}
+	if err := os.Chmod(safePeerZshrc, 0644); err != nil {
+		t.Fatalf("chmod safePeerZshrc: %v", err)
+	}
+
+	// Negative: non-login account RC must be skipped
+	nologinBashrc := filepath.Join(nologinHome, ".bashrc")
+	if err := os.WriteFile(nologinBashrc, []byte("# svc bashrc\n"), 0666); err != nil {
+		t.Fatalf("write nologinBashrc: %v", err)
+	}
+	if err := os.Chmod(nologinBashrc, 0666); err != nil {
+		t.Fatalf("chmod nologinBashrc: %v", err)
+	}
+
+	passwdContent := strings.Join([]string{
+		"root:x:0:0:root:" + rootHome + ":/bin/bash",
+		"tester:x:" + strconv.Itoa(testUID) + ":" + strconv.Itoa(testGID) + "::" + testerHome + ":/bin/bash",
+		"appuser:x:" + strconv.Itoa(testUID+1) + ":" + strconv.Itoa(testGID+1) + "::" + appUserHome + ":/bin/zsh",
+		"safepeer:x:" + strconv.Itoa(testUID+2) + ":" + strconv.Itoa(testGID+2) + "::" + safePeerHome + ":/bin/zsh",
+		"svc:x:" + strconv.Itoa(testUID+3) + ":" + strconv.Itoa(testGID+3) + "::" + nologinHome + ":/usr/sbin/nologin",
+		"syncer:x:4:65534:sync:/bin:/bin/sync",
+		"halted:x:7:0:halt:/sbin:/sbin/halt",
+		"shut:x:6:0:shutdown:/sbin:/sbin/shutdown",
+		"falsed:x:8:8:false:/var/empty:/bin/false",
+		"emptyhome:x:1099:1099:::/bin/bash",
+		"slashhome:x:1100:1100::/:/bin/bash",
+	}, "\n") + "\n"
+
+	mockPasswd := filepath.Join(tmpDir, "passwd")
+	if err := os.WriteFile(mockPasswd, []byte(passwdContent), 0644); err != nil {
+		t.Fatalf("write mockPasswd: %v", err)
+	}
+
+	res, err := scanShellRCInternal(mockPasswd, "", nil)
+	if err != nil {
+		t.Fatalf("scanShellRCInternal failed: %v", err)
+	}
+
+	byPath := make(map[string]ShellRCResult, len(res))
+	for _, r := range res {
+		byPath[r.Path] = r
+	}
+
+	got, ok := byPath[appUserZshrc]
+	if !ok {
+		t.Fatalf("expected finding for writable peer %s, got %+v", appUserZshrc, res)
+	}
+	if got.RiskLevel != "HIGH" || !got.IsDangerous || got.Reason == "" || got.ExploitHint == "" || got.Remediation == "" || got.ComplianceTag == "" {
+		t.Errorf("unexpected peer ShellRCResult fields: %+v", got)
+	}
+
+	for _, neg := range []string{testerBashrc, safePeerZshrc, nologinBashrc} {
+		if r, flagged := byPath[neg]; flagged {
+			t.Errorf("negative case %s should NOT be flagged, got: %+v", neg, r)
 		}
 	}
 }

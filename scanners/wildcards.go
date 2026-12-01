@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"syscall"
 	"talaria/models"
@@ -16,17 +17,18 @@ type WildcardResult = models.WildcardResult
 
 var vulnerableWildcardCmds = []string{"tar", "rsync", "chmod", "chown", "7z", "zip"}
 
-var wildcardPatterns map[string]*regexp.Regexp
+var reCdDir = regexp.MustCompile(`(?:^|[;&|]\s*)cd\s+([^\s;&|]+)`)
 
-func init() {
-	wildcardPatterns = make(map[string]*regexp.Regexp, len(vulnerableWildcardCmds))
-	for _, vCmd := range vulnerableWildcardCmds {
-		pattern := fmt.Sprintf(`(?:^|[;&|]\s*)%s(?:\s+-[^\s]+)*\s+.*\*`, regexp.QuoteMeta(vCmd))
-		wildcardPatterns[vCmd] = regexp.MustCompile(pattern)
-	}
+var cronWildcardSpecialSchedules = map[string]bool{
+	"@reboot":   true,
+	"@yearly":   true,
+	"@annually": true,
+	"@monthly":  true,
+	"@weekly":   true,
+	"@daily":    true,
+	"@midnight": true,
+	"@hourly":   true,
 }
-
-var reCdDir = regexp.MustCompile(`(?m)^\s*cd\s+([^\s;&|]+)`)
 
 // ScanWildcardInjections audits cron files and systemd service scripts for wildcard injection vulnerabilities.
 func ScanWildcardInjections() ([]WildcardResult, error) {
@@ -107,20 +109,44 @@ func inspectCronOrScriptFile(filePath string, userCtx *UserContext, results *[]W
 			continue
 		}
 
-		// Extract command from crontab line
-		fields := strings.Fields(line)
-		if len(fields) >= 6 {
-			var cmd string
-			// /etc/crontab and /etc/cron.d/* specify a user (e.g. root) at field 6 (index 5)
-			if len(fields) >= 7 && isSystemCron(filePath) {
-				cmd = strings.Join(fields[6:], " ")
-			} else {
-				cmd = strings.Join(fields[5:], " ")
-			}
-
-			checkCommandForWildcard(filePath, cmd, "", userCtx, results, seen)
+		cronUser, cmd, ok := parseCronWildcardEntry(filePath, line)
+		if !ok {
+			continue
 		}
+		if isSameNonRootUser(userCtx, cronUser) {
+			continue
+		}
+
+		checkCommandForWildcard(filePath, cmd, "", userCtx, results, seen)
 	}
+}
+
+func parseCronWildcardEntry(filePath, line string) (cronUser, cmd string, ok bool) {
+	fields := strings.Fields(line)
+	if len(fields) == 0 {
+		return "", "", false
+	}
+
+	if cronWildcardSpecialSchedules[strings.ToLower(fields[0])] {
+		if isSystemCron(filePath) && len(fields) >= 3 {
+			return fields[1], strings.Join(fields[2:], " "), true
+		}
+		if isUserSpoolCron(filePath) && len(fields) >= 2 {
+			return filepath.Base(filePath), strings.Join(fields[1:], " "), true
+		}
+		return "", "", false
+	}
+
+	if len(fields) < 6 {
+		return "", "", false
+	}
+	if len(fields) >= 7 && isSystemCron(filePath) {
+		return fields[5], strings.Join(fields[6:], " "), true
+	}
+	if isUserSpoolCron(filePath) {
+		return filepath.Base(filePath), strings.Join(fields[5:], " "), true
+	}
+	return "", strings.Join(fields[5:], " "), true
 }
 
 func inspectServiceFile(serviceFile string, userCtx *UserContext, results *[]WildcardResult, seen map[string]bool) {
@@ -130,17 +156,47 @@ func inspectServiceFile(serviceFile string, userCtx *UserContext, results *[]Wil
 	}
 	defer file.Close()
 
-	var workingDir string
+	var workingDir, serviceUser string
 	var execCommands []string
+	section := ""
 
 	scanner := newLineScanner(file)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
-		if strings.HasPrefix(line, "WorkingDirectory=") {
-			workingDir = strings.TrimPrefix(line, "WorkingDirectory=")
-		} else if strings.HasPrefix(line, "ExecStart=") {
-			execCommands = append(execCommands, strings.TrimPrefix(line, "ExecStart="))
+		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") {
+			continue
 		}
+		if strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
+			section = strings.TrimSpace(line[1 : len(line)-1])
+			continue
+		}
+		if section != "" && section != "Service" {
+			continue
+		}
+		key, val, hasEq := strings.Cut(line, "=")
+		if !hasEq {
+			continue
+		}
+		key = strings.TrimSpace(key)
+		val = strings.Trim(strings.TrimSpace(val), `"'`)
+		switch key {
+		case "User":
+			serviceUser = val
+		case "WorkingDirectory":
+			if strings.HasPrefix(val, "-/") {
+				val = val[1:]
+			}
+			workingDir = val
+		case "ExecStart":
+			cmd := strings.TrimLeft(val, "-+@!")
+			if cmd != "" {
+				execCommands = append(execCommands, cmd)
+			}
+		}
+	}
+
+	if isSameNonRootUser(userCtx, serviceUser) {
+		return
 	}
 
 	for _, cmd := range execCommands {
@@ -148,8 +204,24 @@ func inspectServiceFile(serviceFile string, userCtx *UserContext, results *[]Wil
 	}
 }
 
+func isSameNonRootUser(userCtx *UserContext, targetUser string) bool {
+	if userCtx == nil || userCtx.UID == 0 || targetUser == "" {
+		return false
+	}
+	return targetUser == userCtx.Username || targetUser == strconv.Itoa(userCtx.UID)
+}
+
 func isSystemCron(path string) bool {
-	return strings.HasPrefix(path, "/etc/cron.d") || path == "/etc/crontab"
+	slashed := filepath.ToSlash(path)
+	return slashed == "/etc/crontab" ||
+		strings.HasPrefix(slashed, "/etc/cron.d/") ||
+		filepath.Base(slashed) == "crontab" ||
+		filepath.Base(filepath.Dir(slashed)) == "cron.d"
+}
+
+func isUserSpoolCron(path string) bool {
+	slashed := filepath.ToSlash(path)
+	return strings.HasPrefix(slashed, "/var/spool/cron/") || strings.Contains(slashed, "/var/spool/cron/")
 }
 
 // checkCommandForWildcard analyzes a command line or references to shell scripts.
@@ -157,7 +229,7 @@ func checkCommandForWildcard(sourceFile, cmd, specifiedWorkingDir string, userCt
 	// First check: does the command itself have a vulnerable wildcard call?
 	for _, vCmd := range vulnerableWildcardCmds {
 		if hasWildcardCall(cmd, vCmd) {
-			evalDir := determineWorkingDir(cmd, specifiedWorkingDir, sourceFile)
+			evalDir := determineWorkingDir(cmd, vCmd, specifiedWorkingDir, sourceFile, userCtx)
 			reportWildcard(sourceFile, "", cmd, vCmd, evalDir, userCtx, results, seen)
 			return
 		}
@@ -242,64 +314,213 @@ func inspectScriptContent(sourceFile, scriptPath, specifiedWorkingDir string, us
 
 		for _, vCmd := range vulnerableWildcardCmds {
 			if hasWildcardCall(line, vCmd) {
-				reportWildcard(sourceFile, scriptPath, line, vCmd, currentWorkingDir, userCtx, results, seen)
+				evalDir := selectWritableWildcardDir(line, vCmd, currentWorkingDir, userCtx)
+				reportWildcard(sourceFile, scriptPath, line, vCmd, evalDir, userCtx, results, seen)
 			}
 		}
 	}
 }
 
-func hasWildcardCall(line, vCmd string) bool {
-	if re, ok := wildcardPatterns[vCmd]; ok {
-		return re.MatchString(line)
-	}
-	pattern := fmt.Sprintf(`(?:^|[;&|]\s*)%s(?:\s+-[^\s]+)*\s+.*\*`, regexp.QuoteMeta(vCmd))
-	matched, _ := regexp.MatchString(pattern, line)
-	return matched
+type wildcardShellToken struct {
+	text            string
+	hasUnquotedStar bool
+	isFlag          bool
 }
 
-func determineWorkingDir(cmd, specifiedWorkingDir, sourceFile string) string {
-	if specifiedWorkingDir != "" {
-		return specifiedWorkingDir
-	}
-	if cdMatch := reCdDir.FindStringSubmatch(cmd); len(cdMatch) > 1 {
-		targetDir := strings.Trim(cdMatch[1], `"'`)
-		if filepath.IsAbs(targetDir) {
-			return targetDir
+func tokenizeWildcardShellSegments(line string) [][]wildcardShellToken {
+	var segments [][]wildcardShellToken
+	var curSeg []wildcardShellToken
+	var buf strings.Builder
+	var inToken, hasStar, startsWithDash, inSingle, inDouble, escaped bool
+
+	flushToken := func() {
+		if inToken {
+			curSeg = append(curSeg, wildcardShellToken{text: buf.String(), hasUnquotedStar: hasStar, isFlag: startsWithDash})
+			buf.Reset()
+			inToken, hasStar, startsWithDash = false, false, false
 		}
 	}
-	// Fallback to source file directory or /tmp
-	if filepath.IsAbs(sourceFile) {
-		return filepath.Dir(sourceFile)
+	flushSeg := func() {
+		flushToken()
+		if len(curSeg) > 0 {
+			segments = append(segments, curSeg)
+			curSeg = nil
+		}
 	}
-	return "/tmp"
+
+	for i := 0; i < len(line); i++ {
+		ch := line[i]
+		if escaped {
+			buf.WriteByte(ch)
+			escaped = false
+			continue
+		}
+		if inSingle {
+			if ch == '\'' {
+				inSingle = false
+			} else {
+				buf.WriteByte(ch)
+			}
+			continue
+		}
+		if inDouble {
+			if ch == '\\' && i+1 < len(line) {
+				escaped = true
+			} else if ch == '"' {
+				inDouble = false
+			} else {
+				buf.WriteByte(ch)
+			}
+			continue
+		}
+		if ch == '#' && !inToken {
+			break
+		}
+		switch ch {
+		case ' ', '\t', '\r', '\n':
+			flushToken()
+		case ';', '&', '|':
+			flushSeg()
+		case '\\', '\'', '"':
+			inToken = true
+			escaped = ch == '\\'
+			inSingle = ch == '\''
+			inDouble = ch == '"'
+		default:
+			if !inToken {
+				inToken = true
+				startsWithDash = ch == '-'
+			}
+			hasStar = hasStar || ch == '*'
+			buf.WriteByte(ch)
+		}
+	}
+	flushSeg()
+	return segments
+}
+
+func findWildcardArgs(seg []wildcardShellToken, vCmd string) []string {
+	idx := 0
+	for idx < len(seg) && !seg[idx].isFlag && strings.Contains(seg[idx].text, "=") {
+		idx++
+	}
+	if idx >= len(seg) || filepath.Base(seg[idx].text) != vCmd {
+		return nil
+	}
+
+	var args []string
+	pastDoubleDash := false
+	for _, tok := range seg[idx+1:] {
+		if !pastDoubleDash && tok.text == "--" {
+			pastDoubleDash = true
+			continue
+		}
+		if !pastDoubleDash && tok.isFlag {
+			continue
+		}
+		if tok.hasUnquotedStar {
+			args = append(args, tok.text)
+		}
+	}
+	return args
+}
+
+func hasWildcardCall(line, vCmd string) bool {
+	for _, seg := range tokenizeWildcardShellSegments(line) {
+		if len(findWildcardArgs(seg, vCmd)) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func wildcardArgDir(arg, baseDir string) string {
+	idx := strings.IndexAny(arg, "*?[")
+	prefix := arg
+	if idx >= 0 {
+		prefix = arg[:idx]
+	}
+	if !strings.Contains(prefix, "/") {
+		return baseDir
+	}
+	dir := filepath.Dir(prefix)
+	if filepath.IsAbs(dir) {
+		return dir
+	}
+	if baseDir != "" {
+		return filepath.Clean(filepath.Join(baseDir, dir))
+	}
+	return dir
+}
+
+func selectWritableWildcardDir(cmd, vCmd, baseDir string, userCtx *UserContext) string {
+	var candidates []string
+	for _, seg := range tokenizeWildcardShellSegments(cmd) {
+		for _, arg := range findWildcardArgs(seg, vCmd) {
+			candidates = append(candidates, wildcardArgDir(arg, baseDir))
+		}
+	}
+	if len(candidates) == 0 {
+		return baseDir
+	}
+	for _, dir := range candidates {
+		if isDirWritableByUser(dir, userCtx) {
+			return dir
+		}
+	}
+	return candidates[0]
+}
+
+func isDirWritableByUser(dir string, userCtx *UserContext) bool {
+	if userCtx == nil || dir == "" {
+		return false
+	}
+	info, err := os.Stat(dir)
+	if err != nil || !info.IsDir() {
+		return false
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return false
+	}
+	return userCtx.CanWrite(int(stat.Uid), int(stat.Gid), stat.Mode)
+}
+
+func determineWorkingDir(cmd, vCmd, specifiedWorkingDir, sourceFile string, userCtx *UserContext) string {
+	baseDir := specifiedWorkingDir
+	if baseDir == "" {
+		if cdMatch := reCdDir.FindStringSubmatch(cmd); len(cdMatch) > 1 {
+			targetDir := strings.Trim(cdMatch[1], `"'`)
+			if filepath.IsAbs(targetDir) {
+				baseDir = targetDir
+			}
+		}
+	}
+	if baseDir == "" {
+		if filepath.IsAbs(sourceFile) {
+			baseDir = filepath.Dir(sourceFile)
+		} else {
+			baseDir = "/tmp"
+		}
+	}
+	return selectWritableWildcardDir(cmd, vCmd, baseDir, userCtx)
 }
 
 func reportWildcard(sourceFile, scriptPath, cmd, vCmd, workingDir string, userCtx *UserContext, results *[]WildcardResult, seen map[string]bool) {
-	dedup := fmt.Sprintf("%s|%s|%s|%s", sourceFile, scriptPath, vCmd, cmd)
+	isWritable := isDirWritableByUser(workingDir, userCtx)
+	if !isWritable {
+		return
+	}
+
+	dedup := fmt.Sprintf("%s|%s|%s|%s|%s", sourceFile, scriptPath, vCmd, workingDir, cmd)
 	if seen[dedup] {
 		return
 	}
 	seen[dedup] = true
 
-	isWritable := false
-	if userCtx != nil && workingDir != "" {
-		if info, err := os.Stat(workingDir); err == nil {
-			if stat, ok := info.Sys().(*syscall.Stat_t); ok {
-				isWritable = userCtx.CanWrite(int(stat.Uid), int(stat.Gid), stat.Mode)
-			}
-		}
-	}
-
-	riskLevel := "HIGH"
-	if isWritable {
-		riskLevel = "CRITICAL"
-	}
-
+	riskLevel := "CRITICAL"
 	exploitHint := generateExploitHint(vCmd, workingDir)
-	reason := fmt.Sprintf("Executed '%s' with wildcard (*) expansion", vCmd)
-	if isWritable {
-		reason = fmt.Sprintf("Executed '%s' with wildcard (*) inside user-writable directory '%s' (Privilege Escalation via argument injection)", vCmd, workingDir)
-	}
+	reason := fmt.Sprintf("Executed '%s' with wildcard (*) inside user-writable directory '%s' (Privilege Escalation via argument injection)", vCmd, workingDir)
 
 	*results = append(*results, WildcardResult{
 		SourceFile:    sourceFile,

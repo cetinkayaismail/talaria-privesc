@@ -501,8 +501,8 @@ func testProcEnvHostExecution(t *testing.T) {
 		if f.Key == "" {
 			t.Errorf("empty Key for PID %d", f.PID)
 		}
-		if f.RiskLevel != "CRITICAL" {
-			t.Errorf("expected CRITICAL risk level, got %s", f.RiskLevel)
+		if f.RiskLevel != "CRITICAL" && f.RiskLevel != "MEDIUM" {
+			t.Errorf("expected CRITICAL or MEDIUM risk level, got %s", f.RiskLevel)
 		}
 		if f.ComplianceTag != "NIST-SC-28 / DISA-STIG-V-230420" {
 			t.Errorf("expected compliance tag, got %s", f.ComplianceTag)
@@ -804,33 +804,72 @@ func testProcEnvResolveProcDisplayNamePrecedence(t *testing.T) {
 	}
 }
 
-// TestProcEnvUIDFiltering verifies same-UID process skipping for unprivileged users and cross-UID/root detection.
+// TestProcEnvUIDFiltering verifies same-UID MEDIUM risk grading for unprivileged users and CRITICAL cross-UID/root detection.
 func TestProcEnvUIDFiltering(t *testing.T) {
 	withMaskSecrets(t, false)
 	env := []byte("API_KEY=supersecretvalue123\x00")
 	withMockProcSnapshot(t, []ProcProcessEntry{
 		{PID: 901, UID: 1000, Comm: "own-proc", EnvironRaw: env},
 		{PID: 902, UID: 0, Comm: "root-proc", EnvironRaw: env},
-		{PID: 903, UID: 1001, Comm: "other-proc", EnvironRaw: env},
+		{PID: 903, UID: 2000, Comm: "other-proc", EnvironRaw: env},
 		{PID: 904, UID: -1, Comm: "unknown-uid-proc", EnvironRaw: env},
 	})
 
-	t.Run("unprivileged_skips_own_uid_and_reports_others", func(t *testing.T) {
+	t.Run("unprivileged_downgrades_own_uid_to_medium_and_keeps_others_critical", func(t *testing.T) {
 		res, err := scanProcEnvWithContext(nil, &UserContext{UID: 1000})
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if len(res) != 3 {
-			t.Fatalf("expected 3 findings (root, other, unknown UID), got %d: %+v", len(res), res)
+		if len(res) != 4 {
+			t.Fatalf("expected 4 findings (own, root, other, unknown UID), got %d: %+v", len(res), res)
 		}
+		byPID := make(map[int]ProcEnvResult, len(res))
 		for _, r := range res {
-			if r.PID == 901 {
-				t.Errorf("expected own-UID PID 901 to be skipped")
+			byPID[r.PID] = r
+		}
+		own, ok := byPID[901]
+		if !ok {
+			t.Fatalf("expected own-UID PID 901 to be reported, got %+v", res)
+		}
+		if own.RiskLevel != "MEDIUM" || !own.IsDangerous {
+			t.Errorf("expected own-UID PID 901 RiskLevel=MEDIUM, IsDangerous=true; got RiskLevel=%q, IsDangerous=%v", own.RiskLevel, own.IsDangerous)
+		}
+		if !strings.Contains(own.Reason, "current-UID") {
+			t.Errorf("expected own-UID Reason to note current-UID process environment, got %q", own.Reason)
+		}
+		for _, pid := range []int{902, 903, 904} {
+			r, exists := byPID[pid]
+			if !exists {
+				t.Errorf("expected PID %d to be reported", pid)
+				continue
+			}
+			if r.RiskLevel != "CRITICAL" || !r.IsDangerous {
+				t.Errorf("expected PID %d RiskLevel=CRITICAL, IsDangerous=true; got RiskLevel=%q, IsDangerous=%v", pid, r.RiskLevel, r.IsDangerous)
 			}
 		}
 	})
 
-	t.Run("root_reports_all_processes", func(t *testing.T) {
+	t.Run("benign_same_uid_vars_produce_zero_findings", func(t *testing.T) {
+		benignEnv := []byte("DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus\x00COLORTERM=truecolor\x00")
+		withMockProcSnapshot(t, []ProcProcessEntry{
+			{PID: 905, UID: 1000, Comm: "gnome-session", EnvironRaw: benignEnv},
+		})
+		res, err := scanProcEnvWithContext(nil, &UserContext{UID: 1000})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(res) != 0 {
+			t.Fatalf("expected 0 findings for benign same-UID env vars, got %d: %+v", len(res), res)
+		}
+	})
+
+	t.Run("root_reports_all_processes_critical", func(t *testing.T) {
+		withMockProcSnapshot(t, []ProcProcessEntry{
+			{PID: 901, UID: 1000, Comm: "own-proc", EnvironRaw: env},
+			{PID: 902, UID: 0, Comm: "root-proc", EnvironRaw: env},
+			{PID: 903, UID: 2000, Comm: "other-proc", EnvironRaw: env},
+			{PID: 904, UID: -1, Comm: "unknown-uid-proc", EnvironRaw: env},
+		})
 		res, err := scanProcEnvWithContext(nil, &UserContext{UID: 0})
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -838,15 +877,31 @@ func TestProcEnvUIDFiltering(t *testing.T) {
 		if len(res) != 4 {
 			t.Fatalf("expected 4 findings when running as root, got %d", len(res))
 		}
+		for _, r := range res {
+			if r.RiskLevel != "CRITICAL" {
+				t.Errorf("expected CRITICAL as root for PID %d, got %q", r.PID, r.RiskLevel)
+			}
+		}
 	})
 
-	t.Run("nil_user_context_reports_all_processes", func(t *testing.T) {
+	t.Run("nil_user_context_reports_all_processes_critical", func(t *testing.T) {
+		withMockProcSnapshot(t, []ProcProcessEntry{
+			{PID: 901, UID: 1000, Comm: "own-proc", EnvironRaw: env},
+			{PID: 902, UID: 0, Comm: "root-proc", EnvironRaw: env},
+			{PID: 903, UID: 2000, Comm: "other-proc", EnvironRaw: env},
+			{PID: 904, UID: -1, Comm: "unknown-uid-proc", EnvironRaw: env},
+		})
 		res, err := scanProcEnvWithContext(nil, nil)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
 		if len(res) != 4 {
 			t.Fatalf("expected 4 findings when UserContext is nil, got %d", len(res))
+		}
+		for _, r := range res {
+			if r.RiskLevel != "CRITICAL" {
+				t.Errorf("expected CRITICAL with nil UserContext for PID %d, got %q", r.PID, r.RiskLevel)
+			}
 		}
 	})
 
@@ -861,14 +916,22 @@ func TestProcEnvUIDFiltering(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if userCtx.UID == 0 {
-			if len(res) != 2 {
-				t.Fatalf("expected 2 findings as root, got %d", len(res))
-			}
-			return
+		if len(res) != 2 {
+			t.Fatalf("expected 2 findings, got %d: %+v", len(res), res)
 		}
-		if len(res) != 1 || res[0].PID != 911 {
-			t.Fatalf("expected only cross-UID PID 911, got %+v", res)
+		byPID := make(map[int]ProcEnvResult, len(res))
+		for _, r := range res {
+			byPID[r.PID] = r
+		}
+		wantOwnRisk := "MEDIUM"
+		if userCtx.UID == 0 {
+			wantOwnRisk = "CRITICAL"
+		}
+		if byPID[910].RiskLevel != wantOwnRisk {
+			t.Errorf("expected PID 910 RiskLevel=%q, got %q", wantOwnRisk, byPID[910].RiskLevel)
+		}
+		if byPID[911].RiskLevel != "CRITICAL" {
+			t.Errorf("expected cross-UID PID 911 RiskLevel=CRITICAL, got %q", byPID[911].RiskLevel)
 		}
 	})
 }

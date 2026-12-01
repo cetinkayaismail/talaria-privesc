@@ -61,8 +61,8 @@ func buildPositiveCronFixture(t *testing.T, tmpDir string) (string, string, stri
 			"* * * * * root %s\n"+
 			"* * * * * root %s\n"+
 			"0 * * * * root cd /var/www/html && sudo -u root python3 .hidden_backdoor.py\n"+
-			"15 2 * * * root /bin/tar czf /opt/backup.tgz *\n",
-		writableJob, missingJob,
+			"15 2 * * * root /bin/tar czf /opt/backup.tgz %s/*\n",
+		writableJob, missingJob, wdir,
 	)
 
 	cronPath := filepath.Join(tmpDir, "crontab")
@@ -299,12 +299,13 @@ func testCronJobsMalformedLine(t *testing.T) {
 	tmpDir := t.TempDir()
 
 	// Lines with fewer than 6 fields, trailing wrappers, env assignments only, and CRLF endings
+	wildcardCmd := "/bin/tar czf /opt/backup.tgz " + tmpDir + "/*"
 	malformedContent := "* * * * *\n" +
 		"* *\n" +
 		"* * * * * root sudo -u\n" +
 		"ONLY_VAR=123\n" +
 		string([]byte{0x00, 0xff, 0xfe, 0x01, 0x02, '\n'}) +
-		"15 2 * * * root /bin/tar czf /opt/backup.tgz *\r\n"
+		"15 2 * * * root " + wildcardCmd + "\r\n"
 
 	malPath := filepath.Join(tmpDir, "malformed_crontab")
 	if err := os.WriteFile(malPath, []byte(malformedContent), 0644); err != nil {
@@ -323,7 +324,7 @@ func testCronJobsMalformedLine(t *testing.T) {
 	}
 
 	// 2. CRLF line properly parsed as wildcard injection
-	if results[1].Command != "/bin/tar czf /opt/backup.tgz *" || !results[1].IsDangerous || !strings.Contains(results[1].Reason, "Wildcard Injection") {
+	if results[1].Command != wildcardCmd || !results[1].IsDangerous || !strings.Contains(results[1].Reason, "Wildcard Injection") {
 		t.Errorf("unexpected second result: %+v", results[1])
 	}
 }
@@ -333,7 +334,7 @@ func testCronJobsLineLongerThan64KiB(t *testing.T) {
 	tmpDir := t.TempDir()
 
 	hugeComment := "# " + strings.Repeat("A", 70000) + "\n"
-	validCron := "15 2 * * * root /bin/tar czf /opt/backup.tgz *\n"
+	validCron := "15 2 * * * root /bin/tar czf /opt/backup.tgz " + tmpDir + "/*\n"
 	longFilePath := filepath.Join(tmpDir, "long_crontab")
 	if err := os.WriteFile(longFilePath, []byte(hugeComment+validCron), 0644); err != nil {
 		t.Fatalf("failed to write long crontab file: %v", err)
@@ -716,40 +717,135 @@ func TestClassifySuspiciousRootCron(t *testing.T) {
 
 // TestDetectCronWildcardInjection covers wildcard injection triggers and safe boundaries (T3.0.4).
 func TestDetectCronWildcardInjection(t *testing.T) {
+	tmpDir := t.TempDir()
+	rwDir := filepath.Join(tmpDir, "rw_dir")
+	if err := os.Mkdir(rwDir, 0777); err != nil {
+		t.Fatalf("mkdir rwDir: %v", err)
+	}
+	if err := os.Chmod(rwDir, 0777); err != nil {
+		t.Fatalf("chmod rwDir: %v", err)
+	}
+	roDir := filepath.Join(tmpDir, "ro_dir")
+	if err := os.Mkdir(roDir, 0555); err != nil {
+		t.Fatalf("mkdir roDir: %v", err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(roDir, 0755) })
+
+	userCtx := &UserContext{
+		UID:      os.Getuid() + 1,
+		GID:      os.Getgid() + 1,
+		Username: "tester",
+		GIDs:     map[int]bool{os.Getgid() + 1: true},
+	}
+
 	cases := []struct {
 		name        string
 		command     string
+		owner       string
+		isRoot      bool
 		wantFlagged bool
 		wantCmd     string
 	}{
 		{
-			name:        "tar_wildcard",
-			command:     "/bin/tar czf /opt/backup.tgz *",
+			name:        "tar_wildcard_cd_writable",
+			command:     "cd " + rwDir + " && /bin/tar czf /opt/backup.tgz *",
+			owner:       "root",
+			isRoot:      true,
 			wantFlagged: true,
 			wantCmd:     "tar",
 		},
 		{
-			name:        "chown_wildcard",
-			command:     "chown root:root /var/data/*",
+			name:        "chown_wildcard_writable_path",
+			command:     "chown root:root " + rwDir + "/*",
+			owner:       "root",
+			isRoot:      true,
 			wantFlagged: true,
 			wantCmd:     "chown",
 		},
 		{
-			name:        "rsync_wildcard",
-			command:     "rsync -a /srv/src/* /srv/dst/",
+			name:        "rsync_wildcard_writable_path",
+			command:     "rsync -a " + rwDir + "/* /srv/dst/",
+			owner:       "root",
+			isRoot:      true,
 			wantFlagged: true,
 			wantCmd:     "rsync",
 		},
 		{
+			name:        "other_user_writable_dir",
+			command:     "cd " + rwDir + " && /bin/tar czf /tmp/out.tgz *",
+			owner:       "nobody",
+			isRoot:      false,
+			wantFlagged: true,
+			wantCmd:     "tar",
+		},
+		{
+			name:        "neg_cron_wild_root_no_cd",
+			command:     "/bin/tar czf /opt/backup.tgz *",
+			owner:       "root",
+			isRoot:      true,
+			wantFlagged: false,
+		},
+		{
+			name:        "neg_cron_wild_ro_dir",
+			command:     "cd " + roDir + " && /bin/tar czf /opt/backup.tgz *",
+			owner:       "root",
+			isRoot:      true,
+			wantFlagged: false,
+		},
+		{
+			name:        "neg_cron_wild_ro_explicit_path",
+			command:     "chown root:root " + roDir + "/*",
+			owner:       "root",
+			isRoot:      true,
+			wantFlagged: false,
+		},
+		{
+			name:        "neg_single_quoted_star",
+			command:     "cd " + rwDir + " && /bin/tar czf /opt/backup.tgz '*'",
+			owner:       "root",
+			isRoot:      true,
+			wantFlagged: false,
+		},
+		{
+			name:        "neg_double_quoted_star",
+			command:     "cd " + rwDir + " && /bin/tar czf /opt/backup.tgz \"*\"",
+			owner:       "root",
+			isRoot:      true,
+			wantFlagged: false,
+		},
+		{
+			name:        "neg_exclude_flag_wildcard",
+			command:     "cd " + rwDir + " && /bin/tar --exclude=*.log -czf /opt/backup.tgz /var/log/syslog",
+			owner:       "root",
+			isRoot:      true,
+			wantFlagged: false,
+		},
+		{
+			name:        "neg_escaped_star",
+			command:     "cd " + rwDir + " && /bin/tar czf /opt/backup.tgz \\*",
+			owner:       "root",
+			isRoot:      true,
+			wantFlagged: false,
+		},
+		{
+			name:        "neg_same_unpriv_user",
+			command:     "cd " + rwDir + " && /bin/tar czf /tmp/out.tgz *",
+			owner:       "tester",
+			isRoot:      false,
+			wantFlagged: false,
+		},
+		{
 			name:        "benign_tar_without_wildcard",
 			command:     "/bin/tar czf /opt/backup.tgz /var/log/syslog",
+			owner:       "root",
+			isRoot:      true,
 			wantFlagged: false,
 		},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			reason, flagged := detectCronWildcardInjection(tc.command)
+			reason, flagged := detectCronWildcardInjection(tc.command, tc.owner, tc.isRoot, userCtx)
 			if flagged != tc.wantFlagged {
 				t.Fatalf("detectCronWildcardInjection(%q) flagged=%v (reason=%q), want %v",
 					tc.command, flagged, reason, tc.wantFlagged)
@@ -761,7 +857,7 @@ func TestDetectCronWildcardInjection(t *testing.T) {
 	}
 }
 
-// TestParseSystemdExecTargets covers T3.0.1, T3.0.2, T3.0.3, and nil safety for parseSystemdUnitExecTargets.
+// TestParseSystemdExecTargets covers T3.0.1, T3.0.2, T3.0.3, and nil safety for parseSystemdUnitInfo.
 func TestParseSystemdExecTargets(t *testing.T) {
 	t.Run("T3.0.1_ParserFormatsAndEdgeInputs", func(t *testing.T) {
 		cases := []struct {
@@ -803,9 +899,9 @@ func TestParseSystemdExecTargets(t *testing.T) {
 
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
-				got := parseSystemdUnitExecTargets(strings.NewReader(tc.input))
+				_, got := parseSystemdUnitInfo(strings.NewReader(tc.input))
 				if !reflect.DeepEqual(got, tc.want) {
-					t.Errorf("parseSystemdUnitExecTargets(%q) = %#v, want %#v", tc.input, got, tc.want)
+					t.Errorf("parseSystemdUnitInfo(%q) targets = %#v, want %#v", tc.input, got, tc.want)
 				}
 			})
 		}
@@ -815,7 +911,7 @@ func TestParseSystemdExecTargets(t *testing.T) {
 		longComment := "# " + strings.Repeat("A", 70*1024)
 		longExec := "ExecStart=/usr/bin/oversized " + strings.Repeat("--opt=1 ", 9000)
 		input := longComment + "\n" + longExec + "\nExecStartPost=/usr/bin/after_long\n"
-		got := parseSystemdUnitExecTargets(strings.NewReader(input))
+		_, got := parseSystemdUnitInfo(strings.NewReader(input))
 		want := []string{"/usr/bin/oversized", "/usr/bin/after_long"}
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("got %#v, want %#v", got, want)
@@ -824,7 +920,7 @@ func TestParseSystemdExecTargets(t *testing.T) {
 
 	t.Run("T3.0.3_NonUTF8AndNULBytes", func(t *testing.T) {
 		raw := append([]byte{0x00, 0xff, 0xfe, 0x01, '\n'}, []byte("ExecStart=/usr/bin/after_nul\n")...)
-		got := parseSystemdUnitExecTargets(bytes.NewReader(raw))
+		_, got := parseSystemdUnitInfo(bytes.NewReader(raw))
 		want := []string{"/usr/bin/after_nul"}
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("got %#v, want %#v", got, want)
@@ -832,8 +928,8 @@ func TestParseSystemdExecTargets(t *testing.T) {
 	})
 
 	t.Run("nil_reader", func(t *testing.T) {
-		if got := parseSystemdUnitExecTargets(nil); got != nil {
-			t.Fatalf("parseSystemdUnitExecTargets(nil) = %#v, want nil", got)
+		if _, got := parseSystemdUnitInfo(nil); got != nil {
+			t.Fatalf("parseSystemdUnitInfo(nil) targets = %#v, want nil", got)
 		}
 	})
 }
@@ -1281,4 +1377,200 @@ func TestShouldSkipTimerSubdir(t *testing.T) {
 			t.Errorf("shouldSkipTimerSubdir(%q) = %v, want %v", tc.path, got, tc.want)
 		}
 	}
+}
+
+// TestCronFalsePositiveFixes verifies positive and negative boundaries for all 4 cron/systemd FP fixes.
+func TestCronFalsePositiveFixes(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	rwDir := filepath.Join(tmpDir, "rw_dir")
+	if err := os.Mkdir(rwDir, 0777); err != nil {
+		t.Fatalf("mkdir rwDir: %v", err)
+	}
+	if err := os.Chmod(rwDir, 0777); err != nil {
+		t.Fatalf("chmod rwDir: %v", err)
+	}
+
+	roDir := filepath.Join(tmpDir, "ro_dir")
+	if err := os.Mkdir(roDir, 0755); err != nil {
+		t.Fatalf("mkdir roDir: %v", err)
+	}
+	writableScript := filepath.Join(roDir, "writable.sh")
+	if err := os.WriteFile(writableScript, []byte("#!/bin/sh\necho hi\n"), 0777); err != nil {
+		t.Fatalf("write writableScript: %v", err)
+	}
+	if err := os.Chmod(writableScript, 0777); err != nil {
+		t.Fatalf("chmod writableScript: %v", err)
+	}
+	if err := os.Chmod(roDir, 0555); err != nil {
+		t.Fatalf("chmod roDir: %v", err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(roDir, 0755) })
+
+	InitUserContext()
+	origCtx := cachedUserCtx
+	t.Cleanup(func() { cachedUserCtx = origCtx })
+	cachedUserCtx = &UserContext{
+		UID:      os.Getuid() + 1,
+		GID:      os.Getgid() + 1,
+		Username: "tester",
+		GIDs:     map[int]bool{os.Getgid() + 1: true},
+	}
+
+	t.Run("1_WildcardWritableDirGate", func(t *testing.T) {
+		// Negative: neg-cron-wild-root (root cron with * and no cd -> /root not writable)
+		if res := analyzeCronLine("15 2 * * * root /bin/tar czf /opt/backup.tgz *", "/etc/crontab"); res == nil || res.IsDangerous {
+			t.Errorf("neg-cron-wild-root: expected non-dangerous INFO root job, got %+v", res)
+		}
+		// Negative: neg-cron-wild-ro (root cron cd into read-only system dir /etc with *, and explicit roDir/*)
+		if res := analyzeCronLine("15 2 * * * root cd /etc && /bin/tar czf /opt/backup.tgz *", "/etc/crontab"); res == nil || res.IsDangerous {
+			t.Errorf("neg-cron-wild-ro (cd /etc): expected non-dangerous INFO root job, got %+v", res)
+		}
+		if res := analyzeCronLine("15 2 * * * root /bin/tar czf /opt/backup.tgz "+roDir+"/*", "/etc/crontab"); res == nil || res.IsDangerous {
+			t.Errorf("neg-cron-wild-ro (roDir/*): expected non-dangerous INFO root job, got %+v", res)
+		}
+		// Negative: quoted wildcard in writable dir
+		if res := analyzeCronLine("15 2 * * * root /bin/tar czf /opt/backup.tgz '"+rwDir+"/*'", "/etc/crontab"); res == nil || res.IsDangerous {
+			t.Errorf("expected quoted wildcard to be non-dangerous, got %+v", res)
+		}
+		// Positive: unquoted wildcard into writable dir
+		res := analyzeCronLine("15 2 * * * root /bin/tar czf /opt/backup.tgz "+rwDir+"/*", "/etc/crontab")
+		if res == nil || !res.IsDangerous || !strings.Contains(res.Reason, "Wildcard Injection") {
+			t.Errorf("expected CRITICAL Wildcard Injection for writable dir, got %+v", res)
+		}
+	})
+
+	t.Run("2_DotAndRelativeTarget_NegCronQuoted", func(t *testing.T) {
+		// Ensure even with a world-writable CWD, os.Stat(".") is never triggered
+		origWD, err := os.Getwd()
+		if err != nil {
+			t.Fatalf("getwd: %v", err)
+		}
+		if err := os.Chdir(rwDir); err != nil {
+			t.Fatalf("chdir rwDir: %v", err)
+		}
+		t.Cleanup(func() { _ = os.Chdir(origWD) })
+
+		// extractCronTargets must ignore standalone '.' and '..'
+		for _, cmd := range []string{".", "..", "cd /etc && .", `bash -c "."`, `bash -c ".."`} {
+			if tgts := extractCronTargets(cmd); len(tgts) != 0 {
+				t.Errorf("extractCronTargets(%q) = %+v, want empty", cmd, tgts)
+			}
+		}
+
+		// Negative: neg-cron-quoted and bare relative commands must not stat CWD
+		for _, line := range []string{
+			`0 * * * * root bash -c ". /etc/profile && echo ok"`,
+			`0 * * * * root find . -name "*.log"`,
+			`0 * * * * root .`,
+			`0 * * * * root echo hello`,
+		} {
+			res := analyzeCronLine(line, "/etc/crontab")
+			if res == nil || res.IsDangerous {
+				t.Errorf("line %q flagged as dangerous FP: %+v", line, res)
+			}
+		}
+
+		// Positive: bash -c executing writable absolute script IS flagged
+		resAbs := analyzeCronLine(`0 * * * * root bash -c "`+writableScript+`"`, "/etc/crontab")
+		if resAbs == nil || !resAbs.IsDangerous || !strings.Contains(resAbs.Reason, writableScript) {
+			t.Errorf("expected writable script inside bash -c to be flagged, got %+v", resAbs)
+		}
+
+		// Positive: relative script resolved against explicit `cd` into writable dir IS flagged
+		relWritable := filepath.Join(rwDir, "rel_job.py")
+		if err := os.WriteFile(relWritable, []byte("print(1)\n"), 0777); err != nil {
+			t.Fatalf("write relWritable: %v", err)
+		}
+		if err := os.Chmod(relWritable, 0777); err != nil {
+			t.Fatalf("chmod relWritable: %v", err)
+		}
+		resCD := analyzeCronLine("0 * * * * root cd "+rwDir+" && python3 rel_job.py", "/etc/crontab")
+		if resCD == nil || !resCD.IsDangerous {
+			t.Errorf("expected relative script resolved via cd to be flagged, got %+v", resCD)
+		}
+	})
+
+	t.Run("3_FiveFieldUserSpoolCrontabOwner", func(t *testing.T) {
+		testerSpool := "/var/spool/cron/crontabs/tester"
+		aliceSpool := "/var/spool/cron/crontabs/alice"
+		rootSpool := "/var/spool/cron/root"
+
+		// parseCronScheduleAndCommand must derive owner from spool filename for 5-field lines
+		sched, owner, cmd, ok := parseCronScheduleAndCommand(strings.Fields("0 * * * * /home/tester/run.sh --fast"), testerSpool)
+		if !ok || sched != "0 * * * *" || owner != "tester" || cmd != "/home/tester/run.sh --fast" {
+			t.Fatalf("parseCronScheduleAndCommand unexpected: ok=%v sched=%q owner=%q cmd=%q", ok, sched, owner, cmd)
+		}
+
+		// Negative: neg-cron-user (current user's own 5-field spool crontab must not be flagged as root/LPE)
+		if res := analyzeCronLine("0 * * * * "+writableScript, testerSpool); res != nil {
+			t.Errorf("neg-cron-user: expected nil for user's own 5-field spool job, got %+v", res)
+		}
+
+		// Positive: another user's 5-field spool crontab executing writable script IS flagged with correct owner
+		resAlice := analyzeCronLine("0 * * * * "+writableScript, aliceSpool)
+		if resAlice == nil || !resAlice.IsDangerous || resAlice.IsRootJob || resAlice.Owner != "alice" {
+			t.Errorf("expected dangerous finding owned by alice, got %+v", resAlice)
+		}
+
+		// Positive: root's 5-field spool crontab executing writable script IS flagged as root
+		resRoot := analyzeCronLine("0 * * * * "+writableScript, rootSpool)
+		if resRoot == nil || !resRoot.IsDangerous || !resRoot.IsRootJob || resRoot.Owner != "root" {
+			t.Errorf("expected dangerous root finding, got %+v", resRoot)
+		}
+	})
+
+	t.Run("4_SystemdUnitUserCheck", func(t *testing.T) {
+		systemdDir := filepath.Join(tmpDir, "systemd_user_check")
+		if err := os.MkdirAll(systemdDir, 0755); err != nil {
+			t.Fatalf("mkdir systemdDir: %v", err)
+		}
+
+		// parseSystemdUnitInfo defaults User= to root when omitted, and parses User= in [Service]
+		uDefault, _ := parseSystemdUnitInfo(strings.NewReader("[Service]\nExecStart=/bin/true\n"))
+		if uDefault != "root" {
+			t.Errorf("expected default User=root, got %q", uDefault)
+		}
+		uTester, tgts := parseSystemdUnitInfo(strings.NewReader("[Unit]\nDescription=test\n[Service]\nUser=tester\nExecStart=" + writableScript + "\n"))
+		if uTester != "tester" || len(tgts) != 1 || tgts[0] != writableScript {
+			t.Errorf("unexpected parseSystemdUnitInfo: user=%q targets=%v", uTester, tgts)
+		}
+
+		// Negative: neg-unit-user (read-only .service with User=tester executing writable script)
+		negUnit := filepath.Join(systemdDir, "neg-unit-user.service")
+		if err := os.WriteFile(negUnit, []byte("[Service]\nUser=tester\nExecStart="+writableScript+"\n"), 0644); err != nil {
+			t.Fatalf("write negUnit: %v", err)
+		}
+
+		// Positive: read-only .service with User=alice (other user) executing writable script
+		posOtherUnit := filepath.Join(systemdDir, "pos-other-user.service")
+		if err := os.WriteFile(posOtherUnit, []byte("[Service]\nUser=alice\nExecStart="+writableScript+"\n"), 0644); err != nil {
+			t.Fatalf("write posOtherUnit: %v", err)
+		}
+
+		// Positive: read-only .service omitting User= (defaults to root) executing writable script
+		posRootUnit := filepath.Join(systemdDir, "pos-root-default.service")
+		if err := os.WriteFile(posRootUnit, []byte("[Service]\nExecStart="+writableScript+"\n"), 0644); err != nil {
+			t.Fatalf("write posRootUnit: %v", err)
+		}
+
+		results, err := scanSystemdTimersInternal([]string{systemdDir})
+		if err != nil {
+			t.Fatalf("scanSystemdTimersInternal: %v", err)
+		}
+
+		flagged := make(map[string]bool)
+		for _, r := range results {
+			flagged[r.Path] = true
+		}
+		if flagged[negUnit] {
+			t.Errorf("neg-unit-user: service with User=tester should NOT be flagged for writable ExecStart")
+		}
+		if !flagged[posOtherUnit] {
+			t.Errorf("expected service with User=alice and writable ExecStart to be flagged")
+		}
+		if !flagged[posRootUnit] {
+			t.Errorf("expected service defaulting to User=root and writable ExecStart to be flagged")
+		}
+	})
 }

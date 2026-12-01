@@ -497,3 +497,60 @@ func testCloudMetaGoldenJSON(t *testing.T) {
 		t.Fatalf("golden mismatch for %s:\n--- GOT ---\n%s\n--- WANT ---\n%s", goldenPath, gotStr, wantStr)
 	}
 }
+
+func TestCloudInitUserData(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	positivePath := filepath.Join(tmpDir, "user-data.txt")
+	positiveContent := "#cloud-config\nchpasswd:\n  list: |\n    root:SuperSecret123!\n"
+	if err := os.WriteFile(positivePath, []byte(positiveContent), 0644); err != nil {
+		t.Fatalf("write positive fixture: %v", err)
+	}
+
+	benignPath := filepath.Join(tmpDir, "user-data-benign")
+	benignContent := "#cloud-config\npackages: [curl]\n"
+	if err := os.WriteFile(benignPath, []byte(benignContent), 0644); err != nil {
+		t.Fatalf("write benign fixture: %v", err)
+	}
+
+	missingPath := filepath.Join(tmpDir, "does-not-exist")
+
+	noHeaderPath := filepath.Join(tmpDir, "no-header")
+	if err := os.WriteFile(noHeaderPath, []byte("password: SuperSecret123!\n"), 0644); err != nil {
+		t.Fatalf("write no-header fixture: %v", err)
+	}
+
+	cappedPath := filepath.Join(tmpDir, "capped-500")
+	var sb strings.Builder
+	sb.WriteString("#cloud-config\n")
+	for i := 0; i < 505; i++ {
+		sb.WriteString("# benign line\n")
+	}
+	sb.WriteString("chpasswd:\n  list: root:HiddenAfter500\n")
+	if err := os.WriteFile(cappedPath, []byte(sb.String()), 0644); err != nil {
+		t.Fatalf("write capped fixture: %v", err)
+	}
+
+	results := checkCloudInitUserData([]string{positivePath})
+	if len(results) != 1 {
+		t.Fatalf("expected 1 finding for positive user-data.txt, got %d", len(results))
+	}
+	res := results[0]
+	wantReason := fmt.Sprintf("Readable cloud-init user-data %s contains sensitive provisioning directives/credentials", positivePath)
+	if res.Provider != "Cloud-Init" || res.Path != positivePath || res.RiskLevel != "HIGH" || !res.IsDangerous {
+		t.Errorf("unexpected result metadata: %+v", res)
+	}
+	if res.Reason != wantReason {
+		t.Errorf("Reason mismatch: got %q, want %q", res.Reason, wantReason)
+	}
+	if res.TokenSnippet != "" || strings.Contains(res.Reason, "SuperSecret123") {
+		t.Errorf("secret leaked in result: %+v", res)
+	}
+	if res.ExploitHint == "" || res.Remediation == "" || res.ComplianceTag == "" {
+		t.Errorf("expected non-empty ExploitHint, Remediation, ComplianceTag: %+v", res)
+	}
+
+	if got := checkCloudInitUserData([]string{missingPath, benignPath, noHeaderPath, cappedPath}); len(got) != 0 {
+		t.Errorf("expected 0 findings for negative/boundary cases, got %+v", got)
+	}
+}

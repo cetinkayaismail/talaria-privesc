@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
-	"syscall"
 	"testing"
 )
 
@@ -26,62 +25,11 @@ func TestXAuthority(t *testing.T) {
 }
 
 func mirrorScanXAuthority(rootDir string, ctx *UserContext) ([]XAuthorityResult, error) {
-	var results []XAuthorityResult
-	if ctx == nil {
-		ctx = GetUserContext()
+	xauthEnv := ""
+	if rootDir == "/" {
+		xauthEnv = os.Getenv("XAUTHORITY")
 	}
-
-	x11Socket := filepath.Join(rootDir, "tmp/.X11-unix")
-	if _, err := os.Stat(x11Socket); err != nil {
-		return results, nil
-	}
-
-	passwdPath := filepath.Join(rootDir, "etc/passwd")
-	data, err := os.ReadFile(passwdPath)
-	if err != nil {
-		return results, nil
-	}
-
-	for _, line := range strings.Split(string(data), "\n") {
-		parts := strings.Split(strings.TrimSpace(line), ":")
-		if len(parts) < 7 || strings.HasPrefix(line, "#") {
-			continue
-		}
-		username := parts[0]
-		homeDir := parts[5]
-
-		if username == ctx.Username {
-			continue
-		}
-		if !strings.HasPrefix(homeDir, "/home/") && homeDir != "/root" {
-			continue
-		}
-
-		xauthPath := filepath.Join(homeDir, ".Xauthority")
-		actualPath := filepath.Join(rootDir, homeDir, ".Xauthority")
-		info, err := os.Stat(actualPath)
-		if err != nil {
-			continue
-		}
-
-		stat, ok := info.Sys().(*syscall.Stat_t)
-		if !ok {
-			continue
-		}
-
-		if ctx.CanRead(int(stat.Uid), int(stat.Gid), stat.Mode) {
-			results = append(results, XAuthorityResult{
-				Path:          xauthPath,
-				TargetUser:    username,
-				IsDangerous:   true,
-				Reason:        fmt.Sprintf("X11 authority file readable for user '%s'. Enables session hijacking (keylogging, screenshot capture via xwd/xdpyinfo).", username),
-				Remediation:   fmt.Sprintf("chmod 0600 %s", xauthPath),
-				ComplianceTag: "NIST-AC-3 / NIST-SC-28",
-			})
-		}
-	}
-
-	return results, nil
+	return scanXAuthorityInternal(rootDir, ctx, xauthEnv)
 }
 
 func setupXAuthEnv(t *testing.T) string {
@@ -119,7 +67,8 @@ func createXAuthFile(t *testing.T, tmpDir, homeDir string, mode os.FileMode) str
 
 func testXAuthorityPositive(t *testing.T) {
 	t.Run("MultiUser", testXAuthorityPositiveMultiUser)
-	t.Run("OwnerReadable", testXAuthorityPositiveOwnerReadable)
+	t.Run("NoSocketForeignReadable", testXAuthorityPositiveNoSocketForeign)
+	t.Run("XAuthEnvForeignReadable", testXAuthorityPositiveXAuthEnv)
 }
 
 func testXAuthorityPositiveMultiUser(t *testing.T) {
@@ -175,35 +124,97 @@ func testXAuthorityPositiveMultiUser(t *testing.T) {
 	}
 }
 
-func testXAuthorityPositiveOwnerReadable(t *testing.T) {
-	tmpDir := setupXAuthEnv(t)
-	createXAuthFile(t, tmpDir, "/home/victim", 0600)
-	passwd := "victim:x:1001:1001::/home/victim:/bin/bash\n"
-	createXAuthPasswd(t, tmpDir, passwd)
+func testXAuthorityPositiveNoSocketForeign(t *testing.T) {
+	tmpDir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(tmpDir, "etc"), 0755); err != nil {
+		t.Fatalf("failed to create etc dir: %v", err)
+	}
+	createXAuthFile(t, tmpDir, "/home/victim", 0644)
+	createXAuthPasswd(t, tmpDir, "victim:x:1001:1001::/home/victim:/bin/bash\n")
 
 	ctx := &UserContext{
-		UID:      os.Getuid(),
-		GID:      os.Getgid() + 5000,
-		Username: "different_user",
+		UID:      os.Getuid() + 5000,
+		GID:      os.Getgid(),
+		Username: "attacker",
 	}
 
-	results, err := mirrorScanXAuthority(tmpDir, ctx)
+	results, err := scanXAuthorityInternal(tmpDir, ctx, "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if len(results) != 1 {
-		t.Fatalf("expected 1 result for owner-readable check, got %d", len(results))
+		t.Fatalf("expected 1 finding when socket absent and foreign .Xauthority is 0644, got %d: %+v", len(results), results)
 	}
-	if results[0].TargetUser != "victim" || results[0].Path != "/home/victim/.Xauthority" {
-		t.Errorf("unexpected finding: %+v", results[0])
+	r := results[0]
+	if !r.IsDangerous || r.TargetUser != "victim" || r.Path != "/home/victim/.Xauthority" {
+		t.Errorf("unexpected finding: %+v", r)
+	}
+	if !strings.Contains(r.Reason, "/tmp/.X11-unix not present") {
+		t.Errorf("expected socket-absent note in Reason, got: %q", r.Reason)
+	}
+}
+
+func testXAuthorityPositiveXAuthEnv(t *testing.T) {
+	tmpDir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(tmpDir, "etc"), 0755); err != nil {
+		t.Fatalf("failed to create etc dir: %v", err)
+	}
+	if err := os.MkdirAll(filepath.Join(tmpDir, "tmp"), 0755); err != nil {
+		t.Fatalf("failed to create tmp dir: %v", err)
+	}
+	envPath := filepath.Join(tmpDir, "tmp/victim_xauth")
+	if err := os.WriteFile(envPath, []byte("cookie"), 0644); err != nil {
+		t.Fatalf("failed to write env xauth: %v", err)
+	}
+	passwd := fmt.Sprintf("victim:x:%d:%d::/home/victim:/bin/bash\n", os.Getuid(), os.Getgid())
+	createXAuthPasswd(t, tmpDir, passwd)
+
+	ctx := &UserContext{
+		UID:      os.Getuid() + 5000,
+		GID:      os.Getgid() + 5000,
+		Username: "attacker",
+	}
+
+	results, err := scanXAuthorityInternal(tmpDir, ctx, "/tmp/victim_xauth")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(results) != 1 {
+		t.Fatalf("expected 1 finding for foreign $XAUTHORITY, got %d: %+v", len(results), results)
+	}
+	if results[0].Path != "/tmp/victim_xauth" || results[0].TargetUser != "victim" || !results[0].IsDangerous {
+		t.Errorf("unexpected $XAUTHORITY finding: %+v", results[0])
 	}
 }
 
 func testXAuthorityNegativeBoundary(t *testing.T) {
 	t.Run("CurrentUserSkipped", testXAuthorityNegativeCurrentUser)
+	t.Run("OwnUIDSkipped", testXAuthorityNegativeOwnUID)
 	t.Run("NonStandardHomesSkipped", testXAuthorityNegativeNonStandardHomes)
 	t.Run("UnreadablePermissions", testXAuthorityNegativeUnreadable)
 	t.Run("CommentedPasswdLine", testXAuthorityNegativeCommentedPasswd)
+}
+
+func testXAuthorityNegativeOwnUID(t *testing.T) {
+	tmpDir := setupXAuthEnv(t)
+	createXAuthFile(t, tmpDir, "/home/selfuser", 0600)
+	passwd := fmt.Sprintf("selfuser:x:%d:%d::/home/selfuser:/bin/bash\n", os.Getuid(), os.Getgid())
+	createXAuthPasswd(t, tmpDir, passwd)
+
+	// Even if Username differs (e.g. fallback "uid:1000"), own UID .Xauthority (including $XAUTHORITY) must be skipped.
+	ctx := &UserContext{
+		UID:      os.Getuid(),
+		GID:      os.Getgid(),
+		Username: "different_alias",
+	}
+
+	results, err := scanXAuthorityInternal(tmpDir, ctx, "/home/selfuser/.Xauthority")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(results) != 0 {
+		t.Errorf("expected 0 findings for own UID 0600 .Xauthority, got %d: %+v", len(results), results)
+	}
 }
 
 func testXAuthorityNegativeCurrentUser(t *testing.T) {
@@ -319,8 +330,11 @@ func testXAuthorityMissingSocket(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(results) != 0 {
-		t.Errorf("expected 0 results when socket dir missing, got %d", len(results))
+	if len(results) != 1 || !results[0].IsDangerous {
+		t.Fatalf("expected 1 dangerous result when socket dir missing, got %d: %+v", len(results), results)
+	}
+	if !strings.Contains(results[0].Reason, "/tmp/.X11-unix not present") {
+		t.Errorf("expected socket-absent note in Reason, got %q", results[0].Reason)
 	}
 }
 
@@ -642,8 +656,8 @@ func testXAuthoritySocketSymlink(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(results) != 1 {
-		t.Fatalf("expected 1 result with valid socket symlink, got %d", len(results))
+	if len(results) != 1 || strings.Contains(results[0].Reason, "/tmp/.X11-unix not present") {
+		t.Fatalf("expected 1 socket-present result with valid socket symlink, got %+v", results)
 	}
 
 	_ = os.Remove(socketSymlink)
@@ -652,8 +666,8 @@ func testXAuthoritySocketSymlink(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(resultsDangling) != 0 {
-		t.Errorf("expected 0 results with dangling socket symlink, got %d", len(resultsDangling))
+	if len(resultsDangling) != 1 || !strings.Contains(resultsDangling[0].Reason, "/tmp/.X11-unix not present") {
+		t.Errorf("expected 1 socket-absent result with dangling socket symlink, got %+v", resultsDangling)
 	}
 }
 
@@ -772,13 +786,14 @@ func testXAuthorityDACOwnerCheck(t *testing.T) {
 		"owner_blocked:x:1002:1002::/home/owner_blocked:/bin/bash\n"
 	createXAuthPasswd(t, tmpDir, passwd)
 
+	// Files owned by ctx.UID belong to the current user and must be skipped (CanRead owner DAC is covered in UnitDAC).
 	ctx := &UserContext{UID: os.Getuid(), GID: os.Getgid() + 5000, Username: "attacker"}
 	res, err := mirrorScanXAuthority(tmpDir, ctx)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(res) != 1 || res[0].TargetUser != "owner_ok" {
-		t.Fatalf("expected only owner_ok, got: %+v", res)
+	if len(res) != 0 {
+		t.Fatalf("expected 0 findings for own UID files, got: %+v", res)
 	}
 }
 
