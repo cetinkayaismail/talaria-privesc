@@ -9,6 +9,10 @@ import (
 )
 
 func TestScanSnapAudit(t *testing.T) {
+	origOverride := flatpakGlobalOverridePath
+	flatpakGlobalOverridePath = filepath.Join(t.TempDir(), "no-flatpak-global")
+	t.Cleanup(func() { flatpakGlobalOverridePath = origOverride })
+
 	tmpDir := t.TempDir()
 
 	mockConfine := filepath.Join(tmpDir, "snap-confine")

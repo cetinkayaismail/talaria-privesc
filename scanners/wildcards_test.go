@@ -102,6 +102,9 @@ func TestWildcardDirectoryWritabilityBoundary(t *testing.T) {
 	if err := os.Mkdir(writableDir, 0777); err != nil {
 		t.Fatalf("mkdir writable: %v", err)
 	}
+	if err := os.Chmod(writableDir, 0777); err != nil {
+		t.Fatalf("chmod writable: %v", err)
+	}
 	roDir := filepath.Join(tmpDir, "readonly")
 	if err := os.Mkdir(roDir, 0555); err != nil {
 		t.Fatalf("mkdir readonly: %v", err)
@@ -143,6 +146,9 @@ func TestWildcardCronUserOwnership(t *testing.T) {
 	writableDir := filepath.Join(tmpDir, "writable")
 	if err := os.Mkdir(writableDir, 0777); err != nil {
 		t.Fatalf("mkdir writable: %v", err)
+	}
+	if err := os.Chmod(writableDir, 0777); err != nil {
+		t.Fatalf("chmod writable: %v", err)
 	}
 	testerCtx := &UserContext{UID: 1000, GID: 1000, Username: "tester", GIDs: map[int]bool{1000: true}}
 
@@ -195,6 +201,9 @@ func TestWildcardSystemdServiceUser(t *testing.T) {
 	writableDir := filepath.Join(tmpDir, "writable")
 	if err := os.Mkdir(writableDir, 0777); err != nil {
 		t.Fatalf("mkdir writable: %v", err)
+	}
+	if err := os.Chmod(writableDir, 0777); err != nil {
+		t.Fatalf("chmod writable: %v", err)
 	}
 	roDir := filepath.Join(tmpDir, "readonly")
 	if err := os.Mkdir(roDir, 0555); err != nil {

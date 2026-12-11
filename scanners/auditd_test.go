@@ -13,6 +13,14 @@ import (
 
 // TestAuditdAuditor executes characterization tests for scanners/auditd.go (M11 Wave 2).
 func TestAuditdAuditor(t *testing.T) {
+	origRulesDir, origRulesFile := auditRulesDir, auditRulesFile
+	auditRulesDir = filepath.Join(t.TempDir(), "no-rules.d")
+	auditRulesFile = filepath.Join(t.TempDir(), "no-audit.rules")
+	t.Cleanup(func() {
+		auditRulesDir = origRulesDir
+		auditRulesFile = origRulesFile
+	})
+
 	t.Run("T0.5.1_Positive", func(t *testing.T) {
 		testAuditdPositiveDaemons(t)
 		testAuditdPositiveRules(t)
@@ -294,6 +302,14 @@ func testAuditdSymlinks(t *testing.T) {
 }
 
 func testAuditdHostExecution(t *testing.T) {
+	savedDir, savedFile := auditRulesDir, auditRulesFile
+	auditRulesDir = "/etc/audit/rules.d"
+	auditRulesFile = "/etc/audit/audit.rules"
+	defer func() {
+		auditRulesDir = savedDir
+		auditRulesFile = savedFile
+	}()
+
 	hostRules := countAuditRules()
 	if hostRules < 0 {
 		t.Fatalf("countAuditRules returned negative value: %d", hostRules)
@@ -304,13 +320,19 @@ func testAuditdHostExecution(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ScanAuditdAuditor failed on host execution: %v", err)
 	}
-	if len(res) != 1 {
-		t.Fatalf("expected 1 result for auditd, got %d", len(res))
-	}
 
-	item := res[0]
-	if item.DaemonName != "auditd" || item.Status != "ACTIVE" || !item.IsDangerous {
-		t.Fatalf("invalid host execution item fields: %+v", item)
+	var item *AuditdResult
+	for i := range res {
+		if res[i].DaemonName == "auditd" && res[i].Status == "ACTIVE" {
+			item = &res[i]
+			break
+		}
+	}
+	if item == nil {
+		t.Fatalf("expected active auditd daemon result, got %+v", res)
+	}
+	if !item.IsDangerous {
+		t.Fatalf("invalid host execution item fields: %+v", *item)
 	}
 	if item.RuleCount != hostRules {
 		t.Fatalf("expected RuleCount %d, got %d", hostRules, item.RuleCount)

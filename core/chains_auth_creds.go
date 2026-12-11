@@ -341,22 +341,24 @@ func collectCandidateCredentials(report *models.ScanReport) []candidateCred {
 }
 
 func collectPasswordReuseTargetUsers(targetUser string) []string {
-	targetUsers := map[string]bool{"root": true}
-	if targetUser != "" {
-		targetUsers[targetUser] = true
+	prioritized := []string{"root"}
+	if targetUser != "" && targetUser != "root" && targetUser != "nobody" {
+		prioritized = append(prioritized, targetUser)
 	}
+
+	otherMap := make(map[string]bool)
 	for _, u := range scanners.CachedSystemUsers() {
-		if u.Username != "" && u.Username != "nobody" {
-			targetUsers[u.Username] = true
+		if u.Username != "" && u.Username != "nobody" && u.Username != "root" && u.Username != targetUser {
+			otherMap[u.Username] = true
 		}
 	}
 
-	userList := make([]string, 0, len(targetUsers))
-	for u := range targetUsers {
-		userList = append(userList, u)
+	otherUsers := make([]string, 0, len(otherMap))
+	for u := range otherMap {
+		otherUsers = append(otherUsers, u)
 	}
-	sort.Strings(userList)
-	return userList
+	sort.Strings(otherUsers)
+	return append(prioritized, otherUsers...)
 }
 
 func buildPasswordReuseChainResult(targetUser, source string) ChainResult {

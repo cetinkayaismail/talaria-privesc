@@ -298,9 +298,11 @@ func isStatWritable(info os.FileInfo, userCtx *UserContext) bool {
 	return false
 }
 
+var doasConfigPath = "/etc/doas.conf"
+
 func auditDoas() *PackageAuditResult {
 	// Check if doas.conf exists
-	info, err := os.Stat("/etc/doas.conf")
+	info, err := os.Stat(doasConfigPath)
 	if err != nil {
 		return nil // doas not installed or config missing
 	}
@@ -336,7 +338,7 @@ func auditDoas() *PackageAuditResult {
 	}
 
 	// Try to read content to find 'nopass'
-	data, err := os.ReadFile("/etc/doas.conf")
+	data, err := os.ReadFile(doasConfigPath)
 	if err == nil && strings.Contains(string(data), "nopass") {
 		return &PackageAuditResult{
 			Name:          "doas",

@@ -336,12 +336,14 @@ func auditFlatpakOverrides(globalOverridePath string, userCtx *UserContext) []Sn
 	return []SnapAuditResult{buildFlatpakOverrideResult(globalOverridePath, writable, dangerous)}
 }
 
+var flatpakGlobalOverridePath = defaultFlatpakGlobalOverridePath
+
 func scanSnapAuditInternal(confinePaths []string, snapdVer, flatpakVer, snapDir string, checkSUID bool) ([]SnapAuditResult, error) {
 	results := auditSnapConfinePaths(confinePaths, snapdVer, checkSUID)
 	if res, ok := auditFlatpakVersion(flatpakVer); ok {
 		results = append(results, res)
 	}
 	results = append(results, auditSnapDevmodePackages(snapDir)...)
-	results = append(results, auditFlatpakOverrides(defaultFlatpakGlobalOverridePath, GetUserContext())...)
+	results = append(results, auditFlatpakOverrides(flatpakGlobalOverridePath, GetUserContext())...)
 	return results, nil
 }

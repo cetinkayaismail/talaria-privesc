@@ -54,14 +54,19 @@ func ScanAuditdAuditor(procResults []ProcessResult) ([]AuditdResult, error) {
 		})
 	}
 
-	results = append(results, auditAuditdRuleFiles("/etc/audit/rules.d", "/etc/audit/audit.rules", GetUserContext())...)
+	results = append(results, auditAuditdRuleFiles(auditRulesDir, auditRulesFile, GetUserContext())...)
 
 	return results, nil
 }
 
+var (
+	auditRulesDir  = "/etc/audit/rules.d"
+	auditRulesFile = "/etc/audit/audit.rules"
+)
+
 func countAuditRules() int {
 	count := 0
-	ruleDir := "/etc/audit/rules.d"
+	ruleDir := auditRulesDir
 	parsedFiles := make(map[string]bool)
 
 	// 1. Audit rules in /etc/audit/rules.d/ (RHEL 7/8/9, Debian 10+)
@@ -77,7 +82,7 @@ func countAuditRules() int {
 	}
 
 	// 2. Direct /etc/audit/audit.rules fallback (older RHEL/CentOS or systems without rules.d)
-	directRules := "/etc/audit/audit.rules"
+	directRules := auditRulesFile
 	if !parsedFiles[directRules] {
 		count += parseRuleFile(directRules)
 	}

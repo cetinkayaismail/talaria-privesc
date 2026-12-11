@@ -14,6 +14,10 @@ import (
 
 // TestPackages executes characterization tests for scanners/packages.go (M11 Wave 2).
 func TestPackages(t *testing.T) {
+	origDoas := doasConfigPath
+	doasConfigPath = filepath.Join(t.TempDir(), "no-doas.conf")
+	t.Cleanup(func() { doasConfigPath = origDoas })
+
 	t.Run("T0.5.1_Positive", testPackagesPositive)
 	t.Run("T0.5.2_NegativeBoundary", testPackagesNegativeBoundary)
 	t.Run("T0.5.3_EmptyMissing", testPackagesEmptyMissing)
@@ -602,6 +606,10 @@ func testPackagesSymlinks(t *testing.T) {
 }
 
 func testPackagesHostExecution(t *testing.T) {
+	savedDoas := doasConfigPath
+	doasConfigPath = "/etc/doas.conf"
+	defer func() { doasConfigPath = savedDoas }()
+
 	origMask := AuditCfg.MaskSecrets
 	defer func() { AuditCfg.MaskSecrets = origMask }()
 

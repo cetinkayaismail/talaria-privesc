@@ -49,10 +49,16 @@ func buildPositiveCronFixture(t *testing.T, tmpDir string) (string, string, stri
 	if err := os.WriteFile(writableJob, []byte("#!/bin/sh\necho pwn\n"), 0777); err != nil {
 		t.Fatalf("failed to create writable job: %v", err)
 	}
+	if err := os.Chmod(writableJob, 0777); err != nil {
+		t.Fatalf("failed to chmod writable job: %v", err)
+	}
 
 	wdir := filepath.Join(tmpDir, "wdir")
 	if err := os.Mkdir(wdir, 0777); err != nil {
 		t.Fatalf("failed to create writable target dir: %v", err)
+	}
+	if err := os.Chmod(wdir, 0777); err != nil {
+		t.Fatalf("failed to chmod writable target dir: %v", err)
 	}
 	missingJob := filepath.Join(wdir, "missing_job.sh")
 
@@ -68,6 +74,9 @@ func buildPositiveCronFixture(t *testing.T, tmpDir string) (string, string, stri
 	cronPath := filepath.Join(tmpDir, "crontab")
 	if err := os.WriteFile(cronPath, []byte(cronContent), 0666); err != nil {
 		t.Fatalf("failed to create crontab file: %v", err)
+	}
+	if err := os.Chmod(cronPath, 0666); err != nil {
+		t.Fatalf("failed to chmod crontab file: %v", err)
 	}
 
 	return cronPath, writableJob, wdir
@@ -220,6 +229,9 @@ func testCronJobsNegativeBoundary(t *testing.T) {
 	if err := os.WriteFile(commentPath, []byte(commentContent), 0666); err != nil {
 		t.Fatalf("failed to write comment fixture: %v", err)
 	}
+	if err := os.Chmod(commentPath, 0666); err != nil {
+		t.Fatalf("failed to chmod comment fixture: %v", err)
+	}
 	if res := parseFile(commentPath); len(res) != 0 {
 		t.Errorf("expected 0 findings for commented crontab, got %d: %+v", len(res), res)
 	}
@@ -229,6 +241,9 @@ func testCronJobsNegativeBoundary(t *testing.T) {
 	safeEnvPath := filepath.Join(tmpDir, "safe_env_crontab")
 	if err := os.WriteFile(safeEnvPath, []byte(safeEnvContent), 0666); err != nil {
 		t.Fatalf("failed to write safe env fixture: %v", err)
+	}
+	if err := os.Chmod(safeEnvPath, 0666); err != nil {
+		t.Fatalf("failed to chmod safe env fixture: %v", err)
 	}
 	if res := parseFile(safeEnvPath); len(res) != 0 {
 		t.Errorf("expected 0 findings for safe env crontab, got %d: %+v", len(res), res)
@@ -1398,6 +1413,9 @@ func TestCronFalsePositiveFixes(t *testing.T) {
 	writableScript := filepath.Join(roDir, "writable.sh")
 	if err := os.WriteFile(writableScript, []byte("#!/bin/sh\necho hi\n"), 0777); err != nil {
 		t.Fatalf("write writableScript: %v", err)
+	}
+	if err := os.Chmod(writableScript, 0777); err != nil {
+		t.Fatalf("chmod writableScript: %v", err)
 	}
 	if err := os.Chmod(writableScript, 0777); err != nil {
 		t.Fatalf("chmod writableScript: %v", err)

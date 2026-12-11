@@ -65,12 +65,14 @@ func ScanCloudAndContainerMetadata() ([]CloudMetaResult, error) {
 	checkIMDSEndpoints(&results)
 
 	// 4. Cloud-Init User-Data Provisioning Files
-	results = append(results, checkCloudInitUserData([]string{
-		"/var/lib/cloud/instance/user-data.txt",
-		"/var/lib/cloud/instance/user-data",
-	})...)
+	results = append(results, checkCloudInitUserData(cloudInitUserDataPaths)...)
 
 	return results, nil
+}
+
+var cloudInitUserDataPaths = []string{
+	"/var/lib/cloud/instance/user-data.txt",
+	"/var/lib/cloud/instance/user-data",
 }
 
 var cloudInitSensitiveDirectives = []string{
