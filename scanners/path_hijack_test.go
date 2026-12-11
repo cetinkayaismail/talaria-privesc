@@ -235,13 +235,22 @@ func testPathHijackNegativeLookalikeDirs(t *testing.T) {
 	wDir := createWritableDir(t, filepath.Join(tmpDir, "w_after_local"))
 
 	// /usr/local/bin must NOT flip seenSecurePath; wDir must remain IsDangerous: true
+	// (host /usr/local/bin may itself be writable on CI runners, so locate wDir specifically).
 	t.Setenv("PATH", "/usr/local/bin:"+wDir)
 	results, err := ScanPATH()
 	if err != nil {
 		t.Fatalf("unexpected ScanPATH error: %v", err)
 	}
-	if len(results) != 1 || !results[0].IsDangerous {
-		t.Fatalf("expected /usr/local/bin NOT to be treated as secure sentinel: %+v", results)
+	var foundW, wDangerous bool
+	for i := range results {
+		if results[i].Directory == wDir {
+			foundW = true
+			wDangerous = results[i].IsDangerous
+			break
+		}
+	}
+	if !foundW || !wDangerous {
+		t.Fatalf("expected /usr/local/bin NOT to be treated as secure sentinel for %s: %+v", wDir, results)
 	}
 
 	// Subdirectory named 'bin' and parent '..' are not '.' or empty

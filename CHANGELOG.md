@@ -7,6 +7,15 @@ This release introduces 16 major improvements including: a completely modernized
 
 ## Detailed Changes
 
+### #265 — Writable `/usr/local/bin` Tolerance in `TestPathHijack` (`scanners/path_hijack_test.go`)
+**Impact:** 🔧 Fixes `TestPathHijack/T0.5.2_NegativeBoundary/LookalikeDirs` on CI runners where `/usr/local/bin` is writable by the runner user
+
+- **`scanners/path_hijack_test.go` (`testPathHijackNegativeLookalikeDirs`):** Updated the `/usr/local/bin:wDir` assertion to locate `wDir` in `results` and verify `IsDangerous == true` instead of assuming `len(results) == 1` (since `/usr/local/bin` itself is writable on GitHub Actions `ubuntu-latest` runners).
+
+**Files changed:** `CHANGELOG.md`, `scanners/path_hijack_test.go`
+
+---
+
 ### #264 — Ubuntu CI `umask`/UID & Host-Path Test Isolation (`scanners/*`, `core/chains_auth_creds.go`, `internal/testutil/perf_gate_test.go`)
 **Impact:** 🔧 Resolves `ubuntu-latest` (`runner` UID `1001`, `umask 0022`) test failures and eliminates host-state leakage in unit/golden tests
 
