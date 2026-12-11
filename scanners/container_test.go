@@ -1001,11 +1001,11 @@ func TestScanContainerInternalE2E(t *testing.T) {
 		}
 
 		wantVectors := map[string]bool{
-			"Container Detected: Docker":             false,
-			"Privileged Container":                   false,
-			"Docker Socket in Container":             false,
-			"Host PID Namespace":                     false,
-			"Writable /proc/sysrq-trigger":           false,
+			"Container Detected: Docker":               false,
+			"Privileged Container":                     false,
+			"Docker Socket in Container":               false,
+			"Host PID Namespace":                       false,
+			"Writable /proc/sysrq-trigger":             false,
 			"Sensitive Host Path Mounted: /etc/shadow": false,
 		}
 		for _, r := range res {

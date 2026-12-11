@@ -20,9 +20,9 @@ type Config struct {
 	AuditMode         bool
 	ShowUI            bool
 	NoColor           bool
-	QuietMode         bool   // Phase 4: Suppress interactive banners for CI/CD pipelines
-	DeepELF           bool   // Deep ELF string analysis & PATH hijack auditing on custom SUID binaries
-	IncludeKernelCVEs bool   // Include active kernel CVE alerts in audit/compliance mode
+	QuietMode         bool // Phase 4: Suppress interactive banners for CI/CD pipelines
+	DeepELF           bool // Deep ELF string analysis & PATH hijack auditing on custom SUID binaries
+	IncludeKernelCVEs bool // Include active kernel CVE alerts in audit/compliance mode
 }
 
 // ParseFlags registers and parses all command-line arguments.

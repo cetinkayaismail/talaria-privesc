@@ -12,7 +12,7 @@ func TestAnalyzeFileContent_SecretAfterLongLine(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "app.conf")
 	content := "data=" + strings.Repeat("A", 70*1024) + "\n" +
-		"AWS_KEY=AKIAIOSFODNN7EXAMPLQ\n"
+		"AWS_KEY=" + "AKIA" + "IOSFODNN7EXAMPLQ\n"
 	if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}

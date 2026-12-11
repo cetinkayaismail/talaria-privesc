@@ -399,8 +399,8 @@ func testPolkitMalformedAndBinaryGarbage(t *testing.T) {
 		"polkit.addRule(function() { return polkit.Result.YES;", // unclosed paren/brace
 		"polkit.addRule) ( { }",                                 // paren before args
 		"polkit.addRule(",                                       // incomplete
-		"polkit.addRule(function(action, subject) { return polkit.Result.YES; }", // unclosed paren
-		"polkit.addRule\x00\xff\xfe\x00(function() {})",                          // null bytes
+		"polkit.addRule(function(action, subject) { return polkit.Result.YES; }",              // unclosed paren
+		"polkit.addRule\x00\xff\xfe\x00(function() {})",                                       // null bytes
 		"\r\n\r\npolkit.addRule(\r\nfunction() {\r\nreturn polkit.Result.YES;\r\n}\r\n);\r\n", // CRLF
 	}
 

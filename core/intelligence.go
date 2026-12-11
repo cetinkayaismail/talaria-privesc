@@ -520,10 +520,6 @@ func assessDefenses(targetPath string) DefenseStatus {
 	return status
 }
 
-
-
-
-
 var knownInterpreters = map[string]bool{
 	"bash": true, "sh": true, "dash": true, "zsh": true,
 	"python": true, "python2": true, "python3": true,
@@ -695,4 +691,3 @@ func checkDefenseMechanisms(targetPath string) bool {
 
 	return false
 }
-

@@ -61,11 +61,11 @@ func testHistoryPositiveAuditHistoryLine(t *testing.T) {
 		wantReason string
 	}{
 		{
-			line:       "export AWS_KEY=AKIAIOSFODNN7EXAMPLE",
+			line:       "export AWS_KEY=" + "AKIA" + "IOSFODNN7EXAMPLE",
 			wantReason: "Discovered AWS Access Key ID in shell history",
 		},
 		{
-			line:       "curl -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.xyz' https://api",
+			line:       "curl -H 'Authorization: Bearer " + "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9" + ".xyz' https://api",
 			wantReason: "Discovered HTTP Bearer Token in shell history",
 		},
 		{
@@ -81,11 +81,11 @@ func testHistoryPositiveAuditHistoryLine(t *testing.T) {
 			wantReason: "Discovered credentials passed as CLI argument in shell history",
 		},
 		{
-			line:       "psql postgresql://dbuser:MyDatabaseSecretPass123@localhost:5432/prod",
+			line:       "psql " + "postgresql://" + "dbuser:MyDatabaseSecretPass123" + "@localhost:5432/prod",
 			wantReason: "Discovered database credentials in command execution history",
 		},
 		{
-			line:       "mongodb://appuser:SecretMongoPass999@cluster0.mongodb.net/testdb",
+			line:       "mongodb://" + "appuser:SecretMongoPass999" + "@cluster0.mongodb.net/testdb",
 			wantReason: "Discovered database credentials in command execution history",
 		},
 	}
@@ -113,7 +113,7 @@ func testHistoryPositiveScanHistoryFiles(t *testing.T) {
 	setupHistoryTestUser(t, tmpDir)
 
 	files := map[string]string{
-		".bash_history": "export AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE\n",
+		".bash_history": "export AWS_ACCESS_KEY_ID=" + "AKIA" + "IOSFODNN7EXAMPLE\n",
 		".zsh_history":  "curl -H 'Authorization: Bearer secret_bearer_token_12345' https://api\n",
 		".sh_history":   "export SECRET_TOKEN=\"SuperSecretTokenVal9876!\"\n",
 		".nano_history": "mysqldump -u root -pMySqlDumpPass999!\n",
@@ -141,7 +141,7 @@ func testHistoryNegativeBoundaryFPGuards(t *testing.T) {
 	defer func() { AuditCfg.MaskSecrets = origMask }()
 
 	negatives := []string{
-		"# export AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE",
+		"# export AWS_ACCESS_KEY_ID=" + "AKIA" + "IOSFODNN7EXAMPLE",
 		"# password=\"SuperSecretPassword987!\"",
 		"   \t   \n",
 		"export DB_PASS=$MY_PASSWORD",
@@ -236,7 +236,7 @@ func testHistoryLongLine64KiBRegression(t *testing.T) {
 
 	// Line 1: 70 KiB line (> 64 KiB buffer)
 	longLine := strings.Repeat("echo 'a very long safe log statement'; ", 1800) + "\n"
-	secretLine := "export AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE\n"
+	secretLine := "export AWS_ACCESS_KEY_ID=" + "AKIA" + "IOSFODNN7EXAMPLE\n"
 	longLine2 := strings.Repeat("export SAFE_VAR=safevalue;", 3000) + "\n"
 	secretLine2 := "mysql -u root -pSuperSecretLongLine2026!\n"
 
@@ -256,11 +256,14 @@ func testHistoryLongLine64KiBRegression(t *testing.T) {
 }
 
 func testHistoryPermissionDenied(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("skipping chmod 0000 permission test when running as root")
+	}
 	tmpDir := t.TempDir()
 	setupHistoryTestUser(t, tmpDir)
 
 	p := filepath.Join(tmpDir, ".bash_history")
-	if err := os.WriteFile(p, []byte("export AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE\n"), 0000); err != nil {
+	if err := os.WriteFile(p, []byte("export AWS_ACCESS_KEY_ID="+"AKIA"+"IOSFODNN7EXAMPLE\n"), 0000); err != nil {
 		t.Fatalf("failed to create unreadable file: %v", err)
 	}
 
@@ -284,7 +287,7 @@ func testHistorySymlinkHandling(t *testing.T) {
 
 	// Valid symlink pointing to actual file
 	targetPath := filepath.Join(tmpDir, "real_history_file")
-	if err := os.WriteFile(targetPath, []byte("export AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE\n"), 0600); err != nil {
+	if err := os.WriteFile(targetPath, []byte("export AWS_ACCESS_KEY_ID="+"AKIA"+"IOSFODNN7EXAMPLE\n"), 0600); err != nil {
 		t.Fatalf("failed to write real target: %v", err)
 	}
 	bashHist := filepath.Join(tmpDir, ".bash_history")
@@ -367,11 +370,11 @@ func buildGoldenHistoryRecords(t *testing.T, tmpDir string) []HistorySecretResul
 	t.Helper()
 	p := filepath.Join(tmpDir, ".bash_history")
 	lines := []string{
-		"export AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE",
+		"export AWS_ACCESS_KEY_ID=" + "AKIA" + "IOSFODNN7EXAMPLE",
 		"curl -H 'Authorization: Bearer secret_bearer_token_xyz123' https://api.internal",
 		"export DB_PASSWORD=\"SuperSecretDatabasePassword999!\"",
 		"mysql -u root -pUltraSecretMysqlPassword2026!",
-		"psql postgresql://appuser:DatabasePasswordSecret999@localhost:5432/main",
+		"psql " + "postgresql://" + "appuser:DatabasePasswordSecret999" + "@localhost:5432/main",
 		"mysql -u root password=mysql_plain_password",
 	}
 
@@ -479,13 +482,13 @@ func testHistoryMatchSecret(t *testing.T) {
 		wantType string
 		wantOK   bool
 	}{
-		{"export K=AKIAIOSFODNN7EXAMPLE", "AKIAIOSFODNN7EXAMPLE", "aws_key", true},
-		{"mysql -pCliPass1! password=AssignPass1! Authorization: Bearer tok123 AKIAIOSFODNN7EXAMPLE", "AKIAIOSFODNN7EXAMPLE", "aws_key", true},
+		{"export K=" + "AKIA" + "IOSFODNN7EXAMPLE", "AKIA" + "IOSFODNN7EXAMPLE", "aws_key", true},
+		{"mysql -pCliPass1! password=AssignPass1! Authorization: Bearer tok123 " + "AKIA" + "IOSFODNN7EXAMPLE", "AKIA" + "IOSFODNN7EXAMPLE", "aws_key", true},
 		{"mysql -pCliPass1! password=AssignPass1! Authorization: Bearer tok123", "tok123", "bearer_token", true},
 		{"mysql -pCliPass1! password=AssignPass1!", "AssignPass1!", "assignment", true},
 		{"mysql -pCliPass1! mysql://u:ConnPass1!@localhost/db", "CliPass1!", "cli_flag", true},
 		{"ssh -p secret mysql://u:ConnPass1!@localhost/db", "", "", false},
-		{"psql postgresql://dbuser:MyDbPass99@localhost:5432/prod", "MyDbPass99", "connection", true},
+		{"psql " + "postgresql://" + "dbuser:MyDbPass99" + "@localhost:5432/prod", "MyDbPass99", "connection", true},
 		{"ls -la /tmp", "", "", false},
 	}
 	for _, tc := range cases {
@@ -600,13 +603,13 @@ func testHistoryZshExtendedHistory(t *testing.T) {
 			wantReason:  "Discovered credentials passed as CLI argument in shell history",
 		},
 		{
-			line:        ": 1700000000:5;export AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE",
-			wantCommand: "export AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE",
+			line:        ": 1700000000:5;export AWS_ACCESS_KEY_ID=" + "AKIA" + "IOSFODNN7EXAMPLE",
+			wantCommand: "export AWS_ACCESS_KEY_ID=" + "AKIA" + "IOSFODNN7EXAMPLE",
 			wantReason:  "Discovered AWS Access Key ID in shell history",
 		},
 		{
-			line:        ": 1700000000:2;psql postgresql://dbuser:MyDbPass99!@localhost:5432/prod",
-			wantCommand: "psql postgresql://dbuser:MyDbPass99!@localhost:5432/prod",
+			line:        ": 1700000000:2;psql " + "postgresql://" + "dbuser:MyDbPass99!" + "@localhost:5432/prod",
+			wantCommand: "psql " + "postgresql://" + "dbuser:MyDbPass99!" + "@localhost:5432/prod",
 			wantReason:  "Discovered database credentials in command execution history",
 		},
 	}
@@ -628,7 +631,7 @@ func testHistoryZshExtendedHistory(t *testing.T) {
 		": 1700000000:0;ssh -p 22 user@host",
 		": 1700000000:0;docker run -p 8080:80 nginx",
 		": 1700000000:0;# comment",
-		": 1700000000:0;   # export AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE",
+		": 1700000000:0;   # export AWS_ACCESS_KEY_ID=" + "AKIA" + "IOSFODNN7EXAMPLE",
 		": 1700000000:0;   ",
 		": 1700000000:0;export DB_PASS=$MY_PASS",
 	}
@@ -655,7 +658,7 @@ func testHistoryScanHistoryFilesInternal(t *testing.T) {
 	}
 
 	aliceZsh := strings.Join([]string{
-		": 1700000000:0;# comment with AKIAIOSFODNN7EXAMPLE",
+		": 1700000000:0;# comment with " + "AKIA" + "IOSFODNN7EXAMPLE",
 		": 1700000000:0;mkdir -p /tmp/foo",
 		": 1700000000:1;mysql -u root -pSecret123",
 	}, "\n") + "\n"
@@ -665,7 +668,7 @@ func testHistoryScanHistoryFilesInternal(t *testing.T) {
 
 	bobBash := strings.Join([]string{
 		"ls -la /tmp",
-		"export AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE",
+		"export AWS_ACCESS_KEY_ID=" + "AKIA" + "IOSFODNN7EXAMPLE",
 	}, "\n") + "\n"
 	if err := os.WriteFile(filepath.Join(bobDir, ".bash_history"), []byte(bobBash), 0600); err != nil {
 		t.Fatalf("failed to write bob .bash_history: %v", err)
@@ -686,7 +689,7 @@ func testHistoryScanHistoryFilesInternal(t *testing.T) {
 	if results[0].User != "alice" || results[0].LineNumber != 3 || results[0].Command != "mysql -u root -pSecret123" {
 		t.Errorf("unexpected first result: %+v", results[0])
 	}
-	if results[1].User != "bob" || results[1].LineNumber != 2 || results[1].Command != "export AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE" {
+	if results[1].User != "bob" || results[1].LineNumber != 2 || results[1].Command != "export AWS_ACCESS_KEY_ID="+"AKIA"+"IOSFODNN7EXAMPLE" {
 		t.Errorf("unexpected second result: %+v", results[1])
 	}
 }

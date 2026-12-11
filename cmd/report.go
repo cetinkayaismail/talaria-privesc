@@ -125,4 +125,3 @@ func writeTextReportSummaryCounts(sb *strings.Builder, report *models.ScanReport
 		len(report.SudoersDropin), len(report.ShellRC), len(report.AtJobs), len(report.Fstab),
 		len(report.SnapAudit), len(report.GitHooks), len(report.Xinetd)))
 }
-

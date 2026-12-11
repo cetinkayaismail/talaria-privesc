@@ -51,7 +51,6 @@ func backupAndRestoreSysctlChecks(t *testing.T) {
 	})
 }
 
-
 func redirectSysctlChecks(t *testing.T, values map[string]string) string {
 	t.Helper()
 	backupAndRestoreSysctlChecks(t)

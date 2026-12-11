@@ -70,4 +70,3 @@ func TestT0_1_3_RenderEmptyVsNilSlices(t *testing.T) {
 		t.Errorf("T0.1.3: JSON differs between nil slices and empty slices")
 	}
 }
-

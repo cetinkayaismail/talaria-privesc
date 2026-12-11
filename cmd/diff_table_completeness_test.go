@@ -490,4 +490,3 @@ func legacyCoreSpecialSection(r *models.ScanReport, name string, countRisk func(
 	}
 	return c, h, m
 }
-

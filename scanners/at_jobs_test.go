@@ -271,9 +271,9 @@ func TestClassifyAtAccessControl(t *testing.T) {
 			wantHit: false,
 		},
 		{
-			name:      "T3.1.A9_NeitherAllowNorDeny",
-			ctx:       userCtx,
-			wantHit:   false,
+			name:    "T3.1.A9_NeitherAllowNorDeny",
+			ctx:     userCtx,
+			wantHit: false,
 		},
 		{
 			name:      "T3.1.A9_OnlyDeny_UserNotListed",

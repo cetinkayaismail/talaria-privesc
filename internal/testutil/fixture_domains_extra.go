@@ -180,9 +180,9 @@ func populateContainers(r *models.ScanReport) {
 	r.DBusPolicy = []scanners.DBusPolicyResult{{
 		ConfigFile: "/etc/dbus-1/system.d/org.custom.conf", ServiceName: "org.custom.Admin",
 		RiskLevel: "CRITICAL", IsDangerous: true, ServiceRunning: true,
-		AllowRules: []string{"<allow send_destination=\"org.custom.Admin\"/>"},
+		AllowRules:  []string{"<allow send_destination=\"org.custom.Admin\"/>"},
 		ExploitHint: "dbus-send --system --dest=org.custom.Admin", CVENote: "Unrestricted D-Bus allow rule",
-		Reason: "Wildcard D-Bus policy allows any local user to invoke root methods",
+		Reason:      "Wildcard D-Bus policy allows any local user to invoke root methods",
 		Remediation: "Restrict D-Bus policy context to root", ComplianceTag: "CIS-2.2.1",
 	}}
 	r.SubUIDResults = []scanners.SubUIDResult{{

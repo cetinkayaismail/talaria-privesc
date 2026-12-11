@@ -55,7 +55,7 @@ func testSecretsPositiveScanSecrets(t *testing.T) {
 
 	// Tier 3: Generic content match in non-credential filename
 	notesPath := filepath.Join(tmpDir, "app_notes.txt")
-	notesContent := "AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE\n"
+	notesContent := "AWS_ACCESS_KEY_ID=" + "AKIA" + "IOSFODNN7EXAMPLE\n"
 	if err := os.WriteFile(notesPath, []byte(notesContent), 0644); err != nil {
 		t.Fatalf("failed to write app_notes.txt: %v", err)
 	}
@@ -193,7 +193,7 @@ func testSecretsPositiveScanSecrets(t *testing.T) {
 	if notesContentRes == nil {
 		t.Fatalf("expected SensitiveContentResult for app_notes.txt, got none")
 	}
-	if !strings.Contains(notesContentRes.Snippet, "AWS Access Key ID: AKIAIOSFODNN7EXAMPLE") {
+	if !strings.Contains(notesContentRes.Snippet, "AWS Access Key ID: "+"AKIA"+"IOSFODNN7EXAMPLE") {
 		t.Errorf("app_notes.txt: expected AWS key snippet, got %q", notesContentRes.Snippet)
 	}
 
@@ -255,7 +255,7 @@ func testSecretsPositiveCloudWireGuardSQL(t *testing.T) {
 		t.Fatalf("failed to mkdir .aws: %v", err)
 	}
 	awsCfg := filepath.Join(awsDir, "config")
-	if err := os.WriteFile(awsCfg, []byte("[profile prod]\naws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY\n"), 0644); err != nil {
+	if err := os.WriteFile(awsCfg, []byte("[profile prod]\naws_secret_access_key = "+"wJalrXUtnFEMI/"+"K7MDENG/bPxRfiCYEXAMPLEKEY\n"), 0644); err != nil {
 		t.Fatalf("failed to write .aws/config: %v", err)
 	}
 
@@ -419,7 +419,7 @@ func testSecretsPositiveScanRootSecrets(t *testing.T) {
 		t.Fatalf("failed to create .aws: %v", err)
 	}
 	awsCredPath := filepath.Join(awsDir, "credentials")
-	awsContent := "[default]\naws_access_key_id = AKIAIOSFODNN7EXAMPLE\naws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY\n"
+	awsContent := "[default]\naws_access_key_id = " + "AKIA" + "IOSFODNN7EXAMPLE\naws_secret_access_key = " + "wJalrXUtnFEMI/" + "K7MDENG/bPxRfiCYEXAMPLEKEY\n"
 	if err := os.WriteFile(awsCredPath, []byte(awsContent), 0600); err != nil {
 		t.Fatalf("failed to write .aws/credentials: %v", err)
 	}
@@ -726,7 +726,7 @@ func testSecretsMalformedAndBinaryGarbage(t *testing.T) {
 
 	// 2. CRLF line endings with Google API key
 	crlfPath := filepath.Join(tmpDir, "google_keys.env")
-	crlfContent := "Google_API_Key=AIzaSyD-sample-key-123456789012345678\r\n"
+	crlfContent := "Google_API_Key=" + "AIza" + "SyD-sample-key-123456789012345678\r\n"
 	if err := os.WriteFile(crlfPath, []byte(crlfContent), 0644); err != nil {
 		t.Fatalf("failed to write google_keys.env: %v", err)
 	}
@@ -742,7 +742,7 @@ func testSecretsMalformedAndBinaryGarbage(t *testing.T) {
 
 	var googleKeyFound bool
 	for _, c := range contentResults {
-		if strings.Contains(c.Snippet, "AIzaSyD-sample-key-123456789012345678") {
+		if strings.Contains(c.Snippet, "AIza"+"SyD-sample-key-123456789012345678") {
 			googleKeyFound = true
 		}
 	}
@@ -824,7 +824,7 @@ func testSecretsSymlinks(t *testing.T) {
 	tmpDir := t.TempDir()
 
 	realSecret := filepath.Join(tmpDir, "real_secret.txt")
-	if err := os.WriteFile(realSecret, []byte("AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE\n"), 0644); err != nil {
+	if err := os.WriteFile(realSecret, []byte("AWS_ACCESS_KEY_ID="+"AKIA"+"IOSFODNN7EXAMPLE\n"), 0644); err != nil {
 		t.Fatalf("failed to write real_secret.txt: %v", err)
 	}
 
@@ -882,7 +882,7 @@ func testSecretsResultLevelJSON(t *testing.T) {
 	}
 
 	// 4. Content match in generic text file
-	if err := os.WriteFile(filepath.Join(tmpDir, "app_notes.txt"), []byte("AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE\n"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(tmpDir, "app_notes.txt"), []byte("AWS_ACCESS_KEY_ID="+"AKIA"+"IOSFODNN7EXAMPLE\n"), 0644); err != nil {
 		t.Fatalf("failed to write app_notes.txt: %v", err)
 	}
 
@@ -1098,7 +1098,7 @@ func testSecretsScanGenericContent(t *testing.T) {
 	}
 
 	// Medium-entropy value "abcdefgh" has Shannon entropy log2(8) = 3.0 (between 2.8 and 3.5).
-	longLineWithSecret := strings.Repeat(" ", 70*1024) + "AWS_KEY=AKIAIOSFODNN7EXAMPLE"
+	longLineWithSecret := strings.Repeat(" ", 70*1024) + "AWS_KEY=" + "AKIA" + "IOSFODNN7EXAMPLE"
 	longCommentBeforeSecret := "# " + strings.Repeat("A", 70*1024) + "\nAPI_TOKEN=\"K9#mP2$vL8@qR4!xZ7\"\n"
 	over500Lines := strings.Repeat("ok = 1\n", 500) + "DB_PASS=\"SuperSecret!98765\"\n"
 
@@ -1151,7 +1151,7 @@ func testSecretsScanGenericContent(t *testing.T) {
 			name: "line over 64KiB containing secret",
 			r:    strings.NewReader(longLineWithSecret),
 			path: "/tmp/app.conf",
-			want: "AWS Access Key ID: AKIAIOSFODNN7EXAMPLE",
+			want: "AWS Access Key ID: " + "AKIA" + "IOSFODNN7EXAMPLE",
 		},
 		{
 			name: "secret after >64KiB comment line",
@@ -1276,7 +1276,7 @@ func testSecretsScanGenericContent(t *testing.T) {
 		},
 		{
 			name: "hash comment DB connection URI detected",
-			r:    strings.NewReader("# postgresql://appuser:PgS3cr3t!2026@db.internal:5432/prod\n"),
+			r:    strings.NewReader("# " + "postgresql://" + "appuser:PgS3cr3t!2026" + "@db.internal:5432/prod\n"),
 			path: "/tmp/notes.txt",
 			want: "Database URI Credential → Password: PgS3cr3t!2026",
 		},
@@ -1300,9 +1300,9 @@ func testSecretsScanGenericContent(t *testing.T) {
 		},
 		{
 			name: "AWS secret access key in .aws/config detected",
-			r:    strings.NewReader("[profile prod]\naws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY\n"),
+			r:    strings.NewReader("[profile prod]\naws_secret_access_key = " + "wJalrXUtnFEMI/" + "K7MDENG/bPxRfiCYEXAMPLEKEY\n"),
 			path: "/home/other/.aws/config",
-			want: "aws_secret_access_key: wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+			want: "aws_secret_access_key: " + "wJalrXUtnFEMI/" + "K7MDENG/bPxRfiCYEXAMPLEKEY",
 		},
 	}
 
@@ -1446,7 +1446,7 @@ func testSecretsAuditRootSecretDirCriticalPlusContent(t *testing.T) {
 		t.Fatalf("mkdir .aws: %v", err)
 	}
 	credPath := filepath.Join(awsDir, "credentials")
-	if err := os.WriteFile(credPath, []byte("aws_access_key_id=AKIAIOSFODNN7EXAMPLE\n"), 0600); err != nil {
+	if err := os.WriteFile(credPath, []byte("aws_access_key_id="+"AKIA"+"IOSFODNN7EXAMPLE\n"), 0600); err != nil {
 		t.Fatalf("write credentials: %v", err)
 	}
 

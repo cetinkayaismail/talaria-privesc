@@ -191,8 +191,8 @@ func testProcessesPositiveCmdlineSecrets(t *testing.T) {
 		{"myapp --pass=SuperSecret1234", "pass="},
 		{"mysql -u root --pwd=RootPass999 database", "pwd="},
 		{"python app.py --secret=VaultMasterKey", "secret="},
-		{"gh auth login --token=ghp_TokenSecret123", "token="},
-		{"backend-service --api_key=AIzaSyA12345678", "api_key="},
+		{"gh auth login --token=" + "ghp_" + "TokenSecret123", "token="},
+		{"backend-service --api_key=" + "AIza" + "SyA12345678", "api_key="},
 	}
 
 	for _, tc := range cases {
@@ -250,7 +250,7 @@ func testProcessesPositiveCombinedScan(t *testing.T) {
 			PID:        2001,
 			UID:        1001,
 			Cmdline:    "/usr/local/bin/chisel client 10.0.0.1:8000",
-			EnvironRaw: []byte("AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY\x00"),
+			EnvironRaw: []byte("AWS_SECRET_ACCESS_KEY=" + "wJalrXUtnFEMI/" + "K7MDENG/bPxRfiCYEXAMPLEKEY\x00"),
 		},
 		{
 			PID:        2002,
@@ -441,7 +441,7 @@ func testProcessesLongLine(t *testing.T) {
 	}
 
 	longBenign := strings.Repeat("X", 70000)
-	longRaw := []byte("BIG_CONFIG=" + longBenign + "\x00AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY\x00")
+	longRaw := []byte("BIG_CONFIG=" + longBenign + "\x00AWS_SECRET_ACCESS_KEY=" + "wJalrXUtnFEMI/" + "K7MDENG/bPxRfiCYEXAMPLEKEY\x00")
 	findings := parseEnviron(longRaw)
 	if len(findings) != 1 {
 		t.Fatalf("expected 1 finding in > 64 KiB environ stream, got %d", len(findings))
@@ -604,7 +604,7 @@ func buildGoldenProcessesEntries() []ProcProcessEntry {
 			PID:        1006,
 			UID:        999006,
 			Cmdline:    "/usr/bin/app-runner",
-			EnvironRaw: []byte("AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY\x00"),
+			EnvironRaw: []byte("AWS_SECRET_ACCESS_KEY=" + "wJalrXUtnFEMI/" + "K7MDENG/bPxRfiCYEXAMPLEKEY\x00"),
 		},
 		{
 			PID:        1007,

@@ -75,11 +75,11 @@ func TestT2_2_10_PasswordReuseChainEvaluate(t *testing.T) {
 		negReport := &models.ScanReport{
 			TargetUser: "alice",
 			SecretContent: []models.SensitiveContentResult{
-				{Path: "/etc/myapp/a.yml", Snippet: "hostname: internal.database.net"},    // no pass/secret/pwd
-				{Path: "/etc/myapp/b.yml", Snippet: "password: 12"},                        // length < 4
+				{Path: "/etc/myapp/a.yml", Snippet: "hostname: internal.database.net"},      // no pass/secret/pwd
+				{Path: "/etc/myapp/b.yml", Snippet: "password: 12"},                         // length < 4
 				{Path: "/etc/myapp/c.yml", Snippet: "password: " + strings.Repeat("A", 65)}, // length > 64
-				{Path: "/etc/myapp/d.yml", Snippet: "password: has some space"},            // contains space
-				{Path: "/etc/myapp/e.yml", Snippet: "password_no_colon_delimiter"},         // no colon
+				{Path: "/etc/myapp/d.yml", Snippet: "password: has some space"},             // contains space
+				{Path: "/etc/myapp/e.yml", Snippet: "password_no_colon_delimiter"},          // no colon
 			},
 		}
 		negRes := chain.Evaluate(negReport)
@@ -122,7 +122,7 @@ func TestT2_2_10_PasswordReuseChainEvaluate(t *testing.T) {
 			TargetUser: "charlie",
 			HistorySecrets: []models.HistorySecretResult{
 				{HistoryFile: "/home/dev/.bash_history", User: "dev", Command: "ls -la /var/log"},
-				{HistoryFile: "/home/dev/.bash_history", User: "dev", Command: "export PASS=12"}, // length < 4
+				{HistoryFile: "/home/dev/.bash_history", User: "dev", Command: "export PASS=12"},                     // length < 4
 				{HistoryFile: "/home/dev/.bash_history", User: "dev", Command: "mysql -p" + strings.Repeat("B", 65)}, // length > 64
 			},
 		}
@@ -160,7 +160,7 @@ func TestT2_2_10_PasswordReuseChainEvaluate(t *testing.T) {
 		negReport := &models.ScanReport{
 			TargetUser: "bob",
 			ProcEnvResults: []models.ProcEnvResult{
-				{PID: 1024, ProcessName: "backend", Key: "SERVICE_SECRET", ValueSample: "EnvSecretPass123", IsDangerous: false}, // not dangerous
+				{PID: 1024, ProcessName: "backend", Key: "SERVICE_SECRET", ValueSample: "EnvSecretPass123", IsDangerous: false},  // not dangerous
 				{PID: 1025, ProcessName: "backend", Key: "JAVA_HOME", ValueSample: "/usr/lib/jvm", IsDangerous: true},            // no PASS/SECRET/PWD
 				{PID: 1026, ProcessName: "backend", Key: "MY_PASSWORD", ValueSample: "abc", IsDangerous: true},                   // length < 4
 				{PID: 1027, ProcessName: "backend", Key: "MY_PASSWORD", ValueSample: strings.Repeat("X", 65), IsDangerous: true}, // length > 64

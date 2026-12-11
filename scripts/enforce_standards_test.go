@@ -572,7 +572,7 @@ func TestT3_2_11_AllowedPackageImportDirectionsPass(t *testing.T) {
 }
 
 func TestT3_2_13_SyntaxErrorGoFileFails(t *testing.T) {
-	fixture := filepath.Join("testdata", "syntax_error.go")
+	fixture := filepath.Join("testdata", "syntax_error.go.txt")
 	fset := token.NewFileSet()
 	fails := auditGoFile(fset, "testdata", fixture)
 	if len(fails) == 0 {

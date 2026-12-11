@@ -110,9 +110,9 @@ func TestSudoersDropinParseInclude(t *testing.T) {
 
 	t.Run("T3.0.1_EdgeInputsAndDirectives", func(t *testing.T) {
 		cases := []struct {
-			name  string
-			r     io.Reader
-			want  bool
+			name string
+			r    io.Reader
+			want bool
 		}{
 			{"nil_reader", nil, false},
 			{"empty", strings.NewReader(""), false},

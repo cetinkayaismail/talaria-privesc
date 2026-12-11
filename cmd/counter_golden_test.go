@@ -25,9 +25,9 @@ type severityTally struct {
 }
 
 type sectionSeverityTally struct {
-	Section  string        `json:"section"`
-	CTF      severityTally `json:"ctf"`
-	Audit    severityTally `json:"audit"`
+	Section string        `json:"section"`
+	CTF     severityTally `json:"ctf"`
+	Audit   severityTally `json:"audit"`
 }
 
 type counterGoldenSnapshot struct {
@@ -250,4 +250,3 @@ func TestT1_0_10_ChangelogDocumentsEveryReconciledSectionDelta(t *testing.T) {
 		}
 	}
 }
-

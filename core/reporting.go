@@ -447,4 +447,3 @@ func PrintSummary(report *models.ScanReport, duration string) {
 		}
 	}
 }
-

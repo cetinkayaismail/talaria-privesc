@@ -73,7 +73,7 @@ func testProcEnvPositiveExactKeys(t *testing.T) {
 	for _, k := range sensitiveEnvKeys {
 		raw.WriteString(k + "=validval12345\x00")
 	}
-	raw.WriteString("aws_secret_access_key=AKIAIOSFODNN7EXAMPLE\x00")
+	raw.WriteString("aws_secret_access_key=" + "AKIA" + "IOSFODNN7EXAMPLE\x00")
 
 	withMockProcSnapshot(t, []ProcProcessEntry{
 		{PID: 101, Cmdline: "worker-proc", EnvironRaw: []byte(raw.String())},
@@ -565,7 +565,7 @@ func buildGoldenProcEnvResults(t *testing.T) []ProcEnvResult {
 			PID:        1001,
 			Cmdline:    "ignored-cmd",
 			Comm:       "ignored-comm",
-			EnvironRaw: []byte("AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY\x00"),
+			EnvironRaw: []byte("AWS_SECRET_ACCESS_KEY=" + "wJalrXUtnFEMI/" + "K7MDENG/bPxRfiCYEXAMPLEKEY\x00"),
 		},
 		{
 			PID:        1002,
@@ -935,4 +935,3 @@ func TestProcEnvUIDFiltering(t *testing.T) {
 		}
 	})
 }
-

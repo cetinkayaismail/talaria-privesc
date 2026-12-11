@@ -1170,4 +1170,3 @@ func testEtcBackupFiles(t *testing.T) {
 		}
 	}
 }
-

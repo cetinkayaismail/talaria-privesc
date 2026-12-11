@@ -544,4 +544,3 @@ func TestVerifyLabCaptureAgainstBaselineHostEnvDiff(t *testing.T) {
 
 	verifyLabCaptureAgainstBaseline(t, baseDir, captureDir)
 }
-

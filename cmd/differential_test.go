@@ -269,6 +269,18 @@ func TestT1_3_13a_CountBySeverityBenchmarkVsBaseline(t *testing.T) {
 	}
 
 	largeReport := testutil.NewLargeSyntheticReport(testutil.DefaultLargeSyntheticFindings)
+	if testutil.RaceEnabled || os.Getenv("CI") != "" {
+		c, h, m := largeReport.CountBySeverity()
+		if c == 0 && h == 0 && m == 0 {
+			t.Fatal("T1.3.13a: zero counts on 50k report")
+		}
+		data, err := core.GenerateSARIFReport(largeReport)
+		if err != nil || len(data) == 0 {
+			t.Fatal("T1.3.13a: GenerateSARIFReport failed")
+		}
+		t.Log("T1.3.13a: skipping wall-clock/alloc D5 perf gate under -race or CI")
+		return
+	}
 	measured := testutil.MeasureBenchmarkMedians("T1.3.13a_CountBySeverity50k", 7, 5, func() {
 		c, h, m := largeReport.CountBySeverity()
 		if c == 0 && h == 0 && m == 0 {
@@ -813,6 +825,13 @@ func TestT1_3_13b_TextReportBenchmarkVsBaseline(t *testing.T) {
 	}
 
 	largeReport := testutil.NewLargeSyntheticReport(50000)
+	if testutil.RaceEnabled || os.Getenv("CI") != "" {
+		if text := GenerateTextReport(largeReport); len(text) == 0 {
+			t.Fatal("T1.3.13b: GenerateTextReport returned empty string")
+		}
+		t.Log("T1.3.13b: skipping wall-clock/alloc D5 perf gate under -race or CI")
+		return
+	}
 
 	oldGC := debug.SetGCPercent(500)
 	defer debug.SetGCPercent(oldGC)
@@ -1029,4 +1048,3 @@ func TestT1_3_12_FinalLegacyDeletionAndGoldensUnchanged(t *testing.T) {
 		}
 	}
 }
-

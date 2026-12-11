@@ -64,7 +64,7 @@ func evaluateChainDeterministic(c AttackChain, report *models.ScanReport) []Chai
 	}
 
 	allowedPrefix := map[string]bool{
-		"Potential Credential Reuse: root credential found in ":                   true,
+		"Potential Credential Reuse: root credential found in ":                      true,
 		"Potential Credential Reuse: " + report.TargetUser + " credential found in ": true,
 	}
 
